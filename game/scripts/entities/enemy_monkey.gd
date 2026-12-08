@@ -100,7 +100,14 @@ func _physics_process(delta: float) -> void:
 	_stun_timer = maxf(0.0, _stun_timer - delta)
 	_shader_mat.set_shader_parameter("flash_amount", 1.0 if _flash_timer > 0.0 else 0.0)
 
-	var player := get_tree().get_first_node_in_group("player")
+	var player: Node2D = null
+	var best_d := 99999.0
+	for n in get_tree().get_nodes_in_group("player"):
+		if n is Node2D and not n.get("is_downed"):
+			var d := global_position.distance_to(n.global_position)
+			if d < best_d:
+				best_d = d
+				player = n
 	if _stun_timer <= 0.0 and player != null:
 		var dx: float = player.global_position.x - global_position.x
 		var dist: float = absf(dx)

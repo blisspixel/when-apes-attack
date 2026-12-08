@@ -18,6 +18,7 @@ const JETPACK_THRUST := 1560.0
 const DASH_SPEED := 740.0
 const DASH_DURATION := 0.21
 
+var player_id: int = 0 # 0 = P1 (Frodo), 1 = P2 (Turbo-Chair P2)
 var gravity_scale: float = 1.0
 var stage_width: float = 2240.0
 var conveyor_push: float = 0.0
@@ -29,6 +30,10 @@ var max_jet_fuel: float = 100.0
 var is_jetpacking: bool = false
 var is_dashing: bool = false
 var is_slamming: bool = false
+var is_downed: bool = false
+var _revive_progress: float = 0.0
+var _p2_jump_prev: bool = false
+var _p2_dash_prev: bool = false
 
 var _coyote_timer: float = 0.0
 var _jump_buffer: float = 0.0
@@ -76,6 +81,10 @@ func _ready() -> void:
 	_sprite.region_rect = Rect2(0, 0, 72, 71)
 	_shader_mat = ShaderMaterial.new()
 	_shader_mat.shader = load("res://assets/shaders/hit_flash.gdshader")
+	if player_id == 1:
+		_shader_mat.set_shader_parameter("tint_color", Color(0.45, 1.05, 1.35))
+		_shader_mat.set_shader_parameter("outline_glow", 0.55)
+		_shader_mat.set_shader_parameter("glow_color", Color(0.0, 0.96, 1.0))
 	_sprite.material = _shader_mat
 	_visual.add_child(_sprite)
 
@@ -119,6 +128,13 @@ func _refresh_upgrade_stats() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if player_id == 1:
+		if event is InputEventJoypadButton and event.device == 1 and event.pressed:
+			if event.button_index == JOY_BUTTON_RIGHT_SHOULDER or event.button_index == JOY_BUTTON_Y:
+				GameData.cycle_weapon(1)
+			elif event.button_index == JOY_BUTTON_X:
+				GameData.cycle_weapon(-1)
+		return
 	if event is InputEventMouseMotion or event is InputEventMouseButton:
 		_using_mouse_aim = true
 		if event is InputEventMouseButton and event.pressed:
@@ -141,6 +157,74 @@ func _unhandled_input(event: InputEvent) -> void:
 		GameData.cycle_weapon(-1)
 
 
+func _read_inputs() -> Dictionary:
+	if player_id == 0:
+		return {
+			"move_x": Input.get_axis("move_left", "move_right"),
+			"jump_just": Input.is_action_just_pressed("jump"),
+			"jump_held": Input.is_action_pressed("jump"),
+			"dash_just": Input.is_action_just_pressed("dash"),
+			"brake_held": Input.is_action_pressed("brake"),
+		}
+	# Player 2: Gamepad #1 OR IJKL + O/RightCtrl on shared keyboard!
+	var jx := Input.get_joy_axis(1, JOY_AXIS_LEFT_X)
+	if absf(jx) < 0.22:
+		jx = 0.0
+	if Input.is_joy_button_pressed(1, JOY_BUTTON_DPAD_LEFT) or Input.is_key_pressed(KEY_J):
+		jx = -1.0
+	elif Input.is_joy_button_pressed(1, JOY_BUTTON_DPAD_RIGHT) or Input.is_key_pressed(KEY_L):
+		jx = 1.0
+	var j_held := Input.is_joy_button_pressed(1, JOY_BUTTON_A) or Input.is_key_pressed(KEY_I)
+	var d_held := Input.is_joy_button_pressed(1, JOY_BUTTON_LEFT_SHOULDER) or Input.get_joy_axis(1, JOY_AXIS_TRIGGER_LEFT) > 0.4 or Input.is_key_pressed(KEY_O)
+	var j_just := j_held and not _p2_jump_prev
+	var d_just := d_held and not _p2_dash_prev
+	_p2_jump_prev = j_held
+	_p2_dash_prev = d_held
+	return {
+		"move_x": jx,
+		"jump_just": j_just,
+		"jump_held": j_held,
+		"dash_just": d_just,
+		"brake_held": Input.is_joy_button_pressed(1, JOY_BUTTON_B) or Input.is_key_pressed(KEY_K),
+	}
+
+
+func _get_hp() -> int:
+	return GameData.health if player_id == 0 else GameData.p2_health
+
+
+func _set_hp(val: int) -> void:
+	if player_id == 0:
+		GameData.health = val
+	else:
+		GameData.p2_health = val
+	GameData.stats_changed.emit()
+
+
+func revive_full() -> void:
+	is_downed = false
+	_revive_progress = 0.0
+	_set_hp(int(GameData.max_health * 0.65))
+	_invuln_timer = 1.6
+	AudioEngine.play_health_up()
+	Juice.spawn_shockwave(get_parent(), global_position, 120.0, Color(0.25, 1.0, 0.4))
+	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -56), "TEAM REVIVE!", Color(0.25, 1.0, 0.4), 20)
+
+
+func _draw() -> void:
+	var fnt := ThemeDB.fallback_font
+	if GameData.coop_mode:
+		var tag := "P1" if player_id == 0 else "P2"
+		var col := Color(1.0, 0.9, 0.2) if player_id == 0 else Color(0.0, 0.96, 1.0)
+		draw_string(fnt, Vector2(-10, -44), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+	if is_downed:
+		var prog := clampf(_revive_progress / 1.4, 0.0, 1.0)
+		draw_arc(Vector2.ZERO, 44.0, 0.0, TAU, 32, Color(1.0, 0.25, 0.3, 0.75), 3.0)
+		if prog > 0.01:
+			draw_arc(Vector2.ZERO, 44.0, -PI * 0.5, -PI * 0.5 + TAU * prog, 32, Color(0.25, 1.0, 0.4), 6.0)
+		draw_string(fnt, Vector2(-42, -62), "REVIVE ME!", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.35, 0.35))
+
+
 func _physics_process(delta: float) -> void:
 	_refresh_upgrade_stats()
 	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
@@ -149,6 +233,28 @@ func _physics_process(delta: float) -> void:
 	_muzzle_anim_timer = maxf(0.0, _muzzle_anim_timer - delta)
 	_flash_timer = maxf(0.0, _flash_timer - delta)
 
+	# Co-Op Downed & Proximity Team Revive state!
+	if is_downed:
+		velocity.x = lerpf(velocity.x, 0.0, delta * 8.0)
+		velocity.y += BASE_GRAVITY * gravity_scale * delta
+		move_and_slide()
+		var partner_near := false
+		for p in get_tree().get_nodes_in_group("player"):
+			if p != self and p is Node2D and not p.get("is_downed"):
+				if p.global_position.distance_to(global_position) <= 85.0:
+					partner_near = true
+					break
+		if partner_near:
+			_revive_progress += delta
+			if _revive_progress >= 1.4:
+				revive_full()
+		else:
+			_revive_progress = maxf(0.0, _revive_progress - delta * 0.6)
+		_sprite.modulate.a = 0.5
+		queue_redraw()
+		return
+
+	var inp := _read_inputs()
 	var on_floor := is_on_floor()
 	if on_floor:
 		_coyote_timer = 0.12
@@ -164,18 +270,18 @@ func _physics_process(delta: float) -> void:
 			var air_rec := 22.0 if GameData.has_upgrade("twin_jet") else 10.0
 			jet_fuel = minf(max_jet_fuel, jet_fuel + air_rec * delta)
 
-	if Input.is_action_just_pressed("jump"):
+	if bool(inp["jump_just"]):
 		_jump_buffer = 0.12
 	else:
 		_jump_buffer = maxf(0.0, _jump_buffer - delta)
 
 	# Horizontal input
-	var move_x := Input.get_axis("move_left", "move_right")
+	var move_x: float = float(inp["move_x"])
 	var speed_mult := 1.25 if GameData.has_upgrade("turbo_tires") else 1.0
 	var max_spd := BASE_SPEED * speed_mult
 
 	# Wheelie Dash trigger
-	if Input.is_action_just_pressed("dash") and _dash_cooldown <= 0.0 and not is_dashing:
+	if bool(inp["dash_just"]) and _dash_cooldown <= 0.0 and not is_dashing:
 		_start_dash(move_x)
 
 	if is_dashing:
@@ -187,12 +293,12 @@ func _physics_process(delta: float) -> void:
 			is_dashing = false
 	else:
 		# Smooth momentum wheelchair physics
-		var braking := Input.is_action_pressed("brake") and on_floor
+		var braking := bool(inp["brake_held"]) and on_floor
 		var accel := 2200.0 if on_floor else 1350.0
 		var decel := 2800.0 if braking else (1650.0 if on_floor else 420.0)
 		if absf(move_x) > 0.05:
 			velocity.x = move_toward(velocity.x, move_x * max_spd + conveyor_push, accel * delta)
-			if not _using_mouse_aim:
+			if not _using_mouse_aim or player_id == 1:
 				facing = signf(move_x)
 		else:
 			velocity.x = move_toward(velocity.x, conveyor_push, decel * delta)
@@ -206,17 +312,17 @@ func _physics_process(delta: float) -> void:
 			AudioEngine.play_synth("dash", 1.15, 1.35, -10.0)
 			Juice.spawn_burst(get_parent(), global_position + Vector2(0, 28), Color(0.9, 0.9, 0.8), 7, 130.0, 220.0, 4.0)
 
-		# Jetpack Hover! (Hold Space while airborne)
+		# Jetpack Hover! (Hold Space / A while airborne)
 		is_jetpacking = false
-		if Input.is_action_pressed("jump") and not on_floor and velocity.y > -260.0 and jet_fuel > 1.0:
+		if bool(inp["jump_held"]) and not on_floor and velocity.y > -260.0 and jet_fuel > 1.0:
 			is_jetpacking = true
 			var burn := 52.0 if GameData.has_upgrade("twin_jet") else 68.0
 			jet_fuel = maxf(0.0, jet_fuel - burn * delta)
 			velocity.y -= JETPACK_THRUST * delta
 			velocity.y = maxf(velocity.y, -330.0)
 
-		# Fast-fall / Orbital Wheel-Slam (Hold S in mid-air)
-		if Input.is_action_pressed("brake") and not on_floor and not is_jetpacking:
+		# Fast-fall / Orbital Wheel-Slam (Hold S / B in mid-air)
+		if bool(inp["brake_held"]) and not on_floor and not is_jetpacking:
 			velocity.y += BASE_GRAVITY * 1.4 * delta
 			if GameData.has_upgrade("air_slam") and velocity.y > 420.0:
 				is_slamming = true
@@ -237,6 +343,7 @@ func _physics_process(delta: float) -> void:
 	_was_on_floor = on_floor
 	conveyor_push = 0.0
 	_update_visuals(delta, move_x)
+	queue_redraw()
 
 
 func _start_dash(move_x: float) -> void:
@@ -286,6 +393,25 @@ func _on_landed() -> void:
 
 
 func _update_aim_and_fire() -> void:
+	if player_id == 1:
+		var r2 := Vector2(Input.get_joy_axis(1, JOY_AXIS_RIGHT_X), Input.get_joy_axis(1, JOY_AXIS_RIGHT_Y))
+		var fire2 := false
+		if r2.length() > 0.35:
+			aim_dir = r2.normalized()
+			if absf(aim_dir.x) > 0.12:
+				facing = signf(aim_dir.x)
+			fire2 = true
+		elif Input.get_joy_axis(1, JOY_AXIS_TRIGGER_RIGHT) > 0.35 or Input.is_key_pressed(KEY_U):
+			aim_dir = Vector2(facing, 0.0)
+			fire2 = true
+		else:
+			aim_dir = Vector2(facing, 0.0)
+		if fire2 and GameData.aim_assist:
+			aim_dir = _apply_aim_assist(aim_dir)
+		if fire2 and _fire_cooldown <= 0.0:
+			_fire_weapon()
+		return
+
 	# 1) Twin-stick Right Stick 360° aiming + RT fire (modern controller!)
 	var r_stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	var k_aim := Vector2(
@@ -472,17 +598,16 @@ func on_air_kill_refuel() -> void:
 
 
 func heal(amount: int) -> void:
-	GameData.health = mini(GameData.max_health, GameData.health + amount)
-	GameData.stats_changed.emit()
+	_set_hp(mini(GameData.max_health, _get_hp() + amount))
 	AudioEngine.play_health_up()
 	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -45), "+%d HP" % amount, Color(0.25, 1.0, 0.35), 16)
 	Juice.spawn_burst(get_parent(), global_position, Color(0.25, 1.0, 0.35), 14, 180.0, -80.0, 5.0)
 
 
 func take_damage(amount: int, knock: Vector2 = Vector2.ZERO) -> void:
-	if _invuln_timer > 0.0 or is_dashing:
+	if _invuln_timer > 0.0 or is_dashing or is_downed:
 		return
-	GameData.health -= amount
+	_set_hp(maxi(0, _get_hp() - amount))
 	_invuln_timer = 0.85
 	_flash_timer = 0.16
 	velocity += knock
@@ -492,14 +617,30 @@ func take_damage(amount: int, knock: Vector2 = Vector2.ZERO) -> void:
 	Juice.hitstop(0.05, 0.08)
 	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -42), "-%d" % amount, Color(1.0, 0.25, 0.25), 18)
 
-	if GameData.health <= 0:
+	if _get_hp() <= 0:
+		# In Local 2P Co-Op, go into Revivable Downed state if partner is still standing!
+		if GameData.coop_mode:
+			var partner_alive := false
+			for p in get_tree().get_nodes_in_group("player"):
+				if p != self and not p.get("is_downed"):
+					partner_alive = true
+					break
+			if partner_alive:
+				is_downed = true
+				_revive_progress = 0.0
+				Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -64), "DOWNED! ROLL OVER TO REVIVE!", Color(1.0, 0.3, 0.3), 18)
+				return
+
 		GameData.lives -= 1
 		if GameData.lives <= 0:
-			GameData.health = 0
-			GameData.stats_changed.emit()
+			_set_hp(0)
 			player_died.emit()
 		else:
+			for p in get_tree().get_nodes_in_group("player"):
+				if p.has_method("revive_full"):
+					p.set("is_downed", false)
 			GameData.health = GameData.max_health
+			GameData.p2_health = GameData.max_health
 			_invuln_timer = 1.6
 			Juice.spawn_shockwave(get_parent(), global_position, 150.0, Color(1.0, 0.85, 0.1))
 			Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -64), "EXTRA LIFE!", Color(1.0, 0.9, 0.2), 20)

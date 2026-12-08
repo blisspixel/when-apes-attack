@@ -168,6 +168,8 @@ const STAGES: Array[Dictionary] = [
 		"has_sign": false,
 		"has_bananalator": false,
 		"is_boss": false,
+		"mid_boss": "palm_gorilla",
+		"lore_id": "lore_jungle",
 		"platforms": [
 			Rect2(280, 315, 210, 22),
 			Rect2(620, 240, 230, 22),
@@ -197,6 +199,8 @@ const STAGES: Array[Dictionary] = [
 		"has_sign": false,
 		"has_bananalator": false,
 		"is_boss": false,
+		"mid_boss": "vine_mech",
+		"lore_id": "lore_forest",
 		"platforms": [
 			Rect2(320, 320, 220, 22),
 			Rect2(680, 235, 240, 22),
@@ -228,6 +232,8 @@ const STAGES: Array[Dictionary] = [
 		"has_sign": false,
 		"has_bananalator": false,
 		"is_boss": false,
+		"mid_boss": "cyber_tank",
+		"lore_id": "lore_future",
 		"platforms": [
 			Rect2(260, 315, 240, 22),
 			Rect2(640, 225, 260, 22),
@@ -260,6 +266,8 @@ const STAGES: Array[Dictionary] = [
 		"has_sign": true,
 		"has_bananalator": true,
 		"is_boss": false,
+		"mid_boss": "bananalator_overseer",
+		"lore_id": "lore_plant",
 		"platforms": [
 			Rect2(340, 310, 250, 22),
 			Rect2(780, 240, 260, 22),
@@ -275,9 +283,44 @@ const STAGES: Array[Dictionary] = [
 	},
 	{
 		"index": 4,
+		"code": "ACT 5",
+		"name": "ORBITAL BANANA ELEVATOR",
+		"lore": "BONUS BIOME! Ascend the neon orbital shaft from the BOSS door up to the Space Citadel — jetpack skills mandatory!",
+		"bg": "res://assets/bg/future.png",
+		"tile_bg": false,
+		"width": 2400.0,
+		"ground_y": 420.0,
+		"gravity_scale": 0.72,
+		"kills_goal": 22,
+		"max_enemies": 8,
+		"spawn_rate": 1.15,
+		"enemies": ["cyber", "bomber", "cyber", "runner"],
+		"unlock_weapon": "lasergun",
+		"music": "factory",
+		"accent": Color(0.55, 0.35, 1.0),
+		"has_sign": false,
+		"has_bananalator": false,
+		"is_boss": false,
+		"mid_boss": "elevator_warden",
+		"lore_id": "lore_elevator",
+		"platforms": [
+			Rect2(220, 325, 220, 20),
+			Rect2(520, 235, 230, 20),
+			Rect2(840, 155, 240, 20),
+			Rect2(1180, 250, 250, 20),
+			Rect2(1520, 165, 240, 20),
+			Rect2(1860, 265, 260, 20),
+		],
+		"conveyors": [
+			{"rect": Rect2(440, 412, 420, 16), "speed": 170.0},
+			{"rect": Rect2(1260, 412, 460, 16), "speed": -170.0},
+		],
+	},
+	{
+		"index": 5,
 		"code": "FINAL ACT",
 		"name": "SPACE BANANA CITADEL",
-		"lore": "LOW GRAVITY! Through the BOSS door awaits KING BANANALATOR. Defeat him to steal a starship home!",
+		"lore": "LOW GRAVITY! Through the orbital airlock awaits KING BANANALATOR. Defeat him to steal a starship home!",
 		"bg": "res://assets/bg/boss_arena.png",
 		"tile_bg": false,
 		"width": 1280.0,
@@ -293,6 +336,8 @@ const STAGES: Array[Dictionary] = [
 		"has_sign": false,
 		"has_bananalator": false,
 		"is_boss": true,
+		"mid_boss": "",
+		"lore_id": "",
 		"platforms": [
 			Rect2(140, 295, 220, 20),
 			Rect2(530, 220, 220, 20),
@@ -301,6 +346,29 @@ const STAGES: Array[Dictionary] = [
 		"conveyors": [],
 	},
 ]
+
+const LORE_LOGS: Dictionary = {
+	"lore_jungle": {
+		"title": "LOG 01 · CRASH TELEMETRY (JULY 21, 2000)",
+		"text": "Escape pod destroyed. MK-IV Jumper Wheelchair intact. Local primates appear pressurized with bright green potassium plasma.",
+	},
+	"lore_forest": {
+		"title": "LOG 02 · NICK'S WEAPONS MANIFEST",
+		"text": "Found a crate stamped 'weapons.cpp — Programmer: Nick Seal'. Contains a 101-round Pistol blueprint and a heavily modified Shotgun.",
+	},
+	"lore_future": {
+		"title": "LOG 03 · NEO-SIMIAN ARCHITECTURE",
+		"text": "Who gave alien monkeys MS Paint 98 and a civil engineering budget? Every skyscraper is neon yellow and aggressively angular.",
+	},
+	"lore_plant": {
+		"title": "LOG 04 · BANANALATOR 336 MANUAL",
+		"text": "WARNING: Do not vandalize the 'DOG POOP MAKES ME CRY' sign outside. Also, rumor says Andrew Piper did nothing (unverified).",
+	},
+	"lore_elevator": {
+		"title": "LOG 05 · ORBITAL SHAFT DISPATCH",
+		"text": "King Bananalator is flexing in low orbit above the pyramid hangar. Jetpack fuel refills on mid-air kills — use it!",
+	},
+}
 
 # Persistent / 2026+ QoL settings
 var crt_enabled: bool = true
@@ -317,6 +385,8 @@ var high_score: int = 0
 var best_combo: int = 0
 var andrew_mode: bool = false
 var endless_mode: bool = false
+var coop_mode: bool = false
+var discovered_lore: Dictionary = {}
 
 # Active run state
 var stage_index: int = 0
@@ -327,6 +397,7 @@ var stage_kills: int = 0
 var lives: int = 3
 var max_health: int = 100
 var health: int = 100
+var p2_health: int = 100
 var combo: int = 0
 var combo_timer: float = 0.0
 var active_weapon: String = "pistol"
@@ -366,16 +437,18 @@ func _process(delta: float) -> void:
 			combo_changed.emit(0, get_style_rank())
 
 
-func reset_run(start_stage: int = 0, is_endless: bool = false) -> void:
+func reset_run(start_stage: int = 0, is_endless: bool = false, is_coop: bool = false) -> void:
 	endless_mode = is_endless
+	coop_mode = is_coop
 	stage_index = clampi(start_stage, 0, STAGES.size() - 1)
 	score = 0
 	bananas = 0
 	total_kills = 0
 	stage_kills = 0
-	lives = 3
+	lives = 4 if is_coop else 3
 	max_health = 100
 	health = max_health
+	p2_health = max_health
 	combo = 0
 	combo_timer = 0.0
 	owned_upgrades.clear()
@@ -397,6 +470,16 @@ func reset_run(start_stage: int = 0, is_endless: bool = false) -> void:
 		grant_weapon("lasergun", 400)
 	stats_changed.emit()
 	weapon_changed.emit(active_weapon)
+
+
+func discover_lore(lore_id: String) -> Dictionary:
+	if not LORE_LOGS.has(lore_id):
+		return {}
+	if not discovered_lore.get(lore_id, false):
+		discovered_lore[lore_id] = true
+		add_score(250)
+		_save_data()
+	return LORE_LOGS[lore_id]
 
 
 func unlock_all_weapons() -> void:
@@ -539,12 +622,16 @@ func _load_save() -> void:
 		audio_pack = str(cfg.get_value("settings", "audio_pack", "deluxe"))
 		sfx_volume = float(cfg.get_value("settings", "sfx_volume", 1.0))
 		music_volume = float(cfg.get_value("settings", "music_volume", 0.8))
+		var saved_lore: Array = cfg.get_value("stats", "discovered_lore", [])
+		for lid in saved_lore:
+			discovered_lore[str(lid)] = true
 
 
 func _save_data() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("stats", "high_score", high_score)
 	cfg.set_value("stats", "best_combo", best_combo)
+	cfg.set_value("stats", "discovered_lore", discovered_lore.keys())
 	cfg.set_value("settings", "crt_enabled", crt_enabled)
 	cfg.set_value("settings", "shake_intensity", shake_intensity)
 	cfg.set_value("settings", "hitstop_enabled", hitstop_enabled)

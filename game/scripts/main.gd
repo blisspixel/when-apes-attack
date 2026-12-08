@@ -79,9 +79,9 @@ func _run_screenshot_capture() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_dir.path_join("03-act4-banana-plant.png"))
 
-	# 4. Act 5: Space Banana Citadel Boss (KING BANANALATOR!)
+	# 4. Final Act: Space Banana Citadel Boss (KING BANANALATOR!)
 	_show_menu()
-	_start_deluxe(4, false)
+	_start_deluxe(5, false, false)
 	var g5 := _active_scene
 	g5.get("_hud").get("_intro_panel").visible = false
 	var p5: Node2D = g5.get("_player")
@@ -96,7 +96,27 @@ func _run_screenshot_capture() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_dir.path_join("04-act5-boss.png"))
 
-	# 5. 100% Faithful July 2000 OG Mode (Win98 Frame!)
+	# 5. Local 2-Player Couch Co-Op vs Cyber-Ape Hover-Tank Mid-Boss!
+	_show_menu()
+	_start_deluxe(2, false, true)
+	var gc := _active_scene
+	gc.get("_hud").get("_intro_panel").visible = false
+	GameData.unlock_all_weapons()
+	GameData.select_weapon("minigun")
+	var cp1: Node2D = gc.get("_player")
+	var cp2: Node2D = gc.get("_player2")
+	cp1.global_position = Vector2(360, 355)
+	if cp2 != null:
+		cp2.global_position = Vector2(455, 290)
+	gc.call("_spawn_mid_boss", "cyber_tank")
+	gc.get("_camera").global_position = Vector2(520, 270)
+	gc.get("_camera").reset_smoothing()
+	for _i in range(8):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir.path_join("06-coop-midboss.png"))
+
+	# 6. 100% Faithful July 2000 OG Mode (Win98 Frame!)
 	_show_menu()
 	_start_museum()
 	var m := _active_scene
@@ -110,17 +130,25 @@ func _run_screenshot_capture() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_dir.path_join("05-og-2000-mode.png"))
 
-	print("[SHOTS] Captured 5 screenshots to ", out_dir)
+	print("[SHOTS] Captured 6 screenshots to ", out_dir)
 	get_tree().quit(0)
 
 
 func _run_smoke_test() -> void:
 	await get_tree().process_frame
 	for stage_idx in range(GameData.STAGES.size()):
-		_start_deluxe(stage_idx, false)
+		_start_deluxe(stage_idx, false, false)
 		for _i in range(4):
 			await get_tree().process_frame
 		print("[SMOKE] Stage %d OK: %s" % [stage_idx + 1, GameData.STAGES[stage_idx]["name"]])
+	# Test Local 2-Player Co-Op + Mid-Boss + Lore Terminal
+	_start_deluxe(2, false, true)
+	await get_tree().process_frame
+	_active_scene.call("_spawn_mid_boss", "cyber_tank")
+	_active_scene.call("_on_lore_activated", "lore_future")
+	for _i in range(4):
+		await get_tree().process_frame
+	print("[SMOKE] 2P Co-Op + Mid-Boss + Lore Terminal OK")
 	GameData.activate_andrew_mode()
 	await get_tree().process_frame
 	print("[SMOKE] Andrew Mode OK (lasergun=%s)" % str(GameData.weapons["lasergun"]["have"]))
@@ -260,16 +288,27 @@ func _build_menu_ui() -> void:
 	hs.add_theme_color_override("font_color", Color(1.0, 0.4, 0.85))
 	vb.add_child(hs)
 
-	_play_btn = _make_menu_btn("PLAY 2026+ CAMPAIGN (5 ACTS)", Color(0.25, 1.0, 0.35))
-	_play_btn.pressed.connect(func() -> void: _start_deluxe(0, false))
-	vb.add_child(_play_btn)
+	var play_row := HBoxContainer.new()
+	play_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	play_row.add_theme_constant_override("separation", 8)
+	vb.add_child(play_row)
 
-	var b_stages := _make_menu_btn("STAGE SELECT (JUNGLE → SPACE BOSS)", Color(0.0, 0.92, 1.0))
+	_play_btn = _make_menu_btn("1P CAMPAIGN (6 ACTS)", Color(0.25, 1.0, 0.35), 13)
+	_play_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_play_btn.pressed.connect(func() -> void: _start_deluxe(0, false, false))
+	play_row.add_child(_play_btn)
+
+	var b_coop := _make_menu_btn("2P COUCH CO-OP", Color(0.0, 0.96, 1.0), 13)
+	b_coop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_coop.pressed.connect(func() -> void: _start_deluxe(0, false, true))
+	play_row.add_child(b_coop)
+
+	var b_stages := _make_menu_btn("STAGE SELECT (6 ACTS · JUNGLE → SPACE BOSS)", Color(0.0, 0.92, 1.0))
 	b_stages.pressed.connect(_open_stage_select)
 	vb.add_child(b_stages)
 
 	var b_endless := _make_menu_btn("ENDLESS BANANALATOR HORDE", Color(1.0, 0.6, 0.1))
-	b_endless.pressed.connect(func() -> void: _start_deluxe(3, true))
+	b_endless.pressed.connect(func() -> void: _start_deluxe(3, true, false))
 	vb.add_child(b_endless)
 
 	var b_museum := _make_menu_btn("2000 OG MODE (EXACT FRODO.EXE)", Color(0.75, 0.55, 1.0))
@@ -387,9 +426,9 @@ func _update_hint_strip(is_gamepad: bool) -> void:
 		_hint_lbl.text = "KB+M: WASD Move · SPACE Jump/Jetpack · SHIFT Wheelie Dash · MOUSE/ARROWS Shoot · 1-4 Weapons · F11 Fullscreen"
 
 
-func _start_deluxe(start_stage: int, is_endless: bool) -> void:
+func _start_deluxe(start_stage: int, is_endless: bool, is_coop: bool = false) -> void:
 	_menu_layer.visible = false
-	GameData.reset_run(start_stage, is_endless)
+	GameData.reset_run(start_stage, is_endless, is_coop)
 	var game := Node2D.new()
 	game.set_script(_deluxe_script)
 	game.return_to_menu.connect(_show_menu)

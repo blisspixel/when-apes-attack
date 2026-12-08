@@ -6,8 +6,10 @@ extends Area2D
 ##   - "sign":   The iconic "DOG POOP MAKES ME CRY" Easter-egg sign!
 
 signal prop_destroyed(prop_kind: String, pos: Vector2)
+signal lore_activated(lore_id: String)
 
-var prop_kind: String = "barrel" # core, barrel, sign
+var prop_kind: String = "barrel" # core, barrel, sign, terminal
+var lore_id: String = ""
 var max_hp: float = 40.0
 var hp: float = 40.0
 var label_text: String = ""
@@ -19,7 +21,7 @@ var _pickup_script := preload("res://scripts/entities/pickup.gd")
 func _ready() -> void:
 	add_to_group("damageable_props")
 	collision_layer = 64 # props
-	collision_mask = 0
+	collision_mask = 2 if prop_kind == "terminal" else 0
 	z_index = 14
 
 	var col := CollisionShape2D.new()
@@ -34,9 +36,17 @@ func _ready() -> void:
 		"sign":
 			max_hp = 20.0
 			rect.size = Vector2(78, 52)
+		"terminal":
+			max_hp = 10.0
+			rect.size = Vector2(38, 48)
 	hp = max_hp
 	col.shape = rect
 	add_child(col)
+	if prop_kind == "terminal":
+		body_entered.connect(func(body: Node) -> void:
+			if body.is_in_group("player"):
+				_destroy()
+		)
 
 
 func _process(delta: float) -> void:
@@ -72,6 +82,15 @@ func _draw() -> void:
 			# Tiny poop icon on sign
 			draw_circle(Vector2(24, 6), 8.0, Color(0.48, 0.28, 0.1))
 			draw_circle(Vector2(24, -1), 5.5, Color(0.48, 0.28, 0.1))
+		"terminal":
+			# Glowing Simia-9 Lore Terminal!
+			var glow := 0.5 + 0.5 * sin(_pulse * 1.4)
+			draw_circle(Vector2(0, -6), 28.0 + glow * 6.0, Color(0.25, 1.0, 0.45, 0.22))
+			draw_rect(Rect2(-16, -24, 32, 44), Color(0.12, 0.16, 0.25))
+			draw_rect(Rect2(-12, -20, 24, 20), Color(0.2, 1.0, 0.45))
+			draw_rect(Rect2(-16, -24, 32, 44), Color.BLACK, false, 2.5)
+			draw_line(Vector2(-8, -14), Vector2(8, -14), Color(0.05, 0.2, 0.1), 2.5)
+			draw_line(Vector2(-8, -8), Vector2(4, -8), Color(0.05, 0.2, 0.1), 2.5)
 
 
 func take_damage(amount: float, _knock: Vector2 = Vector2.ZERO, _weapon_id: String = "") -> void:
@@ -118,6 +137,11 @@ func _destroy() -> void:
 				b.set("kind", "health" if i == 0 else "banana")
 				b.set("velocity", Vector2(randf_range(-130, 130), -260.0))
 				p.add_child(b)
+
+		"terminal":
+			AudioEngine.play_synth("unlock", 1.15, 1.3, -3.0)
+			Juice.spawn_shockwave(p, global_position, 110.0, Color(0.25, 1.0, 0.45))
+			lore_activated.emit(lore_id)
 
 	prop_destroyed.emit(prop_kind, global_position)
 	queue_free()

@@ -39,6 +39,9 @@ var _gameover_panel: Control
 var _gameover_stats: Label
 var _victory_panel: Control
 var _victory_stats: Label
+var _lore_toast: PanelContainer
+var _lore_toast_title: Label
+var _lore_toast_body: Label
 
 
 func _ready() -> void:
@@ -51,6 +54,7 @@ func _ready() -> void:
 	_build_pause_overlay()
 	_build_gameover_overlay()
 	_build_victory_overlay()
+	_build_lore_toast()
 
 	GameData.stats_changed.connect(refresh_hud)
 	GameData.weapon_changed.connect(func(_w: String) -> void: refresh_hud())
@@ -532,6 +536,57 @@ func set_objective(text: String, show_go_right: bool = false) -> void:
 	_go_arrow.visible = show_go_right
 
 
+func _build_lore_toast() -> void:
+	_lore_toast = PanelContainer.new()
+	_lore_toast.position = Vector2(14, 62)
+	_lore_toast.custom_minimum_size = Vector2(440, 68)
+	_lore_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lore_toast.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.1, 0.08, 0.94)
+	sb.border_width_left = 3
+	sb.border_width_right = 2
+	sb.border_width_top = 2
+	sb.border_width_bottom = 2
+	sb.border_color = Color(0.25, 1.0, 0.45)
+	sb.corner_radius_top_left = 6
+	sb.corner_radius_top_right = 6
+	sb.corner_radius_bottom_left = 6
+	sb.corner_radius_bottom_right = 6
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	_lore_toast.add_theme_stylebox_override("panel", sb)
+	add_child(_lore_toast)
+
+	var vb := VBoxContainer.new()
+	_lore_toast.add_child(vb)
+	_lore_toast_title = _make_label("", 12, Color(0.25, 1.0, 0.45))
+	_lore_toast_body = _make_label("", 12, Color(0.92, 0.96, 1.0))
+	_lore_toast_body.autowrap_mode = TextServer.AUTOWRAP_WORD
+	vb.add_child(_lore_toast_title)
+	vb.add_child(_lore_toast_body)
+
+
+func show_lore_toast(title: String, text: String) -> void:
+	_lore_toast_title.text = "DECODED: %s (+250)" % title
+	_lore_toast_body.text = text
+	_lore_toast.visible = true
+	_lore_toast.modulate.a = 1.0
+	var tw := create_tween()
+	tw.tween_interval(4.5)
+	tw.tween_property(_lore_toast, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(func() -> void: _lore_toast.visible = false)
+
+
+func update_named_boss_bar(boss_name: String, hp: float, max_hp: float) -> void:
+	_boss_panel.visible = hp > 0.0
+	_boss_bar.max_value = max_hp
+	_boss_bar.value = hp
+	_boss_lbl.text = boss_name
+
+
 func update_boss_bar(hp: float, max_hp: float, phase: int) -> void:
 	_boss_panel.visible = hp > 0.0
 	_boss_bar.max_value = max_hp
@@ -566,7 +621,10 @@ func show_victory() -> void:
 func refresh_hud() -> void:
 	_hp_bar.max_value = GameData.max_health
 	_hp_bar.value = GameData.health
-	_hp_lbl.text = "HP %d/%d" % [GameData.health, GameData.max_health]
+	if GameData.coop_mode:
+		_hp_lbl.text = "P1 %d · P2 %d" % [GameData.health, GameData.p2_health]
+	else:
+		_hp_lbl.text = "HP %d/%d" % [GameData.health, GameData.max_health]
 	_lives_lbl.text = "LIVES x%d" % GameData.lives
 	_score_lbl.text = "SCORE %d" % GameData.score
 	_banana_lbl.text = "BANANAS: %d" % GameData.bananas

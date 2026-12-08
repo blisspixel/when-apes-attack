@@ -92,7 +92,14 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 
-	var player := get_tree().get_first_node_in_group("player")
+	var player: Node2D = null
+	var best_d := 99999.0
+	for n in get_tree().get_nodes_in_group("player"):
+		if n is Node2D and not n.get("is_downed"):
+			var d := global_position.distance_to(n.global_position)
+			if d < best_d:
+				best_d = d
+				player = n
 	_state_timer -= delta
 
 	match _state:

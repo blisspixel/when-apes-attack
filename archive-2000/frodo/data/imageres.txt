@@ -1,0 +1,7 @@
+100	data/BackRounds/title.bmp
+200     data/BackRounds/menu.bmp
+300     data/BackRounds/background.bmp
+400	data/BackRounds/Credits.bmp
+500	data/BackRounds/Controls.bmp
+600	data/BackRounds/pause.bmp
+700	data/BackRounds/gameover.bmp

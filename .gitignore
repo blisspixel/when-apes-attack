@@ -1,0 +1,9 @@
+# Godot 4
+game/.godot/
+game/builds/
+*.translation
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,4 @@
+10      81      91     10    data/sprites/monkey.bmp
+20	72	71	6    data/sprites/pistolfront.bmp
+50	8	8	1    data/sprites/bullet.bmp
+60	55	90	12   data/sprites/mdeath.bmp

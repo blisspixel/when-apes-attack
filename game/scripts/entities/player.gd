@@ -1,0 +1,505 @@
+extends CharacterBody2D
+
+## Frodo — The Jetpack-Wheelchair Hero of Planet Simia-9!
+## Features Wheelchair-Fu movement:
+##   - Momentum roll + Wheelie Dash (Shift) with i-frames & ape-ramming
+##   - Crisp jump (coyote time + jump buffer) + Hold Space for Jetpack Hover
+##   - Mid-air kills refund Jetpack fuel!
+##   - 360° Mouse Aim OR classic 2000 4/8-way Arrow Key shooting
+##   - Nick Seal's 4 weapons from weapons.cpp with distinct recoil physics!
+
+signal player_died
+signal weapon_fired(weapon_id: String)
+
+const BASE_SPEED := 335.0
+const JUMP_VELOCITY := -470.0
+const BASE_GRAVITY := 1180.0
+const JETPACK_THRUST := 1560.0
+const DASH_SPEED := 740.0
+const DASH_DURATION := 0.21
+
+var gravity_scale: float = 1.0
+var stage_width: float = 2240.0
+var conveyor_push: float = 0.0
+
+var facing: float = 1.0
+var aim_dir: Vector2 = Vector2.RIGHT
+var jet_fuel: float = 100.0
+var max_jet_fuel: float = 100.0
+var is_jetpacking: bool = false
+var is_dashing: bool = false
+var is_slamming: bool = false
+
+var _coyote_timer: float = 0.0
+var _jump_buffer: float = 0.0
+var _dash_timer: float = 0.0
+var _dash_cooldown: float = 0.0
+var _fire_cooldown: float = 0.0
+var _invuln_timer: float = 0.0
+var _muzzle_anim_timer: float = 0.0
+var _flash_timer: float = 0.0
+var _was_on_floor: bool = false
+var _using_mouse_aim: bool = false
+var _afterimage_timer: float = 0.0
+var _rammed_ids: Dictionary = {}
+
+var _visual: Node2D
+var _sprite: Sprite2D
+var _jet_particles: CPUParticles2D
+var _dash_area: Area2D
+var _shader_mat: ShaderMaterial
+var _laser_script := preload("res://scripts/vfx/laser_beam.gd")
+var _bullet_script := preload("res://scripts/entities/bullet.gd")
+
+
+func _ready() -> void:
+	add_to_group("player")
+	collision_layer = 2 # player
+	collision_mask = 1 # world
+	z_index = 20
+
+	# Solid physics hitbox aligned with Frodo's wheelchair
+	var col := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(46, 58)
+	col.shape = rect
+	col.position = Vector2(0, 4)
+	add_child(col)
+
+	_visual = Node2D.new()
+	add_child(_visual)
+
+	# Authentic July 2000 Frodo jetpack-wheelchair sprite sheet (72x71 per frame, 6 frames)
+	_sprite = Sprite2D.new()
+	_sprite.texture = load("res://assets/sprites/frodo.png")
+	_sprite.region_enabled = true
+	_sprite.region_rect = Rect2(0, 0, 72, 71)
+	_shader_mat = ShaderMaterial.new()
+	_shader_mat.shader = load("res://assets/shaders/hit_flash.gdshader")
+	_sprite.material = _shader_mat
+	_visual.add_child(_sprite)
+
+	# Jetpack thruster exhaust particles mounted on the back of Frodo's wheelchair
+	_jet_particles = CPUParticles2D.new()
+	_jet_particles.emitting = false
+	_jet_particles.amount = 28
+	_jet_particles.lifetime = 0.26
+	_jet_particles.direction = Vector2(0, 1)
+	_jet_particles.spread = 24.0
+	_jet_particles.initial_velocity_min = 140.0
+	_jet_particles.initial_velocity_max = 260.0
+	_jet_particles.gravity = Vector2(0, 120.0)
+	_jet_particles.scale_amount_min = 4.0
+	_jet_particles.scale_amount_max = 8.5
+	var grad := Gradient.new()
+	grad.add_point(0.0, Color(0.6, 0.98, 1.0, 1.0))
+	grad.add_point(0.35, Color(1.0, 0.82, 0.15, 0.95))
+	grad.add_point(0.75, Color(1.0, 0.3, 0.05, 0.7))
+	grad.add_point(1.0, Color(0.2, 0.2, 0.2, 0.0))
+	_jet_particles.color_ramp = grad
+	_visual.add_child(_jet_particles)
+
+	# Wheelie-ram hitbox for smashing into apes during Dash
+	_dash_area = Area2D.new()
+	_dash_area.collision_layer = 0
+	_dash_area.collision_mask = 4 # enemies
+	var dcol := CollisionShape2D.new()
+	var drect := RectangleShape2D.new()
+	drect.size = Vector2(68, 62)
+	dcol.shape = drect
+	_dash_area.add_child(dcol)
+	add_child(_dash_area)
+
+	_refresh_upgrade_stats()
+
+
+func _refresh_upgrade_stats() -> void:
+	max_jet_fuel = 150.0 if GameData.has_upgrade("twin_jet") else 100.0
+	jet_fuel = minf(jet_fuel, max_jet_fuel)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion or event is InputEventMouseButton:
+		_using_mouse_aim = true
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				GameData.cycle_weapon(-1)
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				GameData.cycle_weapon(1)
+	elif event is InputEventKey and event.pressed:
+		if event.keycode == KEY_1:
+			GameData.select_weapon("pistol")
+		elif event.keycode == KEY_2:
+			GameData.select_weapon("shotgun")
+		elif event.keycode == KEY_3:
+			GameData.select_weapon("minigun")
+		elif event.keycode == KEY_4:
+			GameData.select_weapon("lasergun")
+
+
+func _physics_process(delta: float) -> void:
+	_refresh_upgrade_stats()
+	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
+	_dash_cooldown = maxf(0.0, _dash_cooldown - delta)
+	_invuln_timer = maxf(0.0, _invuln_timer - delta)
+	_muzzle_anim_timer = maxf(0.0, _muzzle_anim_timer - delta)
+	_flash_timer = maxf(0.0, _flash_timer - delta)
+
+	var on_floor := is_on_floor()
+	if on_floor:
+		_coyote_timer = 0.12
+		if not _was_on_floor:
+			_on_landed()
+		# Rapidly recharge wheelchair jetpack when wheels touch ground
+		var recharge := 120.0 if GameData.has_upgrade("twin_jet") else 85.0
+		jet_fuel = minf(max_jet_fuel, jet_fuel + recharge * delta)
+	else:
+		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+		# Trickle recharge while falling (not jetpacking)
+		if not is_jetpacking:
+			var air_rec := 22.0 if GameData.has_upgrade("twin_jet") else 10.0
+			jet_fuel = minf(max_jet_fuel, jet_fuel + air_rec * delta)
+
+	if Input.is_action_just_pressed("jump"):
+		_jump_buffer = 0.12
+	else:
+		_jump_buffer = maxf(0.0, _jump_buffer - delta)
+
+	# Horizontal input
+	var move_x := Input.get_axis("move_left", "move_right")
+	var speed_mult := 1.25 if GameData.has_upgrade("turbo_tires") else 1.0
+	var max_spd := BASE_SPEED * speed_mult
+
+	# Wheelie Dash trigger
+	if Input.is_action_just_pressed("dash") and _dash_cooldown <= 0.0 and not is_dashing:
+		_start_dash(move_x)
+
+	if is_dashing:
+		_dash_timer -= delta
+		velocity.y *= 0.65
+		_spawn_afterimage(delta)
+		_check_dash_ram()
+		if _dash_timer <= 0.0:
+			is_dashing = false
+	else:
+		# Smooth momentum wheelchair physics
+		var braking := Input.is_action_pressed("brake") and on_floor
+		var accel := 2200.0 if on_floor else 1350.0
+		var decel := 2800.0 if braking else (1650.0 if on_floor else 420.0)
+		if absf(move_x) > 0.05:
+			velocity.x = move_toward(velocity.x, move_x * max_spd + conveyor_push, accel * delta)
+			if not _using_mouse_aim:
+				facing = signf(move_x)
+		else:
+			velocity.x = move_toward(velocity.x, conveyor_push, decel * delta)
+
+		# Jump with coyote time & buffering
+		if _jump_buffer > 0.0 and _coyote_timer > 0.0:
+			velocity.y = JUMP_VELOCITY * sqrt(gravity_scale)
+			_coyote_timer = 0.0
+			_jump_buffer = 0.0
+			_visual.scale = Vector2(0.84, 1.2)
+			AudioEngine.play_synth("dash", 1.15, 1.35, -10.0)
+			Juice.spawn_burst(get_parent(), global_position + Vector2(0, 28), Color(0.9, 0.9, 0.8), 7, 130.0, 220.0, 4.0)
+
+		# Jetpack Hover! (Hold Space while airborne)
+		is_jetpacking = false
+		if Input.is_action_pressed("jump") and not on_floor and velocity.y > -260.0 and jet_fuel > 1.0:
+			is_jetpacking = true
+			var burn := 52.0 if GameData.has_upgrade("twin_jet") else 68.0
+			jet_fuel = maxf(0.0, jet_fuel - burn * delta)
+			velocity.y -= JETPACK_THRUST * delta
+			velocity.y = maxf(velocity.y, -330.0)
+
+		# Fast-fall / Orbital Wheel-Slam (Hold S in mid-air)
+		if Input.is_action_pressed("brake") and not on_floor and not is_jetpacking:
+			velocity.y += BASE_GRAVITY * 1.4 * delta
+			if GameData.has_upgrade("air_slam") and velocity.y > 420.0:
+				is_slamming = true
+
+		# Apply gravity
+		velocity.y += BASE_GRAVITY * gravity_scale * delta
+		velocity.y = minf(velocity.y, 820.0)
+
+	# Aim & Shooting
+	_update_aim_and_fire()
+
+	move_and_slide()
+	global_position.x = clampf(global_position.x, 38.0, stage_width - 38.0)
+	if global_position.y < 36.0:
+		global_position.y = 36.0
+		velocity.y = maxf(0.0, velocity.y)
+
+	_was_on_floor = on_floor
+	conveyor_push = 0.0
+	_update_visuals(delta, move_x)
+
+
+func _start_dash(move_x: float) -> void:
+	is_dashing = true
+	_rammed_ids.clear()
+	_dash_timer = DASH_DURATION
+	_dash_cooldown = 0.55 if GameData.has_upgrade("turbo_tires") else 0.88
+	_invuln_timer = maxf(_invuln_timer, DASH_DURATION + 0.1)
+	var dir := signf(move_x) if absf(move_x) > 0.1 else facing
+	facing = dir
+	velocity.x = dir * DASH_SPEED
+	velocity.y = minf(velocity.y, -40.0)
+	_visual.scale = Vector2(1.22, 0.84)
+	AudioEngine.play_synth("dash", 0.9, 1.1, -5.0)
+	Juice.add_shake(0.18)
+	Juice.spawn_burst(get_parent(), global_position + Vector2(-dir * 26.0, 14.0), Color(0.0, 0.95, 1.0), 12, 220.0, 80.0, 5.0)
+
+
+func _check_dash_ram() -> void:
+	for body in _dash_area.get_overlapping_bodies():
+		if body.has_method("take_damage") and not _rammed_ids.has(body.get_instance_id()):
+			_rammed_ids[body.get_instance_id()] = true
+			body.take_damage(36.0, Vector2(facing * 420.0, -260.0), "dash")
+			Juice.hitstop(0.04, 0.08)
+			Juice.add_shake(0.32)
+			Juice.spawn_floating_text(get_parent(), body.global_position + Vector2(0, -35), "WHEELIE RAM!", Color(0.0, 0.95, 1.0), 15)
+			if GameData.has_upgrade("vampiric_spokes"):
+				heal(10)
+
+
+func _on_landed() -> void:
+	_visual.scale = Vector2(1.2, 0.82)
+	if is_slamming:
+		is_slamming = false
+		Juice.add_shake(0.55)
+		Juice.spawn_shockwave(get_parent(), global_position + Vector2(0, 24), 165.0, Color(0.85, 0.4, 1.0))
+		AudioEngine.play_synth("explosion", 0.9, 1.1, -5.0)
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if enemy.global_position.distance_to(global_position) <= 170.0 and enemy.has_method("take_damage"):
+				var push_dir: Vector2 = (enemy.global_position - global_position).normalized()
+				enemy.take_damage(42.0, push_dir * 380.0 + Vector2(0, -240.0), "slam")
+	else:
+		Juice.spawn_burst(get_parent(), global_position + Vector2(0, 28), Color(0.85, 0.78, 0.6), 5, 95.0, 240.0, 3.5)
+
+
+func _update_aim_and_fire() -> void:
+	# Check classic 2000 arrow keys first (supports 8-way diagonals!)
+	var k_aim := Vector2(
+		Input.get_axis("shoot_left", "shoot_right"),
+		Input.get_axis("shoot_up", "shoot_down")
+	)
+	var wants_fire := false
+	if k_aim.length_squared() > 0.1:
+		_using_mouse_aim = false
+		aim_dir = k_aim.normalized()
+		if absf(k_aim.x) > 0.1:
+			facing = signf(k_aim.x)
+		wants_fire = true
+	elif Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_using_mouse_aim = true
+		var m_pos := get_global_mouse_position()
+		var delta_m := m_pos - (global_position + Vector2(0, -10))
+		if delta_m.length_squared() > 4.0:
+			aim_dir = delta_m.normalized()
+			facing = 1.0 if aim_dir.x >= 0.0 else -1.0
+		wants_fire = true
+	elif _using_mouse_aim:
+		var m_pos := get_global_mouse_position()
+		var delta_m := m_pos - (global_position + Vector2(0, -10))
+		if delta_m.length_squared() > 4.0:
+			aim_dir = delta_m.normalized()
+			facing = 1.0 if aim_dir.x >= 0.0 else -1.0
+	else:
+		aim_dir = Vector2(facing, 0.0)
+
+	if wants_fire and _fire_cooldown <= 0.0:
+		_fire_weapon()
+
+
+func _fire_weapon() -> void:
+	var wid := GameData.active_weapon
+	var wdef: Dictionary = GameData.WEAPONS[wid]
+	var wstate: Dictionary = GameData.weapons[wid]
+
+	# Auto-fallback to Pistol if special weapon runs dry
+	if not wdef["infinite"] and int(wstate["ammo"]) <= 0:
+		GameData.select_weapon("pistol")
+		wid = "pistol"
+		wdef = GameData.WEAPONS[wid]
+		wstate = GameData.weapons[wid]
+
+	if not wdef["infinite"]:
+		wstate["ammo"] = maxi(0, int(wstate["ammo"]) - 1)
+		GameData.stats_changed.emit()
+
+	var cd: float = float(wdef["cooldown"])
+	var dmg: float = float(wdef["damage"])
+	if GameData.has_upgrade("overclock"):
+		cd *= 0.78
+		dmg *= 1.2
+	_fire_cooldown = cd
+	_muzzle_anim_timer = 0.14
+
+	var muzzle_pos := global_position + Vector2(facing * 26.0, -12.0) + aim_dir * 10.0
+
+	if wdef["is_beam"]:
+		_fire_laser_beam(muzzle_pos, dmg, wdef["color"])
+	else:
+		var pellets: int = int(wdef["pellets"])
+		var spread: float = float(wdef["spread"])
+		var bounces := 1 if GameData.has_upgrade("ricochet") else 0
+		for i in range(pellets):
+			var angle_off := 0.0
+			if pellets > 1:
+				angle_off = lerpf(-spread, spread, float(i) / float(pellets - 1)) + randf_range(-0.04, 0.04)
+			else:
+				angle_off = randf_range(-spread, spread)
+			var shot_dir := aim_dir.rotated(angle_off)
+			var b := Area2D.new()
+			b.set_script(_bullet_script)
+			b.global_position = muzzle_pos
+			b.set("direction", shot_dir)
+			b.set("speed", float(wdef["speed"]))
+			b.set("damage", dmg)
+			b.set("bullet_color", wdef["color"])
+			b.set("weapon_id", wid)
+			b.set("knockback", 260.0 if wid == "shotgun" else 130.0)
+			b.set("bounces_left", bounces)
+			get_parent().add_child(b)
+		Juice.spawn_shell_casing(get_parent(), global_position + Vector2(facing * 12.0, -14.0), facing)
+
+	# Wheelchair recoil propulsion! (Shotgun rocket-jump & Minigun reverse-kite!)
+	var recoil_force: float = float(wdef["recoil"])
+	if is_on_floor() and Input.is_action_pressed("brake"):
+		recoil_force *= 0.2
+	velocity -= aim_dir * recoil_force
+	if wid == "shotgun" and not is_on_floor() and aim_dir.y > 0.45:
+		velocity.y = minf(velocity.y, -320.0) # Extra juicy Shotgun rocket-jump boost!
+
+	AudioEngine.play_weapon_fire(wid)
+	Juice.add_shake(float(wdef["shake"]))
+	Juice.spawn_burst(get_parent(), muzzle_pos, wdef["color"], 5, 160.0, 60.0, 4.0)
+	weapon_fired.emit(wid)
+
+
+func _fire_laser_beam(origin: Vector2, damage: float, col: Color) -> void:
+	var max_len := 760.0
+	var end_pt := origin + aim_dir * max_len
+
+	# Stop beam at solid world walls
+	var space := get_world_2d().direct_space_state
+	var wall_q := PhysicsRayQueryParameters2D.create(origin, end_pt, 1)
+	var wall_hit := space.intersect_ray(wall_q)
+	if not wall_hit.is_empty():
+		end_pt = wall_hit["position"]
+
+	# Pierce EVERY enemy & prop along the beam segment!
+	var beam_vec := end_pt - origin
+	var beam_len := beam_vec.length()
+	var beam_n := beam_vec.normalized() if beam_len > 1.0 else aim_dir
+
+	for target in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("damageable_props"):
+		if not is_instance_valid(target) or not target.has_method("take_damage"):
+			continue
+		var rel: Vector2 = target.global_position - origin
+		var proj := rel.dot(beam_n)
+		if proj >= -20.0 and proj <= beam_len + 25.0:
+			var closest := origin + beam_n * clampf(proj, 0.0, beam_len)
+			var hit_r := 52.0 if target.is_in_group("boss") else 36.0
+			if target.global_position.distance_to(closest) <= hit_r:
+				target.take_damage(damage, beam_n * 190.0, "lasergun")
+				Juice.spawn_burst(get_parent(), target.global_position, col, 10, 220.0, 120.0, 4.5)
+
+	var beam := Node2D.new()
+	beam.set_script(_laser_script)
+	get_parent().add_child(beam)
+	beam.setup(origin, end_pt, col)
+
+
+func on_air_kill_refuel() -> void:
+	if not is_on_floor():
+		jet_fuel = minf(max_jet_fuel, jet_fuel + max_jet_fuel * 0.30)
+
+
+func heal(amount: int) -> void:
+	GameData.health = mini(GameData.max_health, GameData.health + amount)
+	GameData.stats_changed.emit()
+	AudioEngine.play_health_up()
+	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -45), "+%d HP" % amount, Color(0.25, 1.0, 0.35), 16)
+	Juice.spawn_burst(get_parent(), global_position, Color(0.25, 1.0, 0.35), 14, 180.0, -80.0, 5.0)
+
+
+func take_damage(amount: int, knock: Vector2 = Vector2.ZERO) -> void:
+	if _invuln_timer > 0.0 or is_dashing:
+		return
+	GameData.health -= amount
+	_invuln_timer = 0.85
+	_flash_timer = 0.16
+	velocity += knock
+	AudioEngine.play_hero_hit(false)
+	Juice.add_shake(0.45)
+	Juice.hitstop(0.05, 0.08)
+	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -42), "-%d" % amount, Color(1.0, 0.25, 0.25), 18)
+
+	if GameData.health <= 0:
+		GameData.lives -= 1
+		if GameData.lives <= 0:
+			GameData.health = 0
+			GameData.stats_changed.emit()
+			player_died.emit()
+		else:
+			GameData.health = GameData.max_health
+			_invuln_timer = 1.6
+			Juice.spawn_shockwave(get_parent(), global_position, 150.0, Color(1.0, 0.85, 0.1))
+			Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -64), "EXTRA LIFE!", Color(1.0, 0.9, 0.2), 20)
+	GameData.stats_changed.emit()
+
+
+func _spawn_afterimage(delta: float) -> void:
+	_afterimage_timer -= delta
+	if _afterimage_timer > 0.0:
+		return
+	_afterimage_timer = 0.035
+	var ghost := Sprite2D.new()
+	ghost.texture = _sprite.texture
+	ghost.region_enabled = true
+	ghost.region_rect = _sprite.region_rect
+	ghost.global_position = global_position
+	ghost.rotation = _visual.rotation
+	ghost.modulate = Color(0.0, 0.95, 1.0, 0.55)
+	ghost.z_index = 18
+	get_parent().add_child(ghost)
+	var tw := ghost.create_tween()
+	tw.tween_property(ghost, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(ghost.queue_free)
+
+
+func _update_visuals(delta: float, move_x: float) -> void:
+	# Smoothly return squash-and-stretch to 1,1
+	_visual.scale = _visual.scale.lerp(Vector2.ONE, minf(1.0, delta * 14.0))
+
+	# Wheelchair wheelie / acceleration tilt!
+	var target_rot := 0.0
+	if is_dashing:
+		target_rot = -facing * 0.34
+	elif is_jetpacking:
+		target_rot = clampf(velocity.x / 1100.0, -0.25, 0.25)
+	elif absf(move_x) > 0.1 and is_on_floor():
+		target_rot = -signf(move_x) * 0.11 # Subtle wheelie lean!
+	_visual.rotation = lerpf(_visual.rotation, target_rot, minf(1.0, delta * 12.0))
+
+	# Sprite frame selection (0..2 = Right, 3..5 = Left — fixing the 2000 snap-right bug!)
+	var base_frame := 0 if facing >= 0.0 else 3
+	var anim_off := 0
+	if _muzzle_anim_timer > 0.07:
+		anim_off = 1
+	elif _muzzle_anim_timer > 0.0:
+		anim_off = 2
+	_sprite.region_rect = Rect2(0, (base_frame + anim_off) * 71, 72, 71)
+
+	# Position jetpack exhaust cleanly behind wheelchair
+	_jet_particles.position = Vector2(-facing * 31.0, 8.0)
+	_jet_particles.emitting = is_jetpacking or is_dashing
+
+	# Hit flash & invulnerability blink
+	_shader_mat.set_shader_parameter("flash_amount", 1.0 if _flash_timer > 0.0 else 0.0)
+	if _invuln_timer > 0.0 and not is_dashing:
+		_sprite.modulate.a = 0.45 if int(_invuln_timer * 20.0) % 2 == 0 else 1.0
+	else:
+		_sprite.modulate.a = 1.0

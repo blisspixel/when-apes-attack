@@ -1,0 +1,4 @@
+1000	data/Sounds/monkeydie.wav
+1500	data/Sounds/Pistolshot.wav	
+2000	data/Sounds/herohit.wav
+2500	data/Sounds/healthup.wav

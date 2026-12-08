@@ -1,0 +1,83 @@
+extends Area2D
+
+## Spinning alien banana projectile thrown by Bomber Apes & King Bananalator.
+## Frodo can SHOOT it mid-air for a "BANANA PARRY!" combo bonus & friendly-fire blast!
+
+var velocity: Vector2 = Vector2(-260, -180)
+var fall_gravity: float = 420.0
+var damage: int = 12
+var parried: bool = false
+var _spin: float = 0.0
+var _life: float = 3.5
+
+
+func _ready() -> void:
+	collision_layer = 16 # enemy_bullets
+	collision_mask = 1 | 2 # world, player
+	z_index = 34
+
+	var col := CollisionShape2D.new()
+	var c := CircleShape2D.new()
+	c.radius = 11.0
+	col.shape = c
+	add_child(col)
+
+	body_entered.connect(_on_body_entered)
+
+
+func _physics_process(delta: float) -> void:
+	_life -= delta
+	if _life <= 0.0:
+		queue_free()
+		return
+	velocity.y += fall_gravity * delta
+	global_position += velocity * delta
+	_spin += delta * (18.0 if parried else 11.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, _spin, Vector2.ONE)
+	var col := Color(0.0, 0.96, 1.0) if parried else Color(1.0, 0.92, 0.1)
+	# Crisp MS-Paint crescent banana silhouette
+	var pts := PackedVector2Array([
+		Vector2(-10, -4), Vector2(-3, -9), Vector2(6, -7),
+		Vector2(11, 2), Vector2(6, 7), Vector2(1, 0), Vector2(-6, 1)
+	])
+	draw_colored_polygon(pts, col)
+	draw_polyline(pts + PackedVector2Array([pts[0]]), Color.BLACK, 2.2)
+
+
+func deflect_by_player(shot_dir: Vector2) -> void:
+	if parried:
+		return
+	parried = true
+	collision_layer = 8 # now player_bullet!
+	collision_mask = 1 | 4 # world, enemies
+	velocity = shot_dir.normalized() * 680.0
+	fall_gravity = 80.0
+	_life = 2.0
+	AudioEngine.play_synth("banana", 1.2, 1.4, -4.0)
+	Juice.hitstop(0.03, 0.1)
+	Juice.add_shake(0.18)
+	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -18), "BANANA PARRY! +75", Color(0.0, 0.96, 1.0), 15)
+	GameData.add_score(75)
+
+
+func _on_body_entered(body: Node) -> void:
+	if parried:
+		if body.has_method("take_damage") and body.is_in_group("enemies"):
+			body.take_damage(45.0, velocity.normalized() * 350.0, "banana_parry")
+			_explode(Color(0.0, 0.96, 1.0))
+			return
+	else:
+		if body.is_in_group("player") and body.has_method("take_damage"):
+			body.take_damage(damage, Vector2(signf(velocity.x) * 180.0, -140.0))
+			_explode(Color(1.0, 0.85, 0.1))
+			return
+	_explode(Color(1.0, 0.85, 0.1))
+
+
+func _explode(col: Color) -> void:
+	Juice.spawn_burst(get_parent(), global_position, col, 10, 190.0, 260.0, 4.5)
+	queue_free()

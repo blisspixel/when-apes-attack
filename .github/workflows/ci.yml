@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate-game:
+    name: Godot 4.7 Headless Smoke Test & Asset Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Python tooling syntax
+        run: python3 -m py_compile scripts/generate_elevenlabs_sfx.py
+
+      - name: Verify required archive, assets, and docs
+        run: |
+          set -euo pipefail
+          for f in \
+            archive-2000/frodo/main.cpp \
+            archive-2000/weapons.cpp \
+            game/project.godot \
+            game/scenes/main.tscn \
+            game/assets/sprites/frodo.png \
+            game/assets/sprites/monkey.png \
+            game/assets/sprites/mdeath.png \
+            game/assets/sprites/boss_flex.png \
+            game/assets/sprites/boss_roar.png \
+            game/assets/sfx/monkeydie.wav \
+            game/assets/sfx/healthup.wav \
+            docs/LORE_AND_WORLD.md \
+            docs/GAME_DESIGN_2026.md \
+            docs/ARCHIVE_2000_ANALYSIS.md \
+            docs/AUDIO_AND_ELEVENLABS.md; do
+            test -f "$f" || { echo "Missing required file: $f"; exit 1; }
+          done
+          echo "All required archive, game assets, and docs verified."
+
+      - name: Cache Godot 4.7.2 Linux binary
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/godot-4.7.2
+          key: godot-4.7.2-stable-linux-x86_64
+
+      - name: Install Godot 4.7.2 (headless Linux)
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.local/godot-4.7.2
+          curl -fsSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/.local/godot-4.7.2
+          chmod +x ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64
+
+      - name: Import Godot project resources
+        run: |
+          ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+            --headless --audio-driver Dummy --path game --import
+
+      - name: Run full 5-Act + Boss + Andrew Mode + 2000 OG Mode smoke test
+        run: |
+          set -o pipefail
+          ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+            --headless --audio-driver Dummy --path game -- --smoke-test 2>&1 | tee /tmp/smoke.log
+          grep -q "\[SMOKE\] ALL SYSTEMS GREEN!" /tmp/smoke.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" /tmp/smoke.log; then
+            echo "Detected GDScript errors during smoke test!"
+            exit 1
+          fi

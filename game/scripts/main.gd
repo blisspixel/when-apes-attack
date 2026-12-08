@@ -36,6 +36,82 @@ func _ready() -> void:
 	_show_menu()
 	if "--smoke-test" in OS.get_cmdline_user_args():
 		call_deferred("_run_smoke_test")
+	elif "--capture-screenshots" in OS.get_cmdline_user_args():
+		call_deferred("_run_screenshot_capture")
+
+
+func _run_screenshot_capture() -> void:
+	var out_dir := ProjectSettings.globalize_path("res://../docs/screenshots")
+	DirAccess.make_dir_recursive_absolute(out_dir)
+
+	# 1. Title Menu
+	for _i in range(6):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir.path_join("01-title-menu.png"))
+
+	# 2. Act 1: Monkey Jungle gameplay
+	_start_deluxe(0, false)
+	var g1 := _active_scene
+	g1.get("_hud").get("_intro_panel").visible = false
+	g1.call("_spawn_enemy", Vector2(480, 350))
+	g1.call("_spawn_enemy", Vector2(640, 290))
+	for _i in range(8):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir.path_join("02-act1-jungle.png"))
+
+	# 3. Act 4: Inside the Banana Plant (Bananalator 336!)
+	_show_menu()
+	_start_deluxe(3, false)
+	var g4 := _active_scene
+	g4.get("_hud").get("_intro_panel").visible = false
+	GameData.unlock_all_weapons()
+	GameData.select_weapon("lasergun")
+	var p4: Node2D = g4.get("_player")
+	p4.global_position = Vector2(1040, 360)
+	g4.get("_camera").global_position = Vector2(1200, 270)
+	g4.get("_camera").reset_smoothing()
+	g4.call("_spawn_enemy", Vector2(1420, 350))
+	g4.call("_spawn_enemy", Vector2(1540, 340))
+	for _i in range(8):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir.path_join("03-act4-banana-plant.png"))
+
+	# 4. Act 5: Space Banana Citadel Boss (KING BANANALATOR!)
+	_show_menu()
+	_start_deluxe(4, false)
+	var g5 := _active_scene
+	g5.get("_hud").get("_intro_panel").visible = false
+	var p5: Node2D = g5.get("_player")
+	p5.global_position = Vector2(360, 355)
+	var boss_nodes := get_tree().get_nodes_in_group("boss")
+	if not boss_nodes.is_empty():
+		(boss_nodes[0] as Node2D).global_position = Vector2(820, 310)
+	g5.get("_camera").global_position = Vector2(590, 270)
+	g5.get("_camera").reset_smoothing()
+	for _i in range(6):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir.path_join("04-act5-boss.png"))
+
+	# 5. 100% Faithful July 2000 OG Mode (Win98 Frame!)
+	_show_menu()
+	_start_museum()
+	var m := _active_scene
+	m.set("_mode", 2)
+	m.set("_new_guy", 25)
+	for _i in range(8):
+		m.call("_step_2000_frame")
+	m.queue_redraw()
+	for _i in range(4):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir.path_join("05-og-2000-mode.png"))
+
+	print("[SHOTS] Captured 5 screenshots to ", out_dir)
+	get_tree().quit(0)
 
 
 func _run_smoke_test() -> void:
@@ -95,20 +171,38 @@ func _build_menu_ui() -> void:
 	bg.color = Color(0.04, 0.045, 0.09, 1.0)
 	_menu_root.add_child(bg)
 
-	# Subtle original title poster art on the left side
+	# Crisp framed July 2000 title poster card on the left side (never overlaps right menu!)
+	var poster_frame := PanelContainer.new()
+	poster_frame.position = Vector2(34, 62)
+	poster_frame.size = Vector2(468, 356)
+	poster_frame.clip_contents = true
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color.WHITE
+	psb.border_width_left = 3
+	psb.border_width_right = 3
+	psb.border_width_top = 3
+	psb.border_width_bottom = 3
+	psb.border_color = Color(0.0, 0.95, 1.0)
+	psb.corner_radius_top_left = 8
+	psb.corner_radius_top_right = 8
+	psb.corner_radius_bottom_left = 8
+	psb.corner_radius_bottom_right = 8
+	poster_frame.add_theme_stylebox_override("panel", psb)
+	_menu_root.add_child(poster_frame)
+
 	var poster := TextureRect.new()
 	poster.texture = load("res://assets/bg/title.png")
-	poster.position = Vector2(36, 74)
-	poster.size = Vector2(465, 348)
 	poster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	poster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_menu_root.add_child(poster)
+	poster.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	poster.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	poster_frame.add_child(poster)
 
-	# Frodo & Boss preview badge under poster
+	# Lore tagline cleanly below poster card
 	var lore_lbl := Label.new()
-	lore_lbl.text = "CRASH-LANDED ON PLANET SIMIA-9 · JULY 2000 → 2026+ EDITION"
-	lore_lbl.position = Vector2(36, 434)
-	lore_lbl.size = Vector2(470, 30)
+	lore_lbl.text = "CRASH-LANDED ON PLANET SIMIA-9 · JULY 2000 → 2026+"
+	lore_lbl.position = Vector2(34, 430)
+	lore_lbl.size = Vector2(468, 28)
 	lore_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lore_lbl.add_theme_font_size_override("font_size", 13)
 	lore_lbl.add_theme_color_override("font_color", Color(0.0, 0.95, 1.0))

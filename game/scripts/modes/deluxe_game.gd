@@ -261,9 +261,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# Draw crisp neon aiming reticle at mouse position
+	# Draw crisp neon aiming reticle (follows mouse cursor OR right-stick aim on gamepad!)
 	if _player != null and is_instance_valid(_player) and not _paused and not _game_over:
-		var mp := get_global_mouse_position()
+		var mp: Vector2 = (_player.global_position + Vector2(0, -10) + (_player.get("aim_dir") as Vector2) * 120.0) if GameData.using_gamepad else get_global_mouse_position()
 		var wcol: Color = GameData.WEAPONS[GameData.active_weapon]["color"]
 		draw_arc(mp, 11.0, 0.0, TAU, 24, wcol, 2.0)
 		draw_line(mp + Vector2(-16, 0), mp + Vector2(-6, 0), wcol, 2.0)

@@ -3,7 +3,9 @@ game/.godot/
 game/builds/
 *.translation
 
-# OS / Editor
+# OS / Editor / Python
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db
 *.log

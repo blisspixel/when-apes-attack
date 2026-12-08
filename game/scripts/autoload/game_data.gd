@@ -7,6 +7,8 @@ signal stats_changed
 signal weapon_changed(weapon_id: String)
 signal combo_changed(combo: int, rank: String)
 signal andrew_mode_triggered
+signal settings_changed
+signal input_device_changed(is_gamepad: bool)
 
 const WEAPON_ORDER: Array[String] = ["pistol", "shotgun", "minigun", "lasergun"]
 
@@ -300,8 +302,17 @@ const STAGES: Array[Dictionary] = [
 	},
 ]
 
-# Persistent / settings
+# Persistent / 2026+ QoL settings
 var crt_enabled: bool = true
+var shake_intensity: float = 1.0 # 0.0, 0.5, 1.0
+var hitstop_enabled: bool = true
+var rumble_enabled: bool = true
+var aim_assist: bool = true
+var audio_pack: String = "deluxe" # "deluxe" (ElevenLabs/Hybrid) or "classic_2000" (OG Mic WAVs)
+var sfx_volume: float = 1.0
+var music_volume: float = 0.8
+var using_gamepad: bool = false
+
 var high_score: int = 0
 var best_combo: int = 0
 var andrew_mode: bool = false
@@ -326,8 +337,25 @@ const SAVE_PATH := "user://when_apes_attack_save.cfg"
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load_save()
 	reset_run()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.35):
+		if not using_gamepad:
+			using_gamepad = true
+			input_device_changed.emit(true)
+	elif event is InputEventKey or event is InputEventMouseButton:
+		if using_gamepad:
+			using_gamepad = false
+			input_device_changed.emit(false)
+
+
+func save_settings() -> void:
+	_save_data()
+	settings_changed.emit()
 
 
 func _process(delta: float) -> void:
@@ -504,6 +532,13 @@ func _load_save() -> void:
 		high_score = int(cfg.get_value("stats", "high_score", 0))
 		best_combo = int(cfg.get_value("stats", "best_combo", 0))
 		crt_enabled = bool(cfg.get_value("settings", "crt_enabled", true))
+		shake_intensity = float(cfg.get_value("settings", "shake_intensity", 1.0))
+		hitstop_enabled = bool(cfg.get_value("settings", "hitstop_enabled", true))
+		rumble_enabled = bool(cfg.get_value("settings", "rumble_enabled", true))
+		aim_assist = bool(cfg.get_value("settings", "aim_assist", true))
+		audio_pack = str(cfg.get_value("settings", "audio_pack", "deluxe"))
+		sfx_volume = float(cfg.get_value("settings", "sfx_volume", 1.0))
+		music_volume = float(cfg.get_value("settings", "music_volume", 0.8))
 
 
 func _save_data() -> void:
@@ -511,4 +546,11 @@ func _save_data() -> void:
 	cfg.set_value("stats", "high_score", high_score)
 	cfg.set_value("stats", "best_combo", best_combo)
 	cfg.set_value("settings", "crt_enabled", crt_enabled)
+	cfg.set_value("settings", "shake_intensity", shake_intensity)
+	cfg.set_value("settings", "hitstop_enabled", hitstop_enabled)
+	cfg.set_value("settings", "rumble_enabled", rumble_enabled)
+	cfg.set_value("settings", "aim_assist", aim_assist)
+	cfg.set_value("settings", "audio_pack", audio_pack)
+	cfg.set_value("settings", "sfx_volume", sfx_volume)
+	cfg.set_value("settings", "music_volume", music_volume)
 	cfg.save(SAVE_PATH)

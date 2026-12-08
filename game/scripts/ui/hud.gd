@@ -301,6 +301,7 @@ func _build_shop_overlay() -> void:
 	btn_row.add_child(heal_btn)
 
 	var next_btn := _make_button("LAUNCH NEXT ACT >>>", Color(0.0, 0.95, 1.0))
+	next_btn.name = "ShopNextBtn"
 	next_btn.pressed.connect(func() -> void:
 		_shop_panel.visible = false
 		shop_continue_pressed.emit()
@@ -337,7 +338,8 @@ func _build_pause_overlay() -> void:
 	row.add_theme_constant_override("separation", 12)
 	vb.add_child(row)
 
-	var b_res := _make_button("RESUME (P)", Color(0.25, 1.0, 0.35))
+	var b_res := _make_button("RESUME (P / START)", Color(0.25, 1.0, 0.35))
+	b_res.name = "PauseResumeBtn"
 	b_res.pressed.connect(func() -> void: resume_pressed.emit())
 	row.add_child(b_res)
 
@@ -383,6 +385,7 @@ func _build_gameover_overlay() -> void:
 	vb.add_child(row)
 
 	var b_try := _make_button("TRY AGAIN", Color(0.25, 1.0, 0.35))
+	b_try.name = "GameOverTryBtn"
 	b_try.pressed.connect(func() -> void: restart_pressed.emit())
 	row.add_child(b_try)
 
@@ -427,6 +430,7 @@ func _build_victory_overlay() -> void:
 	vb.add_child(_victory_stats)
 
 	var b_mnu := _make_button("RETURN TO TITLE", Color(0.0, 0.95, 1.0))
+	b_mnu.name = "VictoryMenuBtn"
 	b_mnu.pressed.connect(func() -> void: menu_pressed.emit())
 	vb.add_child(b_mnu)
 
@@ -513,6 +517,10 @@ func open_shop() -> void:
 		)
 		cvb.add_child(btn)
 
+	var next_b := _shop_panel.find_child("ShopNextBtn", true, false) as Button
+	if next_b != null:
+		next_b.call_deferred("grab_focus")
+
 
 func set_jet_fuel(cur: float, max_f: float) -> void:
 	_jet_bar.max_value = max_f
@@ -533,16 +541,26 @@ func update_boss_bar(hp: float, max_hp: float, phase: int) -> void:
 
 func set_paused_ui(is_paused: bool) -> void:
 	_pause_panel.visible = is_paused
+	if is_paused:
+		var b := _pause_panel.find_child("PauseResumeBtn", true, false) as Button
+		if b != null:
+			b.call_deferred("grab_focus")
 
 
 func show_gameover() -> void:
 	_gameover_stats.text = "SCORE: %d   |   HIGH SCORE: %d   |   APES BLASTED: %d" % [GameData.score, GameData.high_score, GameData.total_kills]
 	_gameover_panel.visible = true
+	var b := _gameover_panel.find_child("GameOverTryBtn", true, false) as Button
+	if b != null:
+		b.call_deferred("grab_focus")
 
 
 func show_victory() -> void:
 	_victory_stats.text = "FINAL SCORE: %d   |   APES BLASTED: %d   |   MAX COMBO: %d" % [GameData.score, GameData.total_kills, GameData.best_combo]
 	_victory_panel.visible = true
+	var b := _victory_panel.find_child("VictoryMenuBtn", true, false) as Button
+	if b != null:
+		b.call_deferred("grab_focus")
 
 
 func refresh_hud() -> void:
@@ -635,4 +653,7 @@ func _make_button(txt: String, accent: Color) -> Button:
 	var hb := sb.duplicate() as StyleBoxFlat
 	hb.bg_color = Color(accent.r * 0.35, accent.g * 0.35, accent.b * 0.35, 0.95)
 	b.add_theme_stylebox_override("hover", hb)
+	var fb := hb.duplicate() as StyleBoxFlat
+	fb.border_color = Color.WHITE
+	b.add_theme_stylebox_override("focus", fb)
 	return b

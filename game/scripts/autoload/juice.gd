@@ -24,13 +24,13 @@ func _process(delta: float) -> void:
 
 
 func add_shake(amount: float) -> void:
-	trauma = minf(1.0, trauma + amount)
+	trauma = minf(1.0, trauma + amount * GameData.shake_intensity)
 
 
 func get_shake_offset() -> Vector2:
-	if trauma <= 0.001:
+	if trauma <= 0.001 or GameData.shake_intensity <= 0.01:
 		return Vector2.ZERO
-	var power := trauma * trauma * 18.0
+	var power := trauma * trauma * 18.0 * GameData.shake_intensity
 	return Vector2(
 		_rng.randf_range(-power, power),
 		_rng.randf_range(-power, power)
@@ -38,8 +38,18 @@ func get_shake_offset() -> Vector2:
 
 
 func hitstop(duration: float = 0.04, scale: float = 0.06) -> void:
+	if not GameData.hitstop_enabled:
+		return
 	Engine.time_scale = scale
 	_hitstop_timer = maxf(_hitstop_timer, duration)
+
+
+func rumble(weak: float = 0.25, strong: float = 0.4, duration: float = 0.12) -> void:
+	if not GameData.rumble_enabled:
+		return
+	if Input.get_connected_joypads().is_empty():
+		return
+	Input.start_joy_vibration(0, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), duration)
 
 
 func spawn_burst(parent: Node, pos: Vector2, color: Color, count: int = 12, speed: float = 240.0, gravity: float = 420.0, size: float = 5.0) -> void:

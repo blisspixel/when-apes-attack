@@ -135,6 +135,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameData.select_weapon("minigun")
 		elif event.keycode == KEY_4:
 			GameData.select_weapon("lasergun")
+	elif event.is_action_pressed("weapon_next"):
+		GameData.cycle_weapon(1)
+	elif event.is_action_pressed("weapon_prev"):
+		GameData.cycle_weapon(-1)
 
 
 func _physics_process(delta: float) -> void:
@@ -248,6 +252,7 @@ func _start_dash(move_x: float) -> void:
 	_visual.scale = Vector2(1.22, 0.84)
 	AudioEngine.play_synth("dash", 0.9, 1.1, -5.0)
 	Juice.add_shake(0.18)
+	Juice.rumble(0.35, 0.25, 0.14)
 	Juice.spawn_burst(get_parent(), global_position + Vector2(-dir * 26.0, 14.0), Color(0.0, 0.95, 1.0), 12, 220.0, 80.0, 5.0)
 
 
@@ -258,6 +263,7 @@ func _check_dash_ram() -> void:
 			body.take_damage(36.0, Vector2(facing * 420.0, -260.0), "dash")
 			Juice.hitstop(0.04, 0.08)
 			Juice.add_shake(0.32)
+			Juice.rumble(0.5, 0.75, 0.16)
 			Juice.spawn_floating_text(get_parent(), body.global_position + Vector2(0, -35), "WHEELIE RAM!", Color(0.0, 0.95, 1.0), 15)
 			if GameData.has_upgrade("vampiric_spokes"):
 				heal(10)
@@ -268,6 +274,7 @@ func _on_landed() -> void:
 	if is_slamming:
 		is_slamming = false
 		Juice.add_shake(0.55)
+		Juice.rumble(0.6, 0.9, 0.22)
 		Juice.spawn_shockwave(get_parent(), global_position + Vector2(0, 24), 165.0, Color(0.85, 0.4, 1.0))
 		AudioEngine.play_synth("explosion", 0.9, 1.1, -5.0)
 		for enemy in get_tree().get_nodes_in_group("enemies"):
@@ -279,18 +286,37 @@ func _on_landed() -> void:
 
 
 func _update_aim_and_fire() -> void:
-	# Check classic 2000 arrow keys first (supports 8-way diagonals!)
+	# 1) Twin-stick Right Stick 360° aiming + RT fire (modern controller!)
+	var r_stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	var k_aim := Vector2(
 		Input.get_axis("shoot_left", "shoot_right"),
 		Input.get_axis("shoot_up", "shoot_down")
 	)
 	var wants_fire := false
-	if k_aim.length_squared() > 0.1:
+	var apply_assist := false
+
+	if r_stick.length() > 0.35:
+		_using_mouse_aim = false
+		aim_dir = r_stick.normalized()
+		if absf(aim_dir.x) > 0.12:
+			facing = signf(aim_dir.x)
+		wants_fire = true
+		apply_assist = true
+	elif Input.is_action_pressed("joy_fire"):
+		_using_mouse_aim = false
+		if r_stick.length() > 0.2:
+			aim_dir = r_stick.normalized()
+		else:
+			aim_dir = Vector2(facing, 0.0)
+		wants_fire = true
+		apply_assist = true
+	elif k_aim.length_squared() > 0.1:
 		_using_mouse_aim = false
 		aim_dir = k_aim.normalized()
 		if absf(k_aim.x) > 0.1:
 			facing = signf(k_aim.x)
 		wants_fire = true
+		apply_assist = true
 	elif Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_using_mouse_aim = true
 		var m_pos := get_global_mouse_position()
@@ -299,7 +325,7 @@ func _update_aim_and_fire() -> void:
 			aim_dir = delta_m.normalized()
 			facing = 1.0 if aim_dir.x >= 0.0 else -1.0
 		wants_fire = true
-	elif _using_mouse_aim:
+	elif _using_mouse_aim and not GameData.using_gamepad:
 		var m_pos := get_global_mouse_position()
 		var delta_m := m_pos - (global_position + Vector2(0, -10))
 		if delta_m.length_squared() > 4.0:
@@ -308,8 +334,31 @@ func _update_aim_and_fire() -> void:
 	else:
 		aim_dir = Vector2(facing, 0.0)
 
+	# Optional gentle Aim Assist (±12°) for Gamepad & 8-way Arrow Keys
+	if wants_fire and apply_assist and GameData.aim_assist:
+		aim_dir = _apply_aim_assist(aim_dir)
+
 	if wants_fire and _fire_cooldown <= 0.0:
 		_fire_weapon()
+
+
+func _apply_aim_assist(raw_dir: Vector2) -> Vector2:
+	var origin := global_position + Vector2(0, -10)
+	var best_dir := raw_dir
+	var best_dot := cos(deg_to_rad(12.0))
+	for target in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("damageable_props"):
+		if not is_instance_valid(target):
+			continue
+		var rel: Vector2 = target.global_position - origin
+		var dist := rel.length()
+		if dist < 24.0 or dist > 620.0:
+			continue
+		var ndir := rel / dist
+		var d := raw_dir.dot(ndir)
+		if d > best_dot:
+			best_dot = d
+			best_dir = ndir
+	return best_dir
 
 
 func _fire_weapon() -> void:
@@ -374,6 +423,11 @@ func _fire_weapon() -> void:
 
 	AudioEngine.play_weapon_fire(wid)
 	Juice.add_shake(float(wdef["shake"]))
+	match wid:
+		"pistol": Juice.rumble(0.15, 0.08, 0.06)
+		"shotgun": Juice.rumble(0.45, 0.7, 0.14)
+		"minigun": Juice.rumble(0.25, 0.18, 0.05)
+		"lasergun": Juice.rumble(0.55, 0.35, 0.11)
 	Juice.spawn_burst(get_parent(), muzzle_pos, wdef["color"], 5, 160.0, 60.0, 4.0)
 	weapon_fired.emit(wid)
 
@@ -434,6 +488,7 @@ func take_damage(amount: int, knock: Vector2 = Vector2.ZERO) -> void:
 	velocity += knock
 	AudioEngine.play_hero_hit(false)
 	Juice.add_shake(0.45)
+	Juice.rumble(0.55, 0.85, 0.22)
 	Juice.hitstop(0.05, 0.08)
 	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -42), "-%d" % amount, Color(1.0, 0.25, 0.25), 18)
 

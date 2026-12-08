@@ -8,6 +8,7 @@ var sfx_enabled: bool = true
 var music_enabled: bool = true
 
 var _wavs: Dictionary = {}
+var _deluxe_sfx: Dictionary = {}
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_idx: int = 0
 
@@ -68,6 +69,16 @@ func _ready() -> void:
 		if ResourceLoader.exists(paths[k]):
 			_wavs[k] = load(paths[k])
 
+	# Optional ElevenLabs 2026+ Deluxe SFX pack (auto-detected from res://assets/sfx_deluxe/)
+	for cue in ["pistol", "shotgun", "minigun", "lasergun", "monkey_die", "hero_hit", "health_up", "wheelie_dash", "banana_parry", "banana_pickup", "explosion", "boss_roar", "unlock"]:
+		for ext in ["mp3", "wav", "ogg"]:
+			var p := "res://assets/sfx_deluxe/%s.%s" % [cue, ext]
+			if ResourceLoader.exists(p):
+				_deluxe_sfx[cue] = load(p)
+				break
+
+	GameData.settings_changed.connect(_apply_volumes)
+
 	# Create audio pool for overlapping arcade SFX
 	for i in range(18):
 		var p := AudioStreamPlayer.new()
@@ -84,8 +95,42 @@ func _ready() -> void:
 	gen.mix_rate = _music_sample_rate
 	gen.buffer_length = 0.14
 	_music_player.stream = gen
-	_music_player.volume_db = -14.0
+	_music_player.volume_db = _music_db()
 	add_child(_music_player)
+
+
+func _apply_volumes() -> void:
+	if _music_player != null:
+		_music_player.volume_db = _music_db()
+
+
+func _music_db() -> float:
+	if GameData.music_volume <= 0.01:
+		return -80.0
+	return linear_to_db(GameData.music_volume) - 12.0
+
+
+func _sfx_db(base_db: float) -> float:
+	if GameData.sfx_volume <= 0.01:
+		return -80.0
+	return base_db + linear_to_db(GameData.sfx_volume)
+
+
+func has_deluxe_pack() -> bool:
+	return not _deluxe_sfx.is_empty()
+
+
+func _play_deluxe(cue: String, pitch_min: float = 0.94, pitch_max: float = 1.06, vol_db: float = -3.0) -> bool:
+	if GameData.audio_pack != "deluxe" or not _deluxe_sfx.has(cue):
+		return false
+	if not sfx_enabled or GameData.sfx_volume <= 0.01:
+		return true
+	var p := _next_player()
+	p.stream = _deluxe_sfx[cue]
+	p.pitch_scale = _rng.randf_range(pitch_min, pitch_max)
+	p.volume_db = _sfx_db(vol_db)
+	p.play()
+	return true
 
 
 func _process(_delta: float) -> void:
@@ -121,30 +166,45 @@ func toggle_sfx() -> bool:
 
 
 func play_wav(key: String, pitch_min: float = 0.94, pitch_max: float = 1.06, vol_db: float = -3.0) -> void:
-	if not sfx_enabled or not _wavs.has(key):
+	if not sfx_enabled or GameData.sfx_volume <= 0.01 or not _wavs.has(key):
 		return
 	var p := _next_player()
 	p.stream = _wavs[key]
 	p.pitch_scale = _rng.randf_range(pitch_min, pitch_max)
-	p.volume_db = vol_db
+	p.volume_db = _sfx_db(vol_db)
 	p.play()
 
 
 func play_synth(key: String, pitch_min: float = 0.95, pitch_max: float = 1.05, vol_db: float = -6.0) -> void:
-	if not sfx_enabled or not _synth_cache.has(key):
+	if not sfx_enabled or GameData.sfx_volume <= 0.01:
+		return
+	# Route to ElevenLabs Deluxe SFX automatically when installed & Deluxe audio pack is active!
+	var deluxe_map := {
+		"dash": "wheelie_dash",
+		"banana": "banana_pickup",
+		"explosion": "explosion",
+		"boss_roar": "boss_roar",
+		"unlock": "unlock",
+	}
+	if deluxe_map.has(key) and _play_deluxe(deluxe_map[key], pitch_min, pitch_max, vol_db + 2.0):
+		return
+	if not _synth_cache.has(key):
 		return
 	var p := _next_player()
 	p.stream = _synth_cache[key]
 	p.pitch_scale = _rng.randf_range(pitch_min, pitch_max)
-	p.volume_db = vol_db
+	p.volume_db = _sfx_db(vol_db)
 	p.play()
 
 
 func play_weapon_fire(weapon_id: String) -> void:
+	if _play_deluxe(weapon_id, 0.94, 1.08, -3.5):
+		return
 	match weapon_id:
 		"pistol":
 			play_wav("pistolshot", 0.95, 1.12, -4.0)
-			play_synth("punch", 0.95, 1.1, -10.0)
+			if GameData.audio_pack == "deluxe":
+				play_synth("punch", 0.95, 1.1, -10.0)
 		"shotgun":
 			play_wav("pistolshot", 0.58, 0.68, -1.0)
 			play_synth("shotgun", 0.92, 1.08, -4.0)
@@ -156,22 +216,28 @@ func play_weapon_fire(weapon_id: String) -> void:
 
 
 func play_monkey_die(classic: bool = false) -> void:
-	if classic:
-		play_wav("monkeydie", 1.0, 1.0, -2.0)
-	else:
-		play_wav("monkeydie", 0.86, 1.22, -3.5)
-		play_synth("splat", 0.9, 1.2, -10.0)
+	if classic or GameData.audio_pack == "classic_2000":
+		play_wav("monkeydie", 1.0 if classic else 0.88, 1.0 if classic else 1.18, -2.5)
+		return
+	if _play_deluxe("monkey_die", 0.9, 1.15, -3.0):
+		return
+	play_wav("monkeydie", 0.86, 1.22, -3.5)
+	play_synth("splat", 0.9, 1.2, -10.0)
 
 
 func play_hero_hit(classic: bool = false) -> void:
-	if classic:
-		play_wav("herohit", 1.0, 1.0, -2.0)
-	else:
-		play_wav("herohit", 0.92, 1.08, -2.0)
-		play_synth("explosion", 0.7, 0.85, -10.0)
+	if classic or GameData.audio_pack == "classic_2000":
+		play_wav("herohit", 1.0 if classic else 0.94, 1.0 if classic else 1.06, -2.0)
+		return
+	if _play_deluxe("hero_hit", 0.94, 1.06, -2.0):
+		return
+	play_wav("herohit", 0.92, 1.08, -2.0)
+	play_synth("explosion", 0.7, 0.85, -10.0)
 
 
 func play_health_up() -> void:
+	if _play_deluxe("health_up", 0.98, 1.05, -2.0):
+		return
 	# The lost July 2000 healthup.wav — finally heard after 26 years!
 	play_wav("healthup", 0.98, 1.05, -2.0)
 

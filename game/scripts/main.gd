@@ -12,6 +12,8 @@ var _active_scene: Node = null
 var _menu_layer: CanvasLayer
 var _menu_root: Control
 var _sub_panel: Control
+var _hint_lbl: Label
+var _play_btn: Button
 var _crt_rect: ColorRect
 var _crt_mat: ShaderMaterial
 var _andrew_overlay: TextureRect
@@ -27,6 +29,10 @@ func _ready() -> void:
 	_build_menu_ui()
 	_build_global_fx_layer()
 	GameData.andrew_mode_triggered.connect(_on_andrew_mode)
+	GameData.input_device_changed.connect(_update_hint_strip)
+	GameData.settings_changed.connect(func() -> void:
+		_crt_mat.set_shader_parameter("enabled", GameData.crt_enabled)
+	)
 	_show_menu()
 	if "--smoke-test" in OS.get_cmdline_user_args():
 		call_deferred("_run_smoke_test")
@@ -54,6 +60,9 @@ func _run_smoke_test() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
+			_toggle_fullscreen()
+			return
 		if event.unicode >= 97 and event.unicode <= 122:
 			_typed_secret += char(event.unicode)
 			if _typed_secret.length() > 12:
@@ -61,6 +70,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _typed_secret.ends_with("andrew"):
 				_typed_secret = ""
 				GameData.activate_andrew_mode()
+
+
+func _toggle_fullscreen() -> void:
+	var mode := DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 func _build_menu_ui() -> void:
@@ -97,14 +114,14 @@ func _build_menu_ui() -> void:
 	lore_lbl.add_theme_color_override("font_color", Color(0.0, 0.95, 1.0))
 	_menu_root.add_child(lore_lbl)
 
-	var hint_lbl := Label.new()
-	hint_lbl.text = "WASD Move · SPACE Jump/Jetpack · SHIFT Wheelie Dash · MOUSE/ARROWS Shoot · 1-4 Weapons"
-	hint_lbl.position = Vector2(36, 496)
-	hint_lbl.size = Vector2(888, 28)
-	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_lbl.add_theme_font_size_override("font_size", 13)
-	hint_lbl.add_theme_color_override("font_color", Color(0.75, 0.8, 0.95))
-	_menu_root.add_child(hint_lbl)
+	_hint_lbl = Label.new()
+	_hint_lbl.position = Vector2(36, 496)
+	_hint_lbl.size = Vector2(888, 28)
+	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_lbl.add_theme_font_size_override("font_size", 13)
+	_hint_lbl.add_theme_color_override("font_color", Color(0.75, 0.8, 0.95))
+	_menu_root.add_child(_hint_lbl)
+	_update_hint_strip(GameData.using_gamepad)
 
 	# Right-side Arcade Menu Panel
 	var panel := PanelContainer.new()
@@ -149,9 +166,9 @@ func _build_menu_ui() -> void:
 	hs.add_theme_color_override("font_color", Color(1.0, 0.4, 0.85))
 	vb.add_child(hs)
 
-	var b_play := _make_menu_btn("PLAY 2026+ CAMPAIGN (5 ACTS)", Color(0.25, 1.0, 0.35))
-	b_play.pressed.connect(func() -> void: _start_deluxe(0, false))
-	vb.add_child(b_play)
+	_play_btn = _make_menu_btn("PLAY 2026+ CAMPAIGN (5 ACTS)", Color(0.25, 1.0, 0.35))
+	_play_btn.pressed.connect(func() -> void: _start_deluxe(0, false))
+	vb.add_child(_play_btn)
 
 	var b_stages := _make_menu_btn("STAGE SELECT (JUNGLE → SPACE BOSS)", Color(0.0, 0.92, 1.0))
 	b_stages.pressed.connect(_open_stage_select)
@@ -161,13 +178,24 @@ func _build_menu_ui() -> void:
 	b_endless.pressed.connect(func() -> void: _start_deluxe(3, true))
 	vb.add_child(b_endless)
 
-	var b_museum := _make_menu_btn("2000 CAMP MUSEUM (OG FRODO.EXE)", Color(0.75, 0.55, 1.0))
+	var b_museum := _make_menu_btn("2000 OG MODE (EXACT FRODO.EXE)", Color(0.75, 0.55, 1.0))
 	b_museum.pressed.connect(_start_museum)
 	vb.add_child(b_museum)
 
-	var b_info := _make_menu_btn("CONTROLS & JULY 2000 CREDITS", Color(1.0, 0.88, 0.2))
+	var b_row := HBoxContainer.new()
+	b_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	b_row.add_theme_constant_override("separation", 8)
+	vb.add_child(b_row)
+
+	var b_set := _make_menu_btn("SETTINGS & QoL", Color(0.0, 0.85, 1.0), 13)
+	b_set.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_set.pressed.connect(_open_settings)
+	b_row.add_child(b_set)
+
+	var b_info := _make_menu_btn("CONTROLS & 2000 CREDITS", Color(1.0, 0.88, 0.2), 13)
+	b_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_info.pressed.connect(_open_credits_controls)
-	vb.add_child(b_info)
+	b_row.add_child(b_info)
 
 	# Quick settings row
 	var toggles := HBoxContainer.new()
@@ -252,6 +280,17 @@ func _show_menu() -> void:
 	var hs := _menu_root.find_child("HighScoreLabel", true, false) as Label
 	if hs != null:
 		hs.text = "HIGH SCORE: %d   |   BEST COMBO: %d" % [GameData.high_score, GameData.best_combo]
+	if _play_btn != null:
+		_play_btn.call_deferred("grab_focus")
+
+
+func _update_hint_strip(is_gamepad: bool) -> void:
+	if _hint_lbl == null:
+		return
+	if is_gamepad:
+		_hint_lbl.text = "GAMEPAD: L-STICK Move · A Jump/Jetpack · LB/LT Wheelie Dash · R-STICK/RT Shoot · RB/Y Weapons · START Pause"
+	else:
+		_hint_lbl.text = "KB+M: WASD Move · SPACE Jump/Jetpack · SHIFT Wheelie Dash · MOUSE/ARROWS Shoot · 1-4 Weapons · F11 Fullscreen"
 
 
 func _start_deluxe(start_stage: int, is_endless: bool) -> void:
@@ -292,16 +331,116 @@ func _open_stage_select() -> void:
 	title.add_theme_color_override("font_color", Color(0.0, 0.95, 1.0))
 	vb.add_child(title)
 
+	var first_btn: Button = null
 	for st in GameData.STAGES:
 		var s_idx: int = st["index"]
 		var btn := _make_menu_btn("%s: %s" % [st["code"], st["name"]], st["accent"], 15)
 		btn.custom_minimum_size = Vector2(460, 44)
 		btn.pressed.connect(func() -> void: _start_deluxe(s_idx, false))
 		vb.add_child(btn)
+		if first_btn == null:
+			first_btn = btn
 
 	var back := _make_menu_btn("← BACK", Color(1.0, 0.35, 0.5))
-	back.pressed.connect(func() -> void: _sub_panel.visible = false)
+	back.pressed.connect(func() -> void:
+		_sub_panel.visible = false
+		if _play_btn != null:
+			_play_btn.call_deferred("grab_focus")
+	)
 	vb.add_child(back)
+	if first_btn != null:
+		first_btn.call_deferred("grab_focus")
+
+
+func _open_settings() -> void:
+	_clear_sub_panel()
+	_sub_panel.visible = true
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sub_panel.add_child(center)
+
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 8)
+	center.add_child(vb)
+
+	var title := Label.new()
+	title.text = "2026+ SETTINGS, CONTROLLER & AUDIO PACK"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.0, 0.95, 1.0))
+	vb.add_child(title)
+
+	var pack_status := " (ElevenLabs Loaded!)" if AudioEngine.has_deluxe_pack() else " (Synth+Hybrid · Run ElevenLabs script to upgrade)"
+	var b_pack := _make_menu_btn("AUDIO PACK: " + ("2026+ DELUXE" + pack_status if GameData.audio_pack == "deluxe" else "2000 CLASSIC MIC WAVs"), Color(1.0, 0.85, 0.15), 13)
+	b_pack.custom_minimum_size = Vector2(540, 38)
+	b_pack.pressed.connect(func() -> void:
+		GameData.audio_pack = "classic_2000" if GameData.audio_pack == "deluxe" else "deluxe"
+		GameData.save_settings()
+		_open_settings()
+	)
+	vb.add_child(b_pack)
+
+	var b_shake := _make_menu_btn("SCREEN SHAKE: %d%%" % int(GameData.shake_intensity * 100.0), Color(0.25, 1.0, 0.35), 13)
+	b_shake.custom_minimum_size = Vector2(540, 36)
+	b_shake.pressed.connect(func() -> void:
+		GameData.shake_intensity = 0.0 if GameData.shake_intensity >= 0.9 else (0.5 if GameData.shake_intensity < 0.25 else 1.0)
+		GameData.save_settings()
+		_open_settings()
+	)
+	vb.add_child(b_shake)
+
+	var b_hit := _make_menu_btn("IMPACT HITSTOP FREEZE: %s" % ("ON" if GameData.hitstop_enabled else "OFF"), Color(0.25, 1.0, 0.35), 13)
+	b_hit.custom_minimum_size = Vector2(540, 36)
+	b_hit.pressed.connect(func() -> void:
+		GameData.hitstop_enabled = not GameData.hitstop_enabled
+		GameData.save_settings()
+		_open_settings()
+	)
+	vb.add_child(b_hit)
+
+	var b_rumble := _make_menu_btn("CONTROLLER HAPTIC RUMBLE: %s" % ("ON" if GameData.rumble_enabled else "OFF"), Color(0.0, 0.92, 1.0), 13)
+	b_rumble.custom_minimum_size = Vector2(540, 36)
+	b_rumble.pressed.connect(func() -> void:
+		GameData.rumble_enabled = not GameData.rumble_enabled
+		GameData.save_settings()
+		if GameData.rumble_enabled:
+			Juice.rumble(0.4, 0.5, 0.15)
+		_open_settings()
+	)
+	vb.add_child(b_rumble)
+
+	var b_aim := _make_menu_btn("GAMEPAD / ARROW AIM ASSIST: %s" % ("ON" if GameData.aim_assist else "OFF"), Color(0.0, 0.92, 1.0), 13)
+	b_aim.custom_minimum_size = Vector2(540, 36)
+	b_aim.pressed.connect(func() -> void:
+		GameData.aim_assist = not GameData.aim_assist
+		GameData.save_settings()
+		_open_settings()
+	)
+	vb.add_child(b_aim)
+
+	var b_crt := _make_menu_btn("CRT ARCADE SCANLINES: %s" % ("ON" if GameData.crt_enabled else "OFF"), Color(1.0, 0.4, 0.85), 13)
+	b_crt.custom_minimum_size = Vector2(540, 36)
+	b_crt.pressed.connect(func() -> void:
+		GameData.crt_enabled = not GameData.crt_enabled
+		GameData.save_settings()
+		_open_settings()
+	)
+	vb.add_child(b_crt)
+
+	var b_fs := _make_menu_btn("TOGGLE FULLSCREEN (F11 / ALT+ENTER)", Color(0.75, 0.55, 1.0), 13)
+	b_fs.custom_minimum_size = Vector2(540, 36)
+	b_fs.pressed.connect(_toggle_fullscreen)
+	vb.add_child(b_fs)
+
+	var back := _make_menu_btn("← SAVE & BACK", Color(1.0, 0.35, 0.5), 14)
+	back.pressed.connect(func() -> void:
+		_sub_panel.visible = false
+		if _play_btn != null:
+			_play_btn.call_deferred("grab_focus")
+	)
+	vb.add_child(back)
+	b_pack.call_deferred("grab_focus")
 
 
 func _open_credits_controls() -> void:
@@ -389,4 +528,7 @@ func _make_menu_btn(txt: String, accent: Color, font_size: int = 14) -> Button:
 	var hb := sb.duplicate() as StyleBoxFlat
 	hb.bg_color = Color(accent.r * 0.35, accent.g * 0.35, accent.b * 0.35, 0.95)
 	b.add_theme_stylebox_override("hover", hb)
+	var fb := hb.duplicate() as StyleBoxFlat
+	fb.border_color = Color.WHITE
+	b.add_theme_stylebox_override("focus", fb)
 	return b

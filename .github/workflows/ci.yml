@@ -8,7 +8,7 @@ on:
 
 jobs:
   validate-game:
-    name: Godot 4.7 Headless Smoke Test & Asset Checks
+    name: Godot 4.7 Headless Verification & Asset Checks
     runs-on: ubuntu-latest
 
     steps:
@@ -18,7 +18,7 @@ jobs:
       - name: Verify Python tooling syntax
         run: python3 -m py_compile scripts/generate_elevenlabs_sfx.py
 
-      - name: Verify required archive, assets, and docs
+      - name: Verify required archive, assets, scripts, and docs
         run: |
           set -euo pipefail
           for f in \
@@ -26,6 +26,10 @@ jobs:
             archive-2000/weapons.cpp \
             game/project.godot \
             game/scenes/main.tscn \
+            game/scripts/autoload/seat_input.gd \
+            game/scripts/modes/act1_encounter.gd \
+            game/scripts/tests/coop_ownership_verifier.gd \
+            game/scripts/tests/chapter_receipt_verifier.gd \
             game/assets/sprites/frodo.png \
             game/assets/sprites/monkey.png \
             game/assets/sprites/mdeath.png \
@@ -39,7 +43,7 @@ jobs:
             docs/AUDIO_AND_ELEVENLABS.md; do
             test -f "$f" || { echo "Missing required file: $f"; exit 1; }
           done
-          echo "All required archive, game assets, and docs verified."
+          echo "All required archive, game assets, scripts, and docs verified."
 
       - name: Cache Godot 4.7.2 Linux binary
         id: godot-cache
@@ -62,13 +66,55 @@ jobs:
           ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
             --headless --audio-driver Dummy --path game --import
 
-      - name: Run full 5-Act + Boss + Andrew Mode + 2000 OG Mode smoke test
+      - name: Run 6-Act + Boss + 2P Co-Op + Andrew Mode + 2000 OG Boot Smoke Check
         run: |
-          set -o pipefail
+          set -euo pipefail
+          mkdir -p /tmp/ci-receipts
           ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
-            --headless --audio-driver Dummy --path game -- --smoke-test 2>&1 | tee /tmp/smoke.log
-          grep -q "\[SMOKE\] ALL SYSTEMS GREEN!" /tmp/smoke.log
-          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" /tmp/smoke.log; then
-            echo "Detected GDScript errors during smoke test!"
+            --headless --audio-driver Dummy --path game \
+            -- --smoke-test 2>&1 | tee /tmp/ci-receipts/smoke.log
+          grep -q "\[SMOKE\] ALL SYSTEMS GREEN!" /tmp/ci-receipts/smoke.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ObjectDB instances were leaked" /tmp/ci-receipts/smoke.log; then
+            echo "Detected GDScript errors or ObjectDB leaks during boot smoke check!"
             exit 1
           fi
+
+      - name: "Run Issue #5 Couch Co-Op Ownership & Pause Oracle"
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ci-receipts
+          ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+            --headless --audio-driver Dummy --path game \
+            -- --verify-coop --receipt-out=/tmp/ci-receipts/coop_receipt.json 2>&1 | tee /tmp/ci-receipts/coop_verify.log
+          grep -q "\[COOP-VERIFY\] ALL CHECKS PASSED" /tmp/ci-receipts/coop_verify.log
+          test -f /tmp/ci-receipts/coop_receipt.json || { echo "Missing coop_receipt.json"; exit 1; }
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ObjectDB instances were leaked" /tmp/ci-receipts/coop_verify.log; then
+            echo "Detected GDScript errors or ObjectDB leaks during co-op ownership verifier!"
+            exit 1
+          fi
+
+      - name: "Run Issue #6 6-Act Playable Chapter Receipt + Negative Twin + Museum Isolation"
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ci-receipts/chapter
+          ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+            --headless --audio-driver Dummy --path game \
+            -- --verify-chapter --seed=20000728 \
+               --receipt-dir=/tmp/ci-receipts/chapter \
+               --save-path=/tmp/ci-receipts/test_save.cfg 2>&1 | tee /tmp/ci-receipts/chapter_verify.log
+          grep -q "\[CHAPTER-VERIFY\] ALL CHECKS PASSED" /tmp/ci-receipts/chapter_verify.log
+          for f in chapter_receipt.json chapter_receipt.md chapter_replay.json; do
+            test -f "/tmp/ci-receipts/chapter/$f" || { echo "Missing required chapter receipt file: $f"; exit 1; }
+          done
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ObjectDB instances were leaked" /tmp/ci-receipts/chapter_verify.log; then
+            echo "Detected GDScript errors or ObjectDB leaks during playable chapter verifier!"
+            exit 1
+          fi
+
+      - name: Upload verification receipts and replay trace
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-receipts
+          path: /tmp/ci-receipts
+          if-no-files-found: warn

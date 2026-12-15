@@ -26,6 +26,8 @@ var _jump_timer: float = 1.4
 var _attack_timer: float = 1.8
 var _flash_timer: float = 0.0
 var _stun_timer: float = 0.0
+var _last_attacker_id: int = -1
+var _rng: RandomNumberGenerator
 
 var _sprite: Sprite2D
 var _shader_mat: ShaderMaterial
@@ -36,6 +38,7 @@ var _pickup_script := preload("res://scripts/entities/pickup.gd")
 
 
 func _ready() -> void:
+	_rng = GameData.make_entity_rng(1001)
 	add_to_group("enemies")
 	collision_layer = 4 # enemies
 	collision_mask = 1 # world
@@ -45,19 +48,19 @@ func _ready() -> void:
 	match kind:
 		"runner":
 			max_hp = 30.0
-			move_speed = randf_range(175.0, 225.0)
+			move_speed = _rng.randf_range(175.0, 225.0)
 			contact_damage = 12
 			score_value = 100
 			tint = Color.WHITE
 		"cyber":
 			max_hp = 68.0
-			move_speed = randf_range(195.0, 240.0)
+			move_speed = _rng.randf_range(195.0, 240.0)
 			contact_damage = 16
 			score_value = 180
 			tint = Color(0.62, 0.55, 1.35)
 		"bomber":
 			max_hp = 46.0
-			move_speed = randf_range(145.0, 175.0)
+			move_speed = _rng.randf_range(145.0, 175.0)
 			contact_damage = 14
 			score_value = 150
 			tint = Color(1.4, 0.65, 0.45)
@@ -91,8 +94,8 @@ func _ready() -> void:
 	_hurt_area.add_child(hcol)
 	add_child(_hurt_area)
 
-	_jump_timer = randf_range(0.8, 2.2)
-	_attack_timer = randf_range(1.2, 2.4)
+	_jump_timer = _rng.randf_range(0.8, 2.2)
+	_attack_timer = _rng.randf_range(1.2, 2.4)
 
 
 func _physics_process(delta: float) -> void:
@@ -125,7 +128,7 @@ func _physics_process(delta: float) -> void:
 			_attack_timer -= delta
 			if _attack_timer <= 0.0 and dist < 560.0:
 				_throw_banana(player.global_position)
-				_attack_timer = randf_range(1.9, 2.9)
+				_attack_timer = _rng.randf_range(1.9, 2.9)
 		else:
 			velocity.x = lerpf(velocity.x, signf(dx) * move_speed, delta * 7.5)
 
@@ -134,7 +137,7 @@ func _physics_process(delta: float) -> void:
 		if _jump_timer <= 0.0 and is_on_floor():
 			var jump_v := -520.0 if kind == "cyber" else -460.0
 			velocity.y = jump_v * sqrt(gravity_scale)
-			_jump_timer = randf_range(1.1, 2.5)
+			_jump_timer = _rng.randf_range(1.1, 2.5)
 	else:
 		velocity.x = lerpf(velocity.x, 0.0, delta * 4.5)
 
@@ -180,6 +183,10 @@ func _throw_banana(target_pos: Vector2) -> void:
 	AudioEngine.play_synth("dash", 1.4, 1.7, -12.0)
 
 
+func set_last_attacker(pid: int) -> void:
+	_last_attacker_id = pid
+
+
 func take_damage(amount: float, knock: Vector2 = Vector2.ZERO, weapon_id: String = "") -> void:
 	hp -= amount
 	_flash_timer = 0.11
@@ -187,7 +194,7 @@ func take_damage(amount: float, knock: Vector2 = Vector2.ZERO, weapon_id: String
 	velocity += knock
 	if weapon_id == "shotgun" or weapon_id == "dash":
 		velocity.y = minf(velocity.y, -140.0)
-	Juice.spawn_floating_text(get_parent(), global_position + Vector2(randf_range(-10, 10), -40), "%d" % int(amount), Color.WHITE, 13)
+	Juice.spawn_floating_text(get_parent(), global_position + Vector2(_rng.randf_range(-10, 10), -40), "%d" % int(amount), Color.WHITE, 13)
 
 	if hp <= 0.0:
 		_die(knock.x)
@@ -215,10 +222,20 @@ func _die(knock_x: float) -> void:
 	if GameData.combo > 0 and GameData.combo % 5 == 0:
 		Juice.spawn_floating_text(parent_node, global_position + Vector2(0, -76), "%d HIT! [%s]" % [GameData.combo, rank], Color(1.0, 0.25, 0.85), 18)
 
-	# Reward airborne style kills with Jetpack refuel!
-	var player := get_tree().get_first_node_in_group("player")
-	if player != null and player.has_method("on_air_kill_refuel"):
-		player.on_air_kill_refuel()
+	# Reward airborne style kills with Jetpack refuel (killer first, else nearest living airborne player)!
+	var refuel_target: Node2D = null
+	var best_air_d := 99999.0
+	for n in get_tree().get_nodes_in_group("player"):
+		if n is CharacterBody2D and not bool(n.get("is_downed")) and not (n as CharacterBody2D).is_on_floor():
+			if _last_attacker_id >= 0 and int(n.get("player_id")) == _last_attacker_id:
+				refuel_target = n
+				break
+			var d := global_position.distance_to(n.global_position)
+			if d < best_air_d:
+				best_air_d = d
+				refuel_target = n
+	if refuel_target != null and refuel_target.has_method("on_air_kill_refuel"):
+		refuel_target.on_air_kill_refuel()
 
 	# Optional upgrade: Explosive Green Brains!
 	if GameData.has_upgrade("explosive_brains"):
@@ -237,14 +254,15 @@ func _drop_loot(parent_node: Node) -> void:
 	# Always drop a Golden Banana (2 for Cyber/Bomber!)
 	var b_count := 2 if kind != "runner" else 1
 	for i in range(b_count):
-		_spawn_pickup(parent_node, "banana", Vector2(randf_range(-110, 110), randf_range(-240, -160)))
+		_spawn_pickup(parent_node, "banana", Vector2(_rng.randf_range(-110, 110), _rng.randf_range(-240, -160)))
 
 	# Chance to drop Medkit (plays lost 2000 healthup.wav!) or Ammo crate
-	var r := randf()
-	if GameData.health < GameData.max_health * 0.75 and r < 0.24:
-		_spawn_pickup(parent_node, "health", Vector2(randf_range(-80, 80), -230.0))
+	var r := _rng.randf()
+	var any_hurt := GameData.health < GameData.max_health * 0.75 or (GameData.coop_mode and GameData.p2_health < GameData.max_health * 0.75)
+	if any_hurt and r < 0.24:
+		_spawn_pickup(parent_node, "health", Vector2(_rng.randf_range(-80, 80), -230.0))
 	elif r > 0.76:
-		_spawn_pickup(parent_node, "ammo", Vector2(randf_range(-80, 80), -230.0))
+		_spawn_pickup(parent_node, "ammo", Vector2(_rng.randf_range(-80, 80), -230.0))
 
 
 func _spawn_pickup(parent_node: Node, p_kind: String, vel: Vector2) -> void:
@@ -254,4 +272,4 @@ func _spawn_pickup(parent_node: Node, p_kind: String, vel: Vector2) -> void:
 	p.set("kind", p_kind)
 	p.set("velocity", vel)
 	p.set("ground_y", ground_y)
-	parent_node.add_child(p)
+	parent_node.call_deferred("add_child", p)

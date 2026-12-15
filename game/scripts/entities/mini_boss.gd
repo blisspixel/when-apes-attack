@@ -85,6 +85,7 @@ var _leap_timer: float = 1.8
 var _flash_timer: float = 0.0
 var _hover_bob: float = 0.0
 var _was_on_floor: bool = false
+var _rng: RandomNumberGenerator
 
 var _sprite: Sprite2D
 var _shader_mat: ShaderMaterial
@@ -95,6 +96,7 @@ var _death_fx_script := preload("res://scripts/vfx/monkey_death_fx.gd")
 
 
 func _ready() -> void:
+	_rng = GameData.make_entity_rng(4004)
 	add_to_group("enemies")
 	add_to_group("boss")
 	collision_layer = 4
@@ -166,13 +168,13 @@ func _physics_process(delta: float) -> void:
 			if _leap_timer <= 0.0 and is_on_floor():
 				velocity.y = -580.0 * sqrt(gravity_scale)
 				velocity.x = signf(dx) * spd * 1.45
-				_leap_timer = randf_range(1.6, 2.6)
+				_leap_timer = _rng.randf_range(1.6, 2.6)
 				AudioEngine.play_synth("dash", 0.6, 0.8, -5.0)
 
 		_attack_timer -= delta
 		if _attack_timer <= 0.0:
 			_fire_salvo(target.global_position)
-			_attack_timer = randf_range(1.5, 2.2)
+			_attack_timer = _rng.randf_range(1.5, 2.2)
 
 	if not is_hover:
 		velocity.y += 1100.0 * gravity_scale * delta
@@ -243,7 +245,7 @@ func take_damage(amount: float, knock: Vector2 = Vector2.ZERO, _weapon_id: Strin
 	hp = maxf(0.0, hp - amount)
 	_flash_timer = 0.09
 	velocity += knock * 0.22
-	Juice.spawn_floating_text(get_parent(), global_position + Vector2(randf_range(-20, 20), -65), "%d" % int(amount), Color(1.0, 0.92, 0.2), 15)
+	Juice.spawn_floating_text(get_parent(), global_position + Vector2(_rng.randf_range(-20, 20), -65), "%d" % int(amount), Color(1.0, 0.92, 0.2), 15)
 	mid_boss_hp_changed.emit(boss_name, hp, max_hp)
 
 	if hp <= 0.0:
@@ -256,7 +258,7 @@ func _die() -> void:
 	AudioEngine.play_synth("explosion", 0.65, 0.8, -1.0)
 	Juice.hitstop(0.11, 0.05)
 	Juice.add_shake(0.85)
-	Juice.rumble(0.7, 1.0, 0.3)
+	Juice.rumble_all(0.7, 1.0, 0.3)
 
 	var fx := Node2D.new()
 	fx.set_script(_death_fx_script)
@@ -276,9 +278,9 @@ func _die() -> void:
 		drop.set_script(_pickup_script)
 		drop.global_position = global_position
 		drop.set("kind", "health" if i == 0 else "banana")
-		drop.set("velocity", Vector2(randf_range(-210, 210), randf_range(-320, -180)))
+		drop.set("velocity", Vector2(_rng.randf_range(-210, 210), _rng.randf_range(-320, -180)))
 		drop.set("ground_y", ground_y)
-		p.add_child(drop)
+		p.call_deferred("add_child", drop)
 
 	mid_boss_hp_changed.emit(boss_name, 0.0, max_hp)
 	mid_boss_defeated.emit(global_position)

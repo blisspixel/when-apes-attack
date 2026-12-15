@@ -168,6 +168,10 @@ func _build_ui() -> void:
 	vb.add_child(hint)
 
 
+func is_active() -> bool:
+	return _active
+
+
 func play_cutscene(cutscene_id: String) -> void:
 	if not SCRIPTS.has(cutscene_id):
 		cutscene_finished.emit()

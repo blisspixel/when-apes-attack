@@ -10,15 +10,19 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	_rng.randomize()
+	if GameData.deterministic_seed_enabled:
+		_rng.seed = GameData.deterministic_seed ^ 0x55AA55AA
+	else:
+		_rng.randomize()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _process(delta: float) -> void:
+	var unscaled_dt := delta / maxf(Engine.time_scale, 0.001)
 	if trauma > 0.0:
-		trauma = maxf(0.0, trauma - delta * 2.4)
+		trauma = maxf(0.0, trauma - unscaled_dt * 2.4)
 	if _hitstop_timer > 0.0:
-		_hitstop_timer -= delta
+		_hitstop_timer -= unscaled_dt
 		if _hitstop_timer <= 0.0:
 			Engine.time_scale = 1.0
 
@@ -44,12 +48,32 @@ func hitstop(duration: float = 0.04, scale: float = 0.06) -> void:
 	_hitstop_timer = maxf(_hitstop_timer, duration)
 
 
-func rumble(weak: float = 0.25, strong: float = 0.4, duration: float = 0.12) -> void:
+func rumble(weak: float = 0.25, strong: float = 0.4, duration: float = 0.12, device_id: int = -1) -> void:
 	if not GameData.rumble_enabled:
 		return
-	if Input.get_connected_joypads().is_empty():
+	var connected := Input.get_connected_joypads()
+	if connected.is_empty():
 		return
-	Input.start_joy_vibration(0, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), duration)
+	if device_id == -2:
+		rumble_all(weak, strong, duration)
+		return
+	var target_dev := device_id
+	if target_dev < 0:
+		target_dev = SeatInput.get_seat_device(0)
+	if target_dev < 0 or not (target_dev in connected):
+		return
+	Input.start_joy_vibration(target_dev, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), duration)
+
+
+func rumble_all(weak: float = 0.25, strong: float = 0.4, duration: float = 0.12) -> void:
+	if not GameData.rumble_enabled:
+		return
+	var connected := Input.get_connected_joypads()
+	if connected.is_empty():
+		return
+	for dev in SeatInput.get_active_seat_devices():
+		if dev >= 0 and dev in connected:
+			Input.start_joy_vibration(dev, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), duration)
 
 
 func spawn_burst(parent: Node, pos: Vector2, color: Color, count: int = 12, speed: float = 240.0, gravity: float = 420.0, size: float = 5.0) -> void:

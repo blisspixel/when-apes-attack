@@ -11,6 +11,7 @@ var weapon_id: String = "pistol"
 var max_range: float = 650.0
 var knockback: float = 140.0
 var bounces_left: int = 0
+var owner_player_id: int = -1
 
 var _traveled: float = 0.0
 var _prev_pos: Vector2 = Vector2.ZERO
@@ -67,6 +68,8 @@ func _draw() -> void:
 
 func _on_body_entered(body: Node) -> void:
 	if body.has_method("take_damage"):
+		if owner_player_id >= 0 and body.has_method("set_last_attacker"):
+			body.set_last_attacker(owner_player_id)
 		body.take_damage(damage, direction * knockback, weapon_id)
 		Juice.spawn_burst(get_parent(), global_position, bullet_color, 6, 150.0, 200.0, 3.5)
 		queue_free()

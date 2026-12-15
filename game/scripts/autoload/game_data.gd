@@ -1,7 +1,7 @@
 extends Node
 
 ## Central game state, weapon definitions (from Nick Seal's July 2000 weapons.cpp),
-## 5-stage Alien Monkey Planet campaign data, upgrades, and persistent high scores.
+## 6-Act Alien Monkey Planet campaign data, upgrades, and persistent high scores.
 
 signal stats_changed
 signal weapon_changed(weapon_id: String)
@@ -146,7 +146,7 @@ const UPGRADES: Array[Dictionary] = [
 	},
 ]
 
-## 5-Act Alien Monkey Planet Campaign using EVERY original + cut 2000 background!
+## 6-Act Alien Monkey Planet Campaign using EVERY original + cut 2000 background!
 const STAGES: Array[Dictionary] = [
 	{
 		"index": 0,
@@ -388,6 +388,13 @@ var endless_mode: bool = false
 var coop_mode: bool = false
 var discovered_lore: Dictionary = {}
 
+# Deterministic RNG & isolated save-path / local modern campaign checkpoint
+var deterministic_seed_enabled: bool = false
+var deterministic_seed: int = 0
+var _subseed_counter: int = 0
+var save_path: String = SAVE_PATH
+var campaign_checkpoint: Dictionary = {}
+
 # Active run state
 var stage_index: int = 0
 var score: int = 0
@@ -409,19 +416,75 @@ const SAVE_PATH := "user://when_apes_attack_save.cfg"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_parse_cli_overrides()
 	_load_save()
 	reset_run()
 
 
+func _parse_cli_overrides() -> void:
+	var args := OS.get_cmdline_user_args()
+	for i in range(args.size()):
+		var a := args[i]
+		if a.begins_with("--save-path="):
+			var sp := a.substr("--save-path=".length()).strip_edges()
+			if sp != "":
+				save_path = sp
+		elif a == "--save-path" and i + 1 < args.size():
+			var sp2 := args[i + 1].strip_edges()
+			if sp2 != "":
+				save_path = sp2
+		elif a.begins_with("--seed="):
+			var s_str := a.substr("--seed=".length()).strip_edges()
+			if s_str.is_valid_int():
+				configure_deterministic_seed(int(s_str))
+		elif a == "--seed" and i + 1 < args.size():
+			var s_str2 := args[i + 1].strip_edges()
+			if s_str2.is_valid_int():
+				configure_deterministic_seed(int(s_str2))
+
+
+func configure_deterministic_seed(seed_val: int) -> void:
+	deterministic_seed_enabled = true
+	deterministic_seed = seed_val
+	_subseed_counter = 0
+	seed(seed_val)
+
+
+func next_subseed(stream_salt: int = 0) -> int:
+	_subseed_counter += 1
+	return deterministic_seed ^ (_subseed_counter * 1103515245 + 12345) ^ (stream_salt * 2654435761)
+
+
+func make_rng(stream_salt: int = 0) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	if deterministic_seed_enabled:
+		rng.seed = deterministic_seed ^ (stream_salt * 2654435761) ^ 0x9E3779B9
+	else:
+		rng.randomize()
+	return rng
+
+
+func make_entity_rng(stream_salt: int = 0) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	if deterministic_seed_enabled:
+		rng.seed = next_subseed(stream_salt)
+	else:
+		rng.randomize()
+	return rng
+
+
+func set_using_gamepad(val: bool) -> void:
+	if using_gamepad != val:
+		using_gamepad = val
+		input_device_changed.emit(val)
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.35):
-		if not using_gamepad:
-			using_gamepad = true
-			input_device_changed.emit(true)
+		if SeatInput.is_event_allowed_for_device_indicator(event):
+			set_using_gamepad(true)
 	elif event is InputEventKey or event is InputEventMouseButton:
-		if using_gamepad:
-			using_gamepad = false
-			input_device_changed.emit(false)
+		set_using_gamepad(false)
 
 
 func save_settings() -> void:
@@ -438,6 +501,9 @@ func _process(delta: float) -> void:
 
 
 func reset_run(start_stage: int = 0, is_endless: bool = false, is_coop: bool = false) -> void:
+	if deterministic_seed_enabled:
+		_subseed_counter = 0
+		seed(deterministic_seed ^ (start_stage * 2654435761))
 	endless_mode = is_endless
 	coop_mode = is_coop
 	stage_index = clampi(start_stage, 0, STAGES.size() - 1)
@@ -494,6 +560,7 @@ func activate_andrew_mode() -> void:
 	unlock_all_weapons()
 	bananas += 15
 	health = max_health
+	p2_health = max_health
 	andrew_mode_triggered.emit()
 	stats_changed.emit()
 
@@ -548,6 +615,7 @@ func buy_upgrade(upgrade_id: String) -> bool:
 			if upgrade_id == "kevlar_chair":
 				max_health += 40
 				health = max_health
+				p2_health = max_health
 			stats_changed.emit()
 			return true
 	return false
@@ -609,9 +677,73 @@ func get_current_stage() -> Dictionary:
 	return STAGES[clampi(stage_index, 0, STAGES.size() - 1)]
 
 
+func save_campaign_checkpoint() -> void:
+	if endless_mode:
+		return
+	var st := get_current_stage()
+	var unlocked: Array[String] = []
+	for wid in WEAPON_ORDER:
+		if weapons.has(wid) and bool(weapons[wid].get("have", false)):
+			unlocked.append(wid)
+	var upgs: Array[String] = []
+	for k in owned_upgrades.keys():
+		if bool(owned_upgrades[k]):
+			upgs.append(str(k))
+	upgs.sort()
+	campaign_checkpoint = {
+		"stage_index": stage_index,
+		"stage_code": str(st["code"]),
+		"stage_name": str(st["name"]),
+		"score": score,
+		"bananas": bananas,
+		"lives": lives,
+		"total_kills": total_kills,
+		"unlocked_weapons": unlocked,
+		"upgrades": upgs,
+	}
+	_save_data()
+
+
+func snapshot_modern_campaign_progress() -> Dictionary:
+	var st := get_current_stage()
+	var unlocked: Array[String] = []
+	for wid in WEAPON_ORDER:
+		if weapons.has(wid) and bool(weapons[wid].get("have", false)):
+			unlocked.append(wid)
+	var upgs: Array[String] = []
+	for k in owned_upgrades.keys():
+		if bool(owned_upgrades[k]):
+			upgs.append(str(k))
+	upgs.sort()
+	return {
+		"stage_index": stage_index,
+		"stage_code": str(st["code"]),
+		"stage_name": str(st["name"]),
+		"score": score,
+		"bananas": bananas,
+		"lives": lives,
+		"total_kills": total_kills,
+		"stage_kills": stage_kills,
+		"health": health,
+		"p2_health": p2_health,
+		"max_health": max_health,
+		"active_weapon": active_weapon,
+		"unlocked_weapons": unlocked,
+		"upgrades": upgs,
+		"campaign_checkpoint": campaign_checkpoint.duplicate(true),
+	}
+
+
+func _should_skip_disk_save() -> bool:
+	if save_path != SAVE_PATH:
+		return false
+	var args := OS.get_cmdline_user_args()
+	return ("--smoke-test" in args) or ("--verify-coop" in args)
+
+
 func _load_save() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
+	if cfg.load(save_path) == OK:
 		high_score = int(cfg.get_value("stats", "high_score", 0))
 		best_combo = int(cfg.get_value("stats", "best_combo", 0))
 		crt_enabled = bool(cfg.get_value("settings", "crt_enabled", true))
@@ -625,9 +757,33 @@ func _load_save() -> void:
 		var saved_lore: Array = cfg.get_value("stats", "discovered_lore", [])
 		for lid in saved_lore:
 			discovered_lore[str(lid)] = true
+		if cfg.has_section("campaign_checkpoint"):
+			var cp_weapons: Array[String] = []
+			for w in cfg.get_value("campaign_checkpoint", "unlocked_weapons", ["pistol"]):
+				cp_weapons.append(str(w))
+			var cp_upgs: Array[String] = []
+			for u in cfg.get_value("campaign_checkpoint", "upgrades", []):
+				cp_upgs.append(str(u))
+			campaign_checkpoint = {
+				"stage_index": int(cfg.get_value("campaign_checkpoint", "stage_index", 0)),
+				"stage_code": str(cfg.get_value("campaign_checkpoint", "stage_code", "ACT 1")),
+				"stage_name": str(cfg.get_value("campaign_checkpoint", "stage_name", str(STAGES[0]["name"]))),
+				"score": int(cfg.get_value("campaign_checkpoint", "score", 0)),
+				"bananas": int(cfg.get_value("campaign_checkpoint", "bananas", 0)),
+				"lives": int(cfg.get_value("campaign_checkpoint", "lives", 3)),
+				"total_kills": int(cfg.get_value("campaign_checkpoint", "total_kills", 0)),
+				"unlocked_weapons": cp_weapons,
+				"upgrades": cp_upgs,
+			}
 
 
 func _save_data() -> void:
+	if _should_skip_disk_save():
+		return
+	if not save_path.begins_with("user://"):
+		var dir_path := save_path.get_base_dir()
+		if dir_path != "":
+			DirAccess.make_dir_recursive_absolute(dir_path)
 	var cfg := ConfigFile.new()
 	cfg.set_value("stats", "high_score", high_score)
 	cfg.set_value("stats", "best_combo", best_combo)
@@ -640,4 +796,14 @@ func _save_data() -> void:
 	cfg.set_value("settings", "audio_pack", audio_pack)
 	cfg.set_value("settings", "sfx_volume", sfx_volume)
 	cfg.set_value("settings", "music_volume", music_volume)
-	cfg.save(SAVE_PATH)
+	if not campaign_checkpoint.is_empty():
+		cfg.set_value("campaign_checkpoint", "stage_index", int(campaign_checkpoint.get("stage_index", 0)))
+		cfg.set_value("campaign_checkpoint", "stage_code", str(campaign_checkpoint.get("stage_code", "ACT 1")))
+		cfg.set_value("campaign_checkpoint", "stage_name", str(campaign_checkpoint.get("stage_name", "")))
+		cfg.set_value("campaign_checkpoint", "score", int(campaign_checkpoint.get("score", 0)))
+		cfg.set_value("campaign_checkpoint", "bananas", int(campaign_checkpoint.get("bananas", 0)))
+		cfg.set_value("campaign_checkpoint", "lives", int(campaign_checkpoint.get("lives", 3)))
+		cfg.set_value("campaign_checkpoint", "total_kills", int(campaign_checkpoint.get("total_kills", 0)))
+		cfg.set_value("campaign_checkpoint", "unlocked_weapons", campaign_checkpoint.get("unlocked_weapons", ["pistol"]))
+		cfg.set_value("campaign_checkpoint", "upgrades", campaign_checkpoint.get("upgrades", []))
+	cfg.save(save_path)

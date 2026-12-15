@@ -4,7 +4,7 @@
 
 A **Godot 4.7** passion-project revival of **When Apes Attack** (*Project Frodo*) — originally built in one frantic week at **DigiPen Summer Computer Camp in July 2000** — expanded into a full **6-Act 1P / 2P Local Co-Op** run-and-gun action game with Act Mid-Bosses, comic-panel cutscenes, hidden Lore Terminals, and a crash-safe Windows 98 Museum Mode preserving the exact July 28, 2000 build.
 
-> **Canon Lore:** Your escape pod crash-landed on **Planet Simia-9** (the Alien Monkey Planet). You're in a jetpack-powered wheelchair. The locals bleed neon-green Radioactive Potassium Plasma and evaporate in ghostly blue flames. Fight across all 5 restored biomes — from the Crash-Site Jungle to **Inside the Banana Plant (*Bananalator 336*)** and up into low-gravity Outer Space — to overthrow **KING BANANALATOR** and steal a starship home.
+> **Canon Lore:** Your escape pod crash-landed on **Planet Simia-9** (the Alien Monkey Planet). You're in a jetpack-powered wheelchair. The locals bleed neon-green Radioactive Potassium Plasma and evaporate in ghostly blue flames. Fight across all 6 Planet Simia-9 acts — from the Crash-Site Jungle through **Inside the Banana Plant (*Bananalator 336*)** and up the **Orbital Banana Elevator** into the low-gravity **Space Banana Citadel** — to overthrow **KING BANANALATOR** and steal a starship home.
 
 ![Main Title Menu](docs/screenshots/01-title-menu.png)
 
@@ -16,9 +16,9 @@ A **Godot 4.7** passion-project revival of **When Apes Attack** (*Project Frodo*
 | :---: | :---: |
 | ![Act 1 Jungle](docs/screenshots/02-act1-jungle.png) | ![Act 4 Banana Plant](docs/screenshots/03-act4-banana-plant.png) |
 
-| Final Act: Space Citadel vs. KING BANANALATOR | Local 2P Couch Co-Op vs. Cyber-Ape Hover-Tank |
+| Act 6 (Final Act): Space Citadel vs. KING BANANALATOR | Local 2P Couch Co-Op vs. Cyber-Ape Hover-Tank |
 | :---: | :---: |
-| ![Act 5 Boss](docs/screenshots/04-act5-boss.png) | ![2P Co-Op Mid-Boss](docs/screenshots/06-coop-midboss.png) |
+| ![Act 6 Boss](docs/screenshots/04-act5-boss.png) | ![2P Co-Op Mid-Boss](docs/screenshots/06-coop-midboss.png) |
 
 | 100% Faithful July 2000 OG Mode (`Frodo.exe`) |
 | :---: |
@@ -28,30 +28,30 @@ A **Godot 4.7** passion-project revival of **When Apes Attack** (*Project Frodo*
 
 ## Highlights (2000 Archive → 2026+ Edition)
 
-- **Wheelchair-Fu Movement:** Momentum roll, **Wheelie Dash (`Shift` / `LB` / `LT`)** with i-frames and ape-ramming, **Jetpack Hover (`Hold Space` / `A`)** with mid-air kill-refuel, Shotgun downward rocket-jumps, Minigun reverse-kite recoil, and **Banana Parrying** (shoot enemy thrown bananas mid-air to blast them back!).
+- **Wheelchair-Fu Movement + Act 1 Teaching Encounter:** Momentum roll, **Wheelie Dash (`Shift` / `LB` / `LT`)** with i-frames and ape-ramming, **Jetpack Hover (`Hold Space` / `A`)** with mid-air kill-refuel, Shotgun downward rocket-jumps, Minigun reverse-kite recoil, and **Banana Parrying** (shoot enemy thrown bananas mid-air to blast them back!). Act 1's opening clearing features a recoverable, non-lethal *Crash-Site Plasma Vent & Banana-Shock Barrier* encounter with physics-derived preview cues that teaches Hover and Wheelie Dash along the main path.
 - **Nick Seal's 4 Cut Weapons (`archive-2000/weapons.cpp`):** `[1]` Pistol '101', `[2]` Ape-Shredder Shotgun, `[3]` 300-Round Bananagun Minigun, `[4]` 999-Volt Piercing Rail Lasergun.
-- **6-Act Campaign + Act Mid-Bosses:** Crash-Site Jungle (*Palm-Cannon Silverback*) → Deep Alien Forest (*Vine-Stalker Mecha-Chimp*) → Neo-Simian Future City (*Cyber-Ape Hover-Tank*) → Outside (*"DOG POOP MAKES ME CRY"* sign) & Inside the Banana Plant (conveyor belts + 3 Power Cores + *Bananalator 336 Overdrive*) → Bonus Biome: **Orbital Banana Elevator** (*Orbital Elevator Warden*) → Low-Gravity Space Banana Citadel vs. 3-phase **KING BANANALATOR**.
-- **Local 2-Player Couch Co-Op:** Drop straight into 2P Co-Op from the title menu! Player 2 joins as neon-cyan **TURBO-CHAIR P2** (Gamepad #2 or `I/J/K/L + U/O`), complete with dynamic midpoint/zoom camera, scaled enemy waves, and **Proximity Team Revives**.
+- **6-Act Campaign + Act Mid-Bosses:** Act 1 Crash-Site Jungle (*Palm-Cannon Silverback*) → Act 2 Deep Alien Forest (*Vine-Stalker Mecha-Chimp*) → Act 3 Neo-Simian Future City (*Cyber-Ape Hover-Tank*) → Act 4 Outside (*"DOG POOP MAKES ME CRY"* sign) & Inside the Banana Plant (conveyor belts + 3 Power Cores + *Bananalator 336 Overdrive*) → Act 5 Bonus Biome: **Orbital Banana Elevator** (*Orbital Elevator Warden*) → Act 6 (Final Act) Low-Gravity **Space Banana Citadel** vs. 3-phase **KING BANANALATOR**.
+- **Local 2-Player Couch Co-Op (Per-Seat Controller Ownership):** Drop straight into 2P Co-Op from the title menu! Player 2 joins as neon-cyan **TURBO-CHAIR P2** on their own assigned gamepad or shared keyboard (`I/J/K/L + U/O`), backed by explicit per-seat device ownership (arbitrary non-0/1 pad IDs with strict wrong-seat isolation across gameplay, cutscenes, and overlays), **either-seat `Start` pause** with actor attribution, a graceful **controller disconnect & reassign prompt** (press any button on a replacement pad or continue on keyboard), dynamic midpoint/zoom camera, scaled enemy waves, and **Proximity Team Revives**.
 - **MS-Paint-Punk Comic Cutscenes & Hidden Lore Terminals:** Skippable comic-strip story beats (*Crash Landing*, *Banana Plant Perimeter*, *Starship Escape*) plus 5 hidden **Simia-9 Lore Terminals** perched on high platforms across Acts 1–5.
 - **Bananalator Scrap Shop:** Spend Golden Bananas between acts on 8 wheelchair/weapon upgrades (*Twin Jet-Boosters, Explosive Green Brains, Ricochet Rounds, Turbo Wheelchair Tires, Vampiric Spokes, Overclocked Arsenal, Titanium Chassis, Orbital Wheel-Slam*).
-- **Full Modern Controller & QoL Support:** Twin-stick 360° aiming, tuned haptic rumble, optional ±12° aim assist, focus-navigable menus, screen shake slider, hitstop toggle, CRT scanline shader toggle, and `F11` fullscreen.
-- **100% Faithful, Crash-Safe 2000 OG Mode:** Exact 640×480 / 20 FPS Windows 98 recreation of July 28, 2000 `Frodo.exe` down to its quirks and strictly original July 2000 mic-recorded WAVs (fixing the `Bullets[3]` overflow crash and adding gamepad & skippable-screen support).
-- **Dual Audio Packs + Optional ElevenLabs SFX:** Plays the original 4 July 2000 WAVs (finally giving the unused `healthup.wav` a home!) layered with a 4-track procedural Chiptune-Punk OST — plus a ready-to-run ElevenLabs SFX generator for bespoke 2026+ audio.
+- **Full Modern Controller & QoL Support:** Twin-stick 360° aiming, per-seat haptic rumble, optional ±12° aim assist, deterministic focus-navigable menus, screen shake slider, hitstop toggle, CRT scanline shader toggle, and `F11` fullscreen.
+- **Separated 2026+ Modern Remake vs. July 2000 Historical Original Archive:** The title menu cleanly separates the **2026+ Modern Remake** from the isolated **July 2000 Historical Original Archive** (`2000 OG Museum Mode`) — an exact 640×480 / 20 FPS Windows 98 recreation of July 28, 2000 `Frodo.exe` down to its quirks and strictly original July 2000 mic-recorded WAVs (fixing the `Bullets[3]` overflow crash, adding gamepad & skippable-screen support, and never altering 2026+ campaign progress or checkpoints).
+- **Dual Audio Packs + Optional ElevenLabs SFX:** Plays the original 4 July 2000 WAVs (finally giving the unused `healthup.wav` a home!) layered with a 4-track procedural Chiptune-Punk OST — plus a ready-to-run ElevenLabs SFX generator for 13 bespoke 2026+ audio cues.
 - **Secret Easter Egg:** Try typing `andrew` anywhere in-game.
 
 ---
 
 ## Controls
 
-| Action | P1 Keyboard + Mouse | P1 / P2 Gamepad | P2 Shared Keyboard |
+| Action | P1 Keyboard + Mouse | P1 / P2 Gamepad (Per-Seat) | P2 Shared Keyboard |
 | :--- | :--- | :--- | :--- |
 | **Move** | `A` / `D` | Left Stick or D-Pad | `J` / `L` |
 | **Jump / Hold Jetpack** | `Space` or `W` | `A` (Cross) | `I` |
 | **Wheelie Dash / Ram** | `Shift` | `LB` (L1) or `LT` (L2) | `O` |
 | **Brake / Air-Slam** | `S` | `B` (Circle) | `K` |
 | **Aim & Shoot** | Mouse Cursor + Left Click *or* Arrow Keys | Right Stick (360°) + `RT` (R2) | `U` |
-| **Switch Weapons** | `1`–`4` or Mouse Wheel | `RB` (R1) / `Y` (Next), `X` (Prev) | Shared Team Arsenal |
-| **Pause / Fullscreen** | `P` / `Esc` · `F11` / `Alt+Enter` | `Start` | `P` / `Esc` |
+| **Switch Weapons** | `1`–`4`, `Q` / `E`, or Mouse Wheel | `RB` (R1) / `Y` (Next), `X` (Prev) · Team Arsenal | Shared Team Arsenal |
+| **Pause / Fullscreen** | `P` / `Esc` · `F11` / `Alt+Enter` | `Start` (Either Seat) | `P` / `Esc` |
 
 ---
 
@@ -67,9 +67,20 @@ godot --path game
 # Open in the Godot 4 Editor
 godot -e --path game
 # (Or double-click open-editor.bat on Windows)
+```
 
-# Run headless automated smoke test across all 5 Acts + Boss + OG Mode
-godot --headless --path game -- --smoke-test
+### Automated Headless Verification Suites
+Every CI run executes all three independent verification suites and uploads their JSON/Markdown receipts & replay trace:
+
+```powershell
+# 1. Boot Smoke Probe across all 6 Acts + 2P Co-Op + Andrew Mode + 2000 OG Mode
+godot --headless --audio-driver Dummy --path game -- --smoke-test
+
+# 2. Couch Co-Op Per-Seat Ownership, Wrong-Seat Isolation, Either-Seat Pause & Disconnect/Reassign Oracle
+godot --headless --audio-driver Dummy --path game -- --verify-coop --receipt-out=receipts/coop_receipt.json
+
+# 3. 1.0x Playable Chapter Receipt + Negative-Twin Locked Gate + Act 1 Hover/Wheelie Encounter + Isolated Museum Mode
+godot --headless --audio-driver Dummy --path game -- --verify-chapter --seed=20000728 --receipt-dir=receipts/chapter --save-path=receipts/test_save.cfg
 ```
 
 ### Optional: Generate Custom 2026+ Deluxe SFX via ElevenLabs

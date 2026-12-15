@@ -12,13 +12,15 @@ var velocity: Vector2 = Vector2(0, -190)
 var ground_y: float = 420.0
 var _bob: float = 0.0
 var _life: float = 18.0
+var _rng: RandomNumberGenerator
 
 
 func _ready() -> void:
+	_rng = GameData.make_entity_rng(2002)
 	collision_layer = 32 # pickups
 	collision_mask = 2 # player
 	z_index = 22
-	_bob = randf() * TAU
+	_bob = _rng.randf() * TAU
 
 	var col := CollisionShape2D.new()
 	var c := CircleShape2D.new()
@@ -52,12 +54,18 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.y = 0.0
 
-	# Magnetic pull toward Frodo when nearby
-	var player := get_tree().get_first_node_in_group("player")
-	if player != null and kind != "weapon":
-		var dist := global_position.distance_to(player.global_position)
-		if dist < 125.0:
-			global_position = global_position.move_toward(player.global_position, 440.0 * delta)
+	# Magnetic pull toward nearest living (non-downed) player when nearby
+	if kind != "weapon":
+		var nearest_player: Node2D = null
+		var best_dist := 125.0
+		for n in get_tree().get_nodes_in_group("player"):
+			if n is Node2D and is_instance_valid(n) and not bool(n.get("is_downed")):
+				var dist := global_position.distance_to(n.global_position)
+				if dist < best_dist:
+					best_dist = dist
+					nearest_player = n
+		if nearest_player != null:
+			global_position = global_position.move_toward(nearest_player.global_position, 440.0 * delta)
 
 	queue_redraw()
 
@@ -95,7 +103,7 @@ func _draw() -> void:
 
 
 func _on_body_entered(body: Node) -> void:
-	if not body.is_in_group("player"):
+	if not body.is_in_group("player") or bool(body.get("is_downed")):
 		return
 	match kind:
 		"banana":

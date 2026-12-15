@@ -24,6 +24,7 @@ var _beam_angle: float = PI
 var _beam_target_angle: float = PI
 var _was_on_floor: bool = false
 var _death_timer: float = 0.0
+var _rng: RandomNumberGenerator
 
 var _sprite: Sprite2D
 var _tex_flex: Texture2D
@@ -34,6 +35,7 @@ var _banana_script := preload("res://scripts/entities/banana_projectile.gd")
 
 
 func _ready() -> void:
+	_rng = GameData.make_entity_rng(3003)
 	add_to_group("enemies")
 	add_to_group("boss")
 	collision_layer = 4
@@ -77,9 +79,9 @@ func _physics_process(delta: float) -> void:
 
 	if _state == "dead":
 		_death_timer -= delta
-		_sprite.position = Vector2(randf_range(-8, 8), randf_range(-8, 8))
-		if randf() < 0.35:
-			Juice.spawn_brain_splatter(get_parent(), global_position + Vector2(randf_range(-65, 65), randf_range(-85, 45)))
+		_sprite.position = Vector2(_rng.randf_range(-8, 8), _rng.randf_range(-8, 8))
+		if _rng.randf() < 0.35:
+			Juice.spawn_brain_splatter(get_parent(), global_position + Vector2(_rng.randf_range(-65, 65), _rng.randf_range(-85, 45)))
 			AudioEngine.play_synth("explosion", 0.7, 1.3, -8.0)
 		if _death_timer <= 0.0:
 			Juice.spawn_shockwave(get_parent(), global_position, 320.0, Color(0.25, 1.0, 0.2))
@@ -92,14 +94,7 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 
-	var player: Node2D = null
-	var best_d := 99999.0
-	for n in get_tree().get_nodes_in_group("player"):
-		if n is Node2D and not n.get("is_downed"):
-			var d := global_position.distance_to(n.global_position)
-			if d < best_d:
-				best_d = d
-				player = n
+	var player: Node2D = _find_nearest_living_player()
 	_state_timer -= delta
 
 	match _state:
@@ -191,8 +186,20 @@ func _draw() -> void:
 		draw_line(origin, end_pt, Color.WHITE, 6.0, true)
 
 
+func _find_nearest_living_player() -> Node2D:
+	var best: Node2D = null
+	var best_d := 99999.0
+	for n in get_tree().get_nodes_in_group("player"):
+		if n is Node2D and is_instance_valid(n) and not bool(n.get("is_downed")):
+			var d := global_position.distance_to(n.global_position)
+			if d < best_d:
+				best_d = d
+				best = n
+	return best
+
+
 func _pick_next_attack(player: Node) -> void:
-	var roll := randf()
+	var roll := _rng.randf()
 	if phase >= 3 and roll < 0.4:
 		_state = "beam_windup"
 		_state_timer = 0.72
@@ -214,7 +221,7 @@ func _pick_next_attack(player: Node) -> void:
 
 
 func _fire_banana_fan(count: int) -> void:
-	var player := get_tree().get_first_node_in_group("player")
+	var player := _find_nearest_living_player()
 	var base_dir := Vector2.LEFT
 	if player != null:
 		base_dir = (player.global_position - global_position).normalized()
@@ -234,7 +241,7 @@ func take_damage(amount: float, _knock: Vector2 = Vector2.ZERO, _weapon_id: Stri
 		return
 	hp = maxf(0.0, hp - amount)
 	_flash_timer = 0.08
-	Juice.spawn_floating_text(get_parent(), global_position + Vector2(randf_range(-40, 40), -100), "%d" % int(amount), Color(1.0, 0.92, 0.2), 16)
+	Juice.spawn_floating_text(get_parent(), global_position + Vector2(_rng.randf_range(-40, 40), -100), "%d" % int(amount), Color(1.0, 0.92, 0.2), 16)
 
 	var new_phase := 1
 	if hp <= MAX_HP * 0.33:
@@ -252,7 +259,7 @@ func take_damage(amount: float, _knock: Vector2 = Vector2.ZERO, _weapon_id: Stri
 		_shader_mat.set_shader_parameter("outline_glow", 0.8)
 		_shader_mat.set_shader_parameter("glow_color", pcol)
 		Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -135), "PHASE %d: ENRAGED!" % phase, pcol, 24)
-		summon_minions.emit(global_position)
+		summon_minions.emit.call_deferred(global_position)
 
 	boss_hp_changed.emit(hp, MAX_HP, phase)
 

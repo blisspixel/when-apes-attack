@@ -7,6 +7,8 @@ signal shop_continue_pressed
 signal resume_pressed
 signal restart_pressed
 signal menu_pressed
+signal pause_toggle_requested
+signal disconnect_continue_keyboard_pressed
 
 var _hp_bar: ProgressBar
 var _hp_lbl: Label
@@ -16,6 +18,7 @@ var _score_lbl: Label
 var _banana_lbl: Label
 var _obj_lbl: Label
 var _combo_lbl: Label
+var _remake_badge: Label
 var _weapon_boxes: Dictionary = {}
 
 # Boss bar
@@ -28,6 +31,7 @@ var _intro_panel: Control
 var _intro_title: Label
 var _intro_lore: Label
 var _intro_img: TextureRect
+var _intro_tween: Tween = null
 var _go_arrow: Label
 
 var _shop_panel: Control
@@ -35,6 +39,16 @@ var _shop_cards: HBoxContainer
 var _shop_banana_lbl: Label
 
 var _pause_panel: Control
+var _pause_actor_lbl: Label
+var _pause_seats_lbl: Label
+var _pause_resume_btn: Button
+var _pause_menu_btn: Button
+var _disconnect_panel: Control
+var _disconnect_title_lbl: Label
+var _disconnect_seats_lbl: Label
+var _disconnect_prompt_lbl: Label
+var _disconnect_feedback_lbl: Label
+var _disconnect_kb_btn: Button
 var _gameover_panel: Control
 var _gameover_stats: Label
 var _victory_panel: Control
@@ -52,14 +66,35 @@ func _ready() -> void:
 	_build_intro_banner()
 	_build_shop_overlay()
 	_build_pause_overlay()
+	_build_disconnect_overlay()
 	_build_gameover_overlay()
 	_build_victory_overlay()
 	_build_lore_toast()
 
 	GameData.stats_changed.connect(refresh_hud)
-	GameData.weapon_changed.connect(func(_w: String) -> void: refresh_hud())
+	GameData.weapon_changed.connect(_on_weapon_changed)
 	GameData.combo_changed.connect(_on_combo_changed)
 	refresh_hud()
+
+
+func _exit_tree() -> void:
+	if GameData.stats_changed.is_connected(refresh_hud):
+		GameData.stats_changed.disconnect(refresh_hud)
+	if GameData.weapon_changed.is_connected(_on_weapon_changed):
+		GameData.weapon_changed.disconnect(_on_weapon_changed)
+	if GameData.combo_changed.is_connected(_on_combo_changed):
+		GameData.combo_changed.disconnect(_on_combo_changed)
+
+
+func _on_weapon_changed(_w: String) -> void:
+	refresh_hud()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.is_action_pressed("pause_game"):
+			get_viewport().set_input_as_handled()
+			pause_toggle_requested.emit()
 
 
 func _build_hud() -> void:
@@ -165,6 +200,32 @@ func _build_hud() -> void:
 	_obj_lbl = _make_label("ACT 1 · KILLS 0/16", 12, Color(0.3, 1.0, 0.45))
 	_obj_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	stats_vb.add_child(_obj_lbl)
+
+	# Top-left crisp Modern Remake mode badge (never overlaps Boss bar at x=180 or Lore toast at y=62!)
+	var badge_box := PanelContainer.new()
+	badge_box.position = Vector2(12, 10)
+	badge_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.05, 0.08, 0.14, 0.84)
+	bsb.border_width_left = 2
+	bsb.border_width_right = 1
+	bsb.border_width_top = 1
+	bsb.border_width_bottom = 1
+	bsb.border_color = Color(0.25, 1.0, 0.45, 0.85)
+	bsb.corner_radius_top_left = 4
+	bsb.corner_radius_top_right = 4
+	bsb.corner_radius_bottom_left = 4
+	bsb.corner_radius_bottom_right = 4
+	bsb.content_margin_left = 8
+	bsb.content_margin_right = 8
+	bsb.content_margin_top = 3
+	bsb.content_margin_bottom = 3
+	badge_box.add_theme_stylebox_override("panel", bsb)
+	add_child(badge_box)
+
+	_remake_badge = _make_label("2026+ MODERN REMAKE", 11, Color(0.25, 1.0, 0.45))
+	_remake_badge.name = "RemakeModeBadge"
+	badge_box.add_child(_remake_badge)
 
 	# Top-right floating Combo / Style Rank badge
 	_combo_lbl = _make_label("", 22, Color(1.0, 0.25, 0.85))
@@ -295,9 +356,12 @@ func _build_shop_overlay() -> void:
 
 	var heal_btn := _make_button("PATCH WHEELCHAIR (+40 HP · 3 BANANAS)", Color(0.25, 1.0, 0.35))
 	heal_btn.pressed.connect(func() -> void:
-		if GameData.bananas >= 3 and GameData.health < GameData.max_health:
+		var needs_heal := (GameData.health < GameData.max_health) or (GameData.coop_mode and GameData.p2_health < GameData.max_health)
+		if GameData.bananas >= 3 and needs_heal:
 			GameData.bananas -= 3
 			GameData.health = mini(GameData.max_health, GameData.health + 40)
+			if GameData.coop_mode:
+				GameData.p2_health = mini(GameData.max_health, GameData.p2_health + 40)
 			AudioEngine.play_health_up()
 			GameData.stats_changed.emit()
 			open_shop()
@@ -332,26 +396,107 @@ func _build_pause_overlay() -> void:
 	# Authentic July 2000 pause.bmp!
 	var img := TextureRect.new()
 	img.texture = load("res://assets/bg/pause.png")
-	img.custom_minimum_size = Vector2(360, 260)
+	img.custom_minimum_size = Vector2(360, 240)
 	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	vb.add_child(img)
+
+	_pause_actor_lbl = _make_label("PAUSED", 18, Color(0.0, 0.96, 1.0))
+	_pause_actor_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_pause_actor_lbl)
+
+	_pause_seats_lbl = _make_label("P1: KEYBOARD", 13, Color(1.0, 0.9, 0.25))
+	_pause_seats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_pause_seats_lbl)
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	vb.add_child(row)
 
-	var b_res := _make_button("RESUME (P / START)", Color(0.25, 1.0, 0.35))
-	b_res.name = "PauseResumeBtn"
-	b_res.pressed.connect(func() -> void: resume_pressed.emit())
-	row.add_child(b_res)
+	_pause_resume_btn = _make_button("RESUME (P / START)", Color(0.25, 1.0, 0.35))
+	_pause_resume_btn.name = "PauseResumeBtn"
+	_pause_resume_btn.pressed.connect(func() -> void: resume_pressed.emit())
+	row.add_child(_pause_resume_btn)
 
 	var b_rst := _make_button("RESTART STAGE", Color(1.0, 0.85, 0.15))
+	b_rst.name = "PauseRestartBtn"
 	b_rst.pressed.connect(func() -> void: restart_pressed.emit())
 	row.add_child(b_rst)
 
+	_pause_menu_btn = _make_button("MAIN MENU", Color(1.0, 0.3, 0.5))
+	_pause_menu_btn.name = "PauseMenuBtn"
+	_pause_menu_btn.pressed.connect(func() -> void: menu_pressed.emit())
+	row.add_child(_pause_menu_btn)
+
+
+func _build_disconnect_overlay() -> void:
+	_disconnect_panel = ColorRect.new()
+	_disconnect_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_disconnect_panel.color = Color(0.02, 0.02, 0.07, 0.92)
+	_disconnect_panel.visible = false
+	add_child(_disconnect_panel)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_disconnect_panel.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(680, 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.09, 0.16, 0.98)
+	sb.border_width_left = 3
+	sb.border_width_right = 3
+	sb.border_width_top = 3
+	sb.border_width_bottom = 3
+	sb.border_color = Color(1.0, 0.72, 0.12)
+	sb.corner_radius_top_left = 10
+	sb.corner_radius_top_right = 10
+	sb.corner_radius_bottom_left = 10
+	sb.corner_radius_bottom_right = 10
+	sb.content_margin_left = 28
+	sb.content_margin_right = 28
+	sb.content_margin_top = 24
+	sb.content_margin_bottom = 24
+	card.add_theme_stylebox_override("panel", sb)
+	center.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	_disconnect_title_lbl = _make_label("CONTROLLER DISCONNECTED", 24, Color(1.0, 0.35, 0.25))
+	_disconnect_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_disconnect_title_lbl)
+
+	_disconnect_seats_lbl = _make_label("P1: KEYBOARD · P2: DISCONNECTED", 14, Color(1.0, 0.9, 0.25))
+	_disconnect_seats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_disconnect_seats_lbl)
+
+	_disconnect_prompt_lbl = _make_label("PRESS ANY BUTTON ON A CONTROLLER TO ASSIGN", 16, Color(0.0, 0.96, 1.0))
+	_disconnect_prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_disconnect_prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	vb.add_child(_disconnect_prompt_lbl)
+
+	_disconnect_feedback_lbl = _make_label("", 13, Color(1.0, 0.62, 0.2))
+	_disconnect_feedback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_disconnect_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_disconnect_feedback_lbl.custom_minimum_size = Vector2(600, 24)
+	vb.add_child(_disconnect_feedback_lbl)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	vb.add_child(row)
+
+	_disconnect_kb_btn = _make_button("CONTINUE ON KEYBOARD", Color(0.25, 1.0, 0.35))
+	_disconnect_kb_btn.name = "DisconnectKeyboardBtn"
+	_disconnect_kb_btn.pressed.connect(func() -> void: disconnect_continue_keyboard_pressed.emit())
+	row.add_child(_disconnect_kb_btn)
+
 	var b_mnu := _make_button("MAIN MENU", Color(1.0, 0.3, 0.5))
+	b_mnu.name = "DisconnectMenuBtn"
 	b_mnu.pressed.connect(func() -> void: menu_pressed.emit())
 	row.add_child(b_mnu)
 
@@ -439,7 +584,19 @@ func _build_victory_overlay() -> void:
 	vb.add_child(b_mnu)
 
 
+func hide_stage_intro() -> void:
+	if _intro_tween != null and is_instance_valid(_intro_tween):
+		_intro_tween.kill()
+		_intro_tween = null
+	if _intro_panel != null:
+		_intro_panel.visible = false
+		_intro_panel.modulate.a = 0.0
+
+
 func show_stage_intro(stage: Dictionary) -> void:
+	if _intro_tween != null and is_instance_valid(_intro_tween):
+		_intro_tween.kill()
+		_intro_tween = null
 	_intro_title.text = "%s: %s" % [stage["code"], stage["name"]]
 	_intro_title.add_theme_color_override("font_color", stage["accent"])
 	_intro_lore.text = stage["lore"]
@@ -451,15 +608,18 @@ func show_stage_intro(stage: Dictionary) -> void:
 	_intro_panel.visible = true
 	_intro_panel.modulate.a = 1.0
 	var hold := 3.1 if stage.has("intro_bg") else 2.2
-	var tw := create_tween()
-	tw.tween_interval(hold)
-	tw.tween_property(_intro_panel, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(func() -> void: _intro_panel.visible = false)
+	_intro_tween = create_tween()
+	_intro_tween.tween_interval(hold)
+	_intro_tween.tween_property(_intro_panel, "modulate:a", 0.0, 0.5)
+	_intro_tween.tween_callback(func() -> void: _intro_panel.visible = false)
 
 
 func open_shop() -> void:
 	_shop_panel.visible = true
-	_shop_banana_lbl.text = "GOLDEN BANANAS: %d   |   HP: %d/%d" % [GameData.bananas, GameData.health, GameData.max_health]
+	if GameData.coop_mode:
+		_shop_banana_lbl.text = "GOLDEN BANANAS: %d   |   P1 HP: %d/%d   |   P2 HP: %d/%d" % [GameData.bananas, GameData.health, GameData.max_health, GameData.p2_health, GameData.max_health]
+	else:
+		_shop_banana_lbl.text = "GOLDEN BANANAS: %d   |   HP: %d/%d" % [GameData.bananas, GameData.health, GameData.max_health]
 	for child in _shop_cards.get_children():
 		child.queue_free()
 
@@ -467,62 +627,71 @@ func open_shop() -> void:
 	for u in GameData.UPGRADES:
 		if not GameData.has_upgrade(u["id"]):
 			pool.append(u)
-	pool.shuffle()
+	if GameData.deterministic_seed_enabled:
+		var shop_rng := GameData.make_rng(GameData.stage_index * 131 + GameData.owned_upgrades.size() * 37 + GameData.bananas * 7 + 911)
+		for i in range(pool.size() - 1, 0, -1):
+			var j := shop_rng.randi_range(0, i)
+			var tmp: Dictionary = pool[i]
+			pool[i] = pool[j]
+			pool[j] = tmp
+	else:
+		pool.shuffle()
 
 	if pool.is_empty():
 		_shop_cards.add_child(_make_label("ALL WHEELCHAIR UPGRADES MAXED OUT!", 20, Color(0.25, 1.0, 0.35)))
-		return
+	else:
+		var shown := mini(3, pool.size())
+		for i in range(shown):
+			var upg: Dictionary = pool[i]
+			var card := PanelContainer.new()
+			card.custom_minimum_size = Vector2(250, 175)
+			var csb := StyleBoxFlat.new()
+			csb.bg_color = Color(0.09, 0.11, 0.19)
+			csb.border_width_left = 2
+			csb.border_width_right = 2
+			csb.border_width_top = 2
+			csb.border_width_bottom = 2
+			csb.border_color = upg["color"]
+			csb.corner_radius_top_left = 8
+			csb.corner_radius_top_right = 8
+			csb.corner_radius_bottom_left = 8
+			csb.corner_radius_bottom_right = 8
+			csb.content_margin_left = 12
+			csb.content_margin_right = 12
+			csb.content_margin_top = 12
+			csb.content_margin_bottom = 12
+			card.add_theme_stylebox_override("panel", csb)
+			_shop_cards.add_child(card)
 
-	var shown := mini(3, pool.size())
-	for i in range(shown):
-		var upg: Dictionary = pool[i]
-		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(250, 175)
-		var csb := StyleBoxFlat.new()
-		csb.bg_color = Color(0.09, 0.11, 0.19)
-		csb.border_width_left = 2
-		csb.border_width_right = 2
-		csb.border_width_top = 2
-		csb.border_width_bottom = 2
-		csb.border_color = upg["color"]
-		csb.corner_radius_top_left = 8
-		csb.corner_radius_top_right = 8
-		csb.corner_radius_bottom_left = 8
-		csb.corner_radius_bottom_right = 8
-		csb.content_margin_left = 12
-		csb.content_margin_right = 12
-		csb.content_margin_top = 12
-		csb.content_margin_bottom = 12
-		card.add_theme_stylebox_override("panel", csb)
-		_shop_cards.add_child(card)
+			var cvb := VBoxContainer.new()
+			cvb.add_theme_constant_override("separation", 8)
+			card.add_child(cvb)
 
-		var cvb := VBoxContainer.new()
-		cvb.add_theme_constant_override("separation", 8)
-		card.add_child(cvb)
+			var t := _make_label(upg["name"], 15, upg["color"])
+			t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cvb.add_child(t)
 
-		var t := _make_label(upg["name"], 15, upg["color"])
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cvb.add_child(t)
+			var d := _make_label(upg["desc"], 13, Color(0.9, 0.92, 1.0))
+			d.autowrap_mode = TextServer.AUTOWRAP_WORD
+			d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			d.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			cvb.add_child(d)
 
-		var d := _make_label(upg["desc"], 13, Color(0.9, 0.92, 1.0))
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD
-		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		d.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		cvb.add_child(d)
-
-		var can_buy := GameData.bananas >= int(upg["cost"])
-		var btn := _make_button("BUY · %d BANANAS" % upg["cost"], upg["color"] if can_buy else Color(0.4, 0.4, 0.45))
-		btn.disabled = not can_buy
-		var uid: String = upg["id"]
-		btn.pressed.connect(func() -> void:
-			if GameData.buy_upgrade(uid):
-				AudioEngine.play_synth("unlock", 1.0, 1.1, -3.0)
-				open_shop()
-		)
-		cvb.add_child(btn)
+			var can_buy := GameData.bananas >= int(upg["cost"])
+			var btn := _make_button("BUY · %d BANANAS" % upg["cost"], upg["color"] if can_buy else Color(0.4, 0.4, 0.45))
+			btn.name = "ShopBuyBtn_%s" % str(upg["id"])
+			btn.disabled = not can_buy
+			var uid: String = upg["id"]
+			btn.pressed.connect(func() -> void:
+				if GameData.buy_upgrade(uid):
+					AudioEngine.play_synth("unlock", 1.0, 1.1, -3.0)
+					open_shop()
+			)
+			cvb.add_child(btn)
 
 	var next_b := _shop_panel.find_child("ShopNextBtn", true, false) as Button
 	if next_b != null:
+		next_b.grab_focus()
 		next_b.call_deferred("grab_focus")
 
 
@@ -594,12 +763,94 @@ func update_boss_bar(hp: float, max_hp: float, phase: int) -> void:
 	_boss_lbl.text = "KING BANANALATOR — PHASE %d" % phase
 
 
-func set_paused_ui(is_paused: bool) -> void:
+func set_paused_ui(is_paused: bool, actor_text: String = "", seats_text: String = "") -> void:
 	_pause_panel.visible = is_paused
 	if is_paused:
-		var b := _pause_panel.find_child("PauseResumeBtn", true, false) as Button
-		if b != null:
-			b.call_deferred("grab_focus")
+		_pause_actor_lbl.text = actor_text if actor_text != "" else "PAUSED"
+		_pause_seats_lbl.text = seats_text
+		if _pause_resume_btn != null:
+			_pause_resume_btn.grab_focus()
+			_pause_resume_btn.call_deferred("grab_focus")
+
+
+func refresh_pause_seat_status(seats_text: String) -> void:
+	if _pause_seats_lbl != null:
+		_pause_seats_lbl.text = seats_text
+
+
+func show_disconnect_prompt(seat: int, device_id: int, seats_text: String) -> void:
+	_disconnect_title_lbl.text = "P%d CONTROLLER DISCONNECTED (PAD #%d)" % [seat + 1, device_id]
+	_disconnect_seats_lbl.text = seats_text
+	_disconnect_prompt_lbl.text = "PRESS ANY BUTTON ON A CONTROLLER TO ASSIGN TO P%d" % (seat + 1)
+	_disconnect_feedback_lbl.text = ""
+	_disconnect_panel.visible = true
+	if _disconnect_kb_btn != null:
+		_disconnect_kb_btn.grab_focus()
+		_disconnect_kb_btn.call_deferred("grab_focus")
+
+
+func set_disconnect_feedback(msg: String) -> void:
+	if _disconnect_feedback_lbl != null:
+		_disconnect_feedback_lbl.text = msg
+
+
+func hide_disconnect_prompt() -> void:
+	if _disconnect_panel != null:
+		_disconnect_panel.visible = false
+	if _disconnect_feedback_lbl != null:
+		_disconnect_feedback_lbl.text = ""
+
+
+func is_pause_open() -> bool:
+	return _pause_panel != null and _pause_panel.visible
+
+
+func is_shop_open() -> bool:
+	return _shop_panel != null and _shop_panel.visible
+
+
+func is_disconnect_open() -> bool:
+	return _disconnect_panel != null and _disconnect_panel.visible
+
+
+func is_gameover_or_victory_open() -> bool:
+	return (_gameover_panel != null and _gameover_panel.visible) or (_victory_panel != null and _victory_panel.visible)
+
+
+func get_pause_actor_text() -> String:
+	return _pause_actor_lbl.text if _pause_actor_lbl != null else ""
+
+
+func get_pause_seats_text() -> String:
+	return _pause_seats_lbl.text if _pause_seats_lbl != null else ""
+
+
+func get_pause_resume_button() -> Button:
+	return _pause_resume_btn
+
+
+func get_pause_menu_button() -> Button:
+	return _pause_menu_btn
+
+
+func get_shop_next_button() -> Button:
+	return _shop_panel.find_child("ShopNextBtn", true, false) as Button if _shop_panel != null else null
+
+
+func get_objective_text() -> String:
+	return _obj_lbl.text if _obj_lbl != null else ""
+
+
+func get_remake_badge_text() -> String:
+	return _remake_badge.text if _remake_badge != null else ""
+
+
+func is_stage_intro_visible() -> bool:
+	return _intro_panel != null and _intro_panel.visible
+
+
+func get_disconnect_feedback_text() -> String:
+	return _disconnect_feedback_lbl.text if _disconnect_feedback_lbl != null else ""
 
 
 func show_gameover() -> void:

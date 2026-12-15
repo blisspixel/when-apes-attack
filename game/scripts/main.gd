@@ -2,7 +2,7 @@ extends Node
 
 ## Root controller for WHEN APES ATTACK (2026+ Edition):
 ##   - Animated MS-Paint-Punk Title & Main Menu
-##   - Stage Select (All 5 Acts of Planet Simia-9)
+##   - Stage Select (All 6 Acts of Planet Simia-9)
 ##   - 2026+ Deluxe Campaign & Endless Bananalator Horde
 ##   - Bonus 2000 Camp Museum Mode (original July 28, 2000 game)
 ##   - Controls & Original July 2000 Credits Viewer
@@ -36,8 +36,26 @@ func _ready() -> void:
 	_show_menu()
 	if "--smoke-test" in OS.get_cmdline_user_args():
 		call_deferred("_run_smoke_test")
+	elif "--verify-coop" in OS.get_cmdline_user_args():
+		call_deferred("_run_coop_verifier")
+	elif "--verify-chapter" in OS.get_cmdline_user_args():
+		call_deferred("_run_chapter_verifier")
 	elif "--capture-screenshots" in OS.get_cmdline_user_args():
 		call_deferred("_run_screenshot_capture")
+
+
+func _run_coop_verifier() -> void:
+	var verifier := Node.new()
+	verifier.set_script(load("res://scripts/tests/coop_ownership_verifier.gd"))
+	add_child(verifier)
+	verifier.call("run", self)
+
+
+func _run_chapter_verifier() -> void:
+	var verifier := Node.new()
+	verifier.set_script(load("res://scripts/tests/chapter_receipt_verifier.gd"))
+	add_child(verifier)
+	verifier.call("run", self)
 
 
 func _run_screenshot_capture() -> void:
@@ -237,18 +255,18 @@ func _build_menu_ui() -> void:
 	_menu_root.add_child(lore_lbl)
 
 	_hint_lbl = Label.new()
-	_hint_lbl.position = Vector2(36, 496)
-	_hint_lbl.size = Vector2(888, 28)
+	_hint_lbl.position = Vector2(36, 504)
+	_hint_lbl.size = Vector2(888, 26)
 	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_lbl.add_theme_font_size_override("font_size", 13)
+	_hint_lbl.add_theme_font_size_override("font_size", 12)
 	_hint_lbl.add_theme_color_override("font_color", Color(0.75, 0.8, 0.95))
 	_menu_root.add_child(_hint_lbl)
 	_update_hint_strip(GameData.using_gamepad)
 
-	# Right-side Arcade Menu Panel
+	# Right-side Arcade Menu Panel (clearly separating 2026+ Modern Remake vs July 2000 Historical Archive!)
 	var panel := PanelContainer.new()
-	panel.position = Vector2(530, 62)
-	panel.size = Vector2(394, 412)
+	panel.position = Vector2(522, 24)
+	panel.size = Vector2(408, 470)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.08, 0.1, 0.18, 0.94)
 	sb.border_width_left = 2
@@ -260,21 +278,21 @@ func _build_menu_ui() -> void:
 	sb.corner_radius_top_right = 10
 	sb.corner_radius_bottom_left = 10
 	sb.corner_radius_bottom_right = 10
-	sb.content_margin_left = 20
-	sb.content_margin_right = 20
-	sb.content_margin_top = 18
-	sb.content_margin_bottom = 18
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
 	panel.add_theme_stylebox_override("panel", sb)
 	_menu_root.add_child(panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 6)
 	panel.add_child(vb)
 
 	var hdr := Label.new()
 	hdr.text = "PROJECT FRODO · 2026+"
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.add_theme_font_size_override("font_size", 24)
+	hdr.add_theme_font_size_override("font_size", 22)
 	hdr.add_theme_color_override("font_color", Color(1.0, 0.92, 0.18))
 	hdr.add_theme_color_override("font_outline_color", Color.BLACK)
 	hdr.add_theme_constant_override("outline_size", 4)
@@ -284,9 +302,18 @@ func _build_menu_ui() -> void:
 	hs.name = "HighScoreLabel"
 	hs.text = "HIGH SCORE: 0   |   BEST COMBO: 0"
 	hs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hs.add_theme_font_size_override("font_size", 12)
+	hs.add_theme_font_size_override("font_size", 11)
 	hs.add_theme_color_override("font_color", Color(1.0, 0.4, 0.85))
 	vb.add_child(hs)
+
+	# --- Section 1: 2026+ MODERN REMAKE ---
+	var remake_lbl := Label.new()
+	remake_lbl.name = "RemakeSectionLabel"
+	remake_lbl.text = "2026+ MODERN REMAKE · PLANET SIMIA-9"
+	remake_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	remake_lbl.add_theme_font_size_override("font_size", 11)
+	remake_lbl.add_theme_color_override("font_color", Color(0.25, 1.0, 0.45))
+	vb.add_child(remake_lbl)
 
 	var play_row := HBoxContainer.new()
 	play_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -294,38 +321,85 @@ func _build_menu_ui() -> void:
 	vb.add_child(play_row)
 
 	_play_btn = _make_menu_btn("1P CAMPAIGN (6 ACTS)", Color(0.25, 1.0, 0.35), 13)
+	_play_btn.name = "CampaignStartBtn"
 	_play_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_play_btn.pressed.connect(func() -> void: _start_deluxe(0, false, false))
 	play_row.add_child(_play_btn)
 
 	var b_coop := _make_menu_btn("2P COUCH CO-OP", Color(0.0, 0.96, 1.0), 13)
+	b_coop.name = "CoopStartBtn"
 	b_coop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_coop.pressed.connect(func() -> void: _start_deluxe(0, false, true))
 	play_row.add_child(b_coop)
 
-	var b_stages := _make_menu_btn("STAGE SELECT (6 ACTS · JUNGLE → SPACE BOSS)", Color(0.0, 0.92, 1.0))
+	var b_stages := _make_menu_btn("STAGE SELECT (6 ACTS · JUNGLE → SPACE BOSS)", Color(0.0, 0.92, 1.0), 12)
+	b_stages.name = "StageSelectBtn"
 	b_stages.pressed.connect(_open_stage_select)
 	vb.add_child(b_stages)
 
-	var b_endless := _make_menu_btn("ENDLESS BANANALATOR HORDE", Color(1.0, 0.6, 0.1))
+	var b_endless := _make_menu_btn("ENDLESS BANANALATOR HORDE", Color(1.0, 0.6, 0.1), 12)
+	b_endless.name = "EndlessBtn"
 	b_endless.pressed.connect(func() -> void: _start_deluxe(3, true, false))
 	vb.add_child(b_endless)
 
-	var b_museum := _make_menu_btn("2000 OG MODE (EXACT FRODO.EXE)", Color(0.75, 0.55, 1.0))
+	# --- Section 2: JULY 2000 HISTORICAL ORIGINAL ARCHIVE (ISOLATED) ---
+	var archive_box := PanelContainer.new()
+	archive_box.name = "HistoricalArchivePanel"
+	var asb := StyleBoxFlat.new()
+	asb.bg_color = Color(0.11, 0.08, 0.18, 0.92)
+	asb.border_width_left = 2
+	asb.border_width_right = 2
+	asb.border_width_top = 2
+	asb.border_width_bottom = 2
+	asb.border_color = Color(0.75, 0.55, 1.0)
+	asb.corner_radius_top_left = 6
+	asb.corner_radius_top_right = 6
+	asb.corner_radius_bottom_left = 6
+	asb.corner_radius_bottom_right = 6
+	asb.content_margin_left = 8
+	asb.content_margin_right = 8
+	asb.content_margin_top = 6
+	asb.content_margin_bottom = 6
+	archive_box.add_theme_stylebox_override("panel", asb)
+	vb.add_child(archive_box)
+
+	var avb := VBoxContainer.new()
+	avb.add_theme_constant_override("separation", 4)
+	archive_box.add_child(avb)
+
+	var archive_lbl := Label.new()
+	archive_lbl.name = "ArchiveSectionLabel"
+	archive_lbl.text = "JULY 2000 HISTORICAL ORIGINAL ARCHIVE (ISOLATED)"
+	archive_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	archive_lbl.add_theme_font_size_override("font_size", 10)
+	archive_lbl.add_theme_color_override("font_color", Color(0.88, 0.72, 1.0))
+	avb.add_child(archive_lbl)
+
+	var b_museum := _make_menu_btn("2000 OG MUSEUM MODE — JULY 28, 2000 FRODO.EXE", Color(0.75, 0.55, 1.0), 11)
+	b_museum.name = "MuseumStartBtn"
 	b_museum.pressed.connect(_start_museum)
-	vb.add_child(b_museum)
+	avb.add_child(b_museum)
+
+	var archive_help := Label.new()
+	archive_help.name = "ArchiveHelperLabel"
+	archive_help.text = "Preserves original July 2000 build · Never alters 2026+ campaign progress."
+	archive_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	archive_help.autowrap_mode = TextServer.AUTOWRAP_WORD
+	archive_help.add_theme_font_size_override("font_size", 10)
+	archive_help.add_theme_color_override("font_color", Color(0.78, 0.74, 0.92))
+	avb.add_child(archive_help)
 
 	var b_row := HBoxContainer.new()
 	b_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	b_row.add_theme_constant_override("separation", 8)
 	vb.add_child(b_row)
 
-	var b_set := _make_menu_btn("SETTINGS & QoL", Color(0.0, 0.85, 1.0), 13)
+	var b_set := _make_menu_btn("SETTINGS & QoL", Color(0.0, 0.85, 1.0), 12)
 	b_set.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_set.pressed.connect(_open_settings)
 	b_row.add_child(b_set)
 
-	var b_info := _make_menu_btn("CONTROLS & 2000 CREDITS", Color(1.0, 0.88, 0.2), 13)
+	var b_info := _make_menu_btn("CONTROLS & 2000 CREDITS", Color(1.0, 0.88, 0.2), 12)
 	b_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_info.pressed.connect(_open_credits_controls)
 	b_row.add_child(b_info)
@@ -358,6 +432,22 @@ func _build_menu_ui() -> void:
 	)
 	toggles.add_child(b_sfx)
 
+	# Explicit deterministic focus neighbors for keyboard & gamepad navigation
+	_play_btn.focus_neighbor_right = _play_btn.get_path_to(b_coop)
+	_play_btn.focus_neighbor_bottom = _play_btn.get_path_to(b_stages)
+	b_coop.focus_neighbor_left = b_coop.get_path_to(_play_btn)
+	b_coop.focus_neighbor_bottom = b_coop.get_path_to(b_stages)
+	b_stages.focus_neighbor_top = b_stages.get_path_to(_play_btn)
+	b_stages.focus_neighbor_bottom = b_stages.get_path_to(b_endless)
+	b_endless.focus_neighbor_top = b_endless.get_path_to(b_stages)
+	b_endless.focus_neighbor_bottom = b_endless.get_path_to(b_museum)
+	b_museum.focus_neighbor_top = b_museum.get_path_to(b_endless)
+	b_museum.focus_neighbor_bottom = b_museum.get_path_to(b_set)
+	b_set.focus_neighbor_top = b_set.get_path_to(b_museum)
+	b_set.focus_neighbor_right = b_set.get_path_to(b_info)
+	b_info.focus_neighbor_top = b_info.get_path_to(b_museum)
+	b_info.focus_neighbor_left = b_info.get_path_to(b_set)
+
 	# Sub-overlay container for Stage Select & Credits/Controls
 	_sub_panel = ColorRect.new()
 	_sub_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -383,7 +473,7 @@ func _build_global_fx_layer() -> void:
 
 	_andrew_badge = Label.new()
 	_andrew_badge.text = "★ ANDREW MODE ACTIVE ★"
-	_andrew_badge.position = Vector2(14, 10)
+	_andrew_badge.position = Vector2(14, 38)
 	_andrew_badge.add_theme_font_size_override("font_size", 13)
 	_andrew_badge.add_theme_color_override("font_color", Color(1.0, 0.25, 0.85))
 	_andrew_badge.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -406,6 +496,7 @@ func _show_menu() -> void:
 	if _active_scene != null:
 		_active_scene.queue_free()
 		_active_scene = null
+	Engine.time_scale = 1.0
 	get_tree().paused = false
 	_menu_layer.visible = true
 	_sub_panel.visible = false
@@ -427,6 +518,9 @@ func _update_hint_strip(is_gamepad: bool) -> void:
 
 
 func _start_deluxe(start_stage: int, is_endless: bool, is_coop: bool = false) -> void:
+	if _active_scene != null and is_instance_valid(_active_scene):
+		_active_scene.queue_free()
+		_active_scene = null
 	_menu_layer.visible = false
 	GameData.reset_run(start_stage, is_endless, is_coop)
 	var game := Node2D.new()
@@ -437,6 +531,9 @@ func _start_deluxe(start_stage: int, is_endless: bool, is_coop: bool = false) ->
 
 
 func _start_museum() -> void:
+	if _active_scene != null and is_instance_valid(_active_scene):
+		_active_scene.queue_free()
+		_active_scene = null
 	_menu_layer.visible = false
 	var museum := Node2D.new()
 	museum.set_script(_museum_script)
@@ -616,8 +713,13 @@ func _open_credits_controls() -> void:
 	vb.add_child(tip)
 
 	var back := _make_menu_btn("← BACK", Color(0.0, 0.92, 1.0))
-	back.pressed.connect(func() -> void: _sub_panel.visible = false)
+	back.pressed.connect(func() -> void:
+		_sub_panel.visible = false
+		if _play_btn != null:
+			_play_btn.call_deferred("grab_focus")
+	)
 	vb.add_child(back)
+	back.call_deferred("grab_focus")
 
 
 func _on_andrew_mode() -> void:
@@ -653,10 +755,10 @@ func _make_menu_btn(txt: String, accent: Color, font_size: int = 14) -> Button:
 	sb.corner_radius_top_right = 6
 	sb.corner_radius_bottom_left = 6
 	sb.corner_radius_bottom_right = 6
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
 	b.add_theme_stylebox_override("normal", sb)
 	var hb := sb.duplicate() as StyleBoxFlat
 	hb.bg_color = Color(accent.r * 0.35, accent.g * 0.35, accent.b * 0.35, 0.95)

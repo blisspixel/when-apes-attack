@@ -57,7 +57,7 @@ func deflect_by_player(shot_dir: Vector2) -> void:
 	velocity = shot_dir.normalized() * 680.0
 	fall_gravity = 80.0
 	_life = 2.0
-	AudioEngine.play_synth("banana", 1.2, 1.4, -4.0)
+	AudioEngine.play_synth("banana_parry", 1.15, 1.35, -4.0)
 	Juice.hitstop(0.03, 0.1)
 	Juice.add_shake(0.18)
 	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -18), "BANANA PARRY! +75", Color(0.0, 0.96, 1.0), 15)

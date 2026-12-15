@@ -6,6 +6,7 @@ extends Node
 
 var sfx_enabled: bool = true
 var music_enabled: bool = true
+var _is_dummy_driver: bool = false
 
 var _wavs: Dictionary = {}
 var _deluxe_sfx: Dictionary = {}
@@ -57,6 +58,7 @@ const TRACKS: Dictionary = {
 func _ready() -> void:
 	_rng.randomize()
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_is_dummy_driver = AudioServer.get_driver_name() == "Dummy"
 
 	# Load the 4 original July 2000 DigiPen camp WAVs!
 	var paths := {
@@ -99,6 +101,25 @@ func _ready() -> void:
 	add_child(_music_player)
 
 
+func _exit_tree() -> void:
+	if GameData.settings_changed.is_connected(_apply_volumes):
+		GameData.settings_changed.disconnect(_apply_volumes)
+	_current_track = "none"
+	_music_playback = null
+	if _music_player != null and is_instance_valid(_music_player):
+		_music_player.stop()
+		_music_player.stream = null
+	_music_player = null
+	for p in _sfx_pool:
+		if is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	_sfx_pool.clear()
+	_synth_cache.clear()
+	_wavs.clear()
+	_deluxe_sfx.clear()
+
+
 func _apply_volumes() -> void:
 	if _music_player != null:
 		_music_player.volume_db = _music_db()
@@ -129,14 +150,20 @@ func _play_deluxe(cue: String, pitch_min: float = 0.94, pitch_max: float = 1.06,
 	p.stream = _deluxe_sfx[cue]
 	p.pitch_scale = _rng.randf_range(pitch_min, pitch_max)
 	p.volume_db = _sfx_db(vol_db)
-	p.play()
+	if not _is_dummy_driver:
+		p.play()
 	return true
 
 
 func _process(_delta: float) -> void:
+	if _music_player == null or not is_instance_valid(_music_player):
+		return
+	if _is_dummy_driver:
+		return
 	if not music_enabled or _current_track == "none" or not TRACKS.has(_current_track):
 		if _music_player.playing:
 			_music_player.stop()
+			_music_playback = null
 		return
 	if not _music_player.playing:
 		_music_player.play()
@@ -149,14 +176,16 @@ func play_music(track_name: String) -> void:
 	if track_name == _current_track:
 		return
 	_current_track = track_name
-	if track_name == "none" and _music_player.playing:
+	if track_name == "none" and _music_player != null and is_instance_valid(_music_player) and _music_player.playing:
 		_music_player.stop()
+		_music_playback = null
 
 
 func toggle_music() -> bool:
 	music_enabled = not music_enabled
-	if not music_enabled and _music_player.playing:
+	if not music_enabled and _music_player != null and is_instance_valid(_music_player) and _music_player.playing:
 		_music_player.stop()
+		_music_playback = null
 	return music_enabled
 
 
@@ -172,7 +201,8 @@ func play_wav(key: String, pitch_min: float = 0.94, pitch_max: float = 1.06, vol
 	p.stream = _wavs[key]
 	p.pitch_scale = _rng.randf_range(pitch_min, pitch_max)
 	p.volume_db = _sfx_db(vol_db)
-	p.play()
+	if not _is_dummy_driver:
+		p.play()
 
 
 func play_synth(key: String, pitch_min: float = 0.95, pitch_max: float = 1.05, vol_db: float = -6.0) -> void:
@@ -182,6 +212,7 @@ func play_synth(key: String, pitch_min: float = 0.95, pitch_max: float = 1.05, v
 	var deluxe_map := {
 		"dash": "wheelie_dash",
 		"banana": "banana_pickup",
+		"banana_parry": "banana_parry",
 		"explosion": "explosion",
 		"boss_roar": "boss_roar",
 		"unlock": "unlock",
@@ -194,7 +225,8 @@ func play_synth(key: String, pitch_min: float = 0.95, pitch_max: float = 1.05, v
 	p.stream = _synth_cache[key]
 	p.pitch_scale = _rng.randf_range(pitch_min, pitch_max)
 	p.volume_db = _sfx_db(vol_db)
-	p.play()
+	if not _is_dummy_driver:
+		p.play()
 
 
 func play_weapon_fire(weapon_id: String) -> void:
@@ -287,6 +319,13 @@ func _build_synth_sfx() -> void:
 		var env := 1.0 - t / dur
 		var f := 587.0 if t < dur * 0.5 else 880.0
 		return (1.0 if sin(TAU * f * t) >= 0.0 else -1.0) * 0.35 * env
+	)
+	_synth_cache["banana_parry"] = _make_pcm(0.18, func(t: float, dur: float) -> float:
+		var env := pow(1.0 - t / dur, 1.4)
+		var f := 740.0 if t < dur * 0.35 else (1108.73 if t < dur * 0.7 else 1480.0)
+		var ping := sin(TAU * f * t) * 0.6
+		var edge := (1.0 if sin(TAU * f * 1.5 * t) >= 0.0 else -1.0) * 0.25
+		return clampf(ping + edge, -1.0, 1.0) * env
 	)
 	_synth_cache["unlock"] = _make_pcm(0.36, func(t: float, dur: float) -> float:
 		var env := 1.0 - (t / dur) * 0.7

@@ -125,7 +125,7 @@ func _destroy() -> void:
 				b.global_position = global_position
 				b.set("kind", "banana")
 				b.set("velocity", Vector2(randf_range(-160, 160), randf_range(-280, -180)))
-				p.add_child(b)
+				p.call_deferred("add_child", b)
 		"sign":
 			Juice.spawn_burst(p, global_position, Color(0.75, 0.45, 0.2), 20, 260.0, 420.0, 6.0)
 			Juice.spawn_floating_text(p, global_position + Vector2(0, -60), "'DOG POOP MAKES ME CRY' — SECRET +500!", Color(1.0, 0.9, 0.2), 18)
@@ -136,7 +136,7 @@ func _destroy() -> void:
 				b.global_position = global_position
 				b.set("kind", "health" if i == 0 else "banana")
 				b.set("velocity", Vector2(randf_range(-130, 130), -260.0))
-				p.add_child(b)
+				p.call_deferred("add_child", b)
 
 		"terminal":
 			AudioEngine.play_synth("unlock", 1.15, 1.3, -3.0)

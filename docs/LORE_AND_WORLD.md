@@ -1,6 +1,6 @@
 # WHEN APES ATTACK — Planet Simia-9 Lore & World Bible
 
-> **High Concept:** You crash-land on an alien monkey planet in a jetpack-powered wheelchair, armed with four escalating firearms, and must fight your way through the jungle, deep forest, neon ape metropolis, and the dreaded Banana Plant to overthrow **King Bananalator** and steal a starship home.
+> **High Concept:** You crash-land on an alien monkey planet in a jetpack-powered wheelchair, armed with four escalating firearms, and must fight your way through the jungle, deep forest, neon ape metropolis, the dreaded Banana Plant, and the Orbital Banana Elevator to overthrow **King Bananalator** and steal a starship home.
 
 ---
 
@@ -21,16 +21,17 @@ From orbit, Simia-9 looks like a lush green-and-yellow marble. On the surface, i
 
 ---
 
-## 3. The 5-Act Journey Across Planet Simia-9
-Every single act is canonically anchored to the original and cut July 2000 backgrounds saved in `archive-2000/`:
+## 3. The 6-Act Journey Across Planet Simia-9
+Every act is canonically anchored to the original and cut July 2000 backgrounds saved in `archive-2000/`, expanded with a bonus orbital ascent leading into the final showdown:
 
 | Act | Biome | Source 2000 Art | Lore & Setpieces |
 | :--- | :--- | :--- | :--- |
-| **Act 1** | **Crash Site: Monkey Jungle** | `frodo/data/BackRounds/background.bmp` | Frodo's escape pod slams into the turquoise-sky jungle beside a banana waterfall. Local Runner Apes & Banana Bombers swarm immediately. |
-| **Act 2** | **The Deep Alien Forest** | `GAME BACKROUND/Sent/Forest bkrnd.bmp` (`3200×480`) | Towering alien timber canopy where Frodo tracks down a supply drop containing **Nick's Ape-Shredder Shotgun**. Cyber Ape scouts appear. |
-| **Act 3** | **Neo-Simian Future City** | `GAME BACKROUND/Sent/FutureBackround.bmp` (`3200×480`) | Turns out the apes built a lurid primary-color sci-fi metropolis! Armored Cyber Apes patrol geometric domes and zigzag spires. Frodo hijacks the **300-Round Bananagun Minigun**. |
-| **Act 4** | **Outside & Inside the Banana Plant** | `Bannaplant OutsideBOSS.bmp` + `InsideBP.bmp` (`3200×480`) | At the perimeter sits a mysterious, crooked hand-painted warning sign: **"DOG POOP MAKES ME CRY"** (nobody knows which ape painted it; shooting it triggers a hidden bounty). Inside the factory, conveyor belts haul radioactive potassium into the **Bananalator 336** bio-reactor. Frodo claims the **999-Volt Rail Lasergun**, blows the Bananalator's 3 Power Cores, and breaches the **BOSS** door. |
-| **Final Act** | **Space Banana Citadel** | `GAME BACKROUND/Sent/BossBkrnd.bmp` (`1280×480`) | Stepping through the BOSS door launches Frodo onto an orbital asteroid deck with **low gravity**, a lone ceremonial space-tree, a yellow pyramid hangar, and red-and-blue caution decking. Here waits **KING BANANALATOR** (`title.bmp` / `pause.bmp` flexing & roaring ape). Defeating him clears the hangar so Frodo can steal a starship home. |
+| **Act 1** | **Crash Site: Monkey Jungle** | `frodo/data/BackRounds/background.bmp` | Frodo's escape pod slams into the turquoise-sky jungle beside a banana waterfall. After clearing the opening Crash-Site Plasma Vent and Banana-Shock Barrier, Runner Apes, Banana Bombers, and the **Palm-Cannon Silverback** mid-boss swarm immediately. |
+| **Act 2** | **The Deep Alien Forest** | `GAME BACKROUND/Sent/Forest bkrnd.bmp` (`3200×480`) | Towering alien timber canopy where Frodo tracks down a supply drop containing **Nick's Ape-Shredder Shotgun**. Cyber Ape scouts and the **Vine-Stalker Mecha-Chimp** guard the canopy. |
+| **Act 3** | **Neo-Simian Future City** | `GAME BACKROUND/Sent/FutureBackround.bmp` (`3200×480`) | Turns out the apes built a lurid primary-color sci-fi metropolis! Armored Cyber Apes and the **Cyber-Ape Hover-Tank** patrol geometric domes and zigzag spires while Frodo hijacks the **300-Round Bananagun Minigun**. |
+| **Act 4** | **Outside & Inside the Banana Plant** | `Bannaplant OutsideBOSS.bmp` + `InsideBP.bmp` (`3200×480`) | At the perimeter sits a mysterious, crooked hand-painted warning sign: **"DOG POOP MAKES ME CRY"** (nobody knows which ape painted it; shooting it triggers a hidden bounty). Inside the factory, conveyor belts haul radioactive potassium into the **Bananalator 336** bio-reactor. Frodo claims the **999-Volt Rail Lasergun**, blows the Bananalator's 3 Power Cores, survives **Bananalator 336 Overdrive**, and breaches the **BOSS** door. |
+| **Act 5** | **Orbital Banana Elevator** | `GAME BACKROUND/Sent/FutureBackround.bmp` (Bonus Low-Gravity Ascent) | Stepping past the Banana Plant's **BOSS** door launches Frodo into a reduced-gravity (`0.72×`) vertical neon orbital shaft linking the factory floor to orbit. Opposing conveyors, high catwalks, and the **Orbital Elevator Warden** mid-boss test jetpack-hover mastery before the orbital airlock opens. |
+| **Act 6 (Final Act)** | **Space Banana Citadel** | `GAME BACKROUND/Sent/BossBkrnd.bmp` (`1280×480`) | Beyond the orbital airlock lies an asteroid deck with **low gravity (`0.62×`)**, a lone ceremonial space-tree, a yellow pyramid hangar, and red-and-blue caution decking. Here waits 3-phase **KING BANANALATOR** (`title.bmp` / `pause.bmp` flexing & roaring ape). Defeating him clears the hangar so Frodo can steal a starship home. |
 
 ---
 

@@ -32,6 +32,7 @@ var is_dashing: bool = false
 var is_slamming: bool = false
 var is_downed: bool = false
 var _revive_progress: float = 0.0
+var _is_braking: bool = false
 var _p2_jump_prev: bool = false
 var _p2_dash_prev: bool = false
 
@@ -47,6 +48,7 @@ var _was_on_floor: bool = false
 var _using_mouse_aim: bool = false
 var _afterimage_timer: float = 0.0
 var _rammed_ids: Dictionary = {}
+var _rng: RandomNumberGenerator
 
 var _visual: Node2D
 var _sprite: Sprite2D
@@ -58,6 +60,7 @@ var _bullet_script := preload("res://scripts/entities/bullet.gd")
 
 
 func _ready() -> void:
+	_rng = GameData.make_entity_rng(500 + player_id)
 	add_to_group("player")
 	collision_layer = 2 # player
 	collision_mask = 1 # world
@@ -129,11 +132,6 @@ func _refresh_upgrade_stats() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if player_id == 1:
-		if event is InputEventJoypadButton and event.device == 1 and event.pressed:
-			if event.button_index == JOY_BUTTON_RIGHT_SHOULDER or event.button_index == JOY_BUTTON_Y:
-				GameData.cycle_weapon(1)
-			elif event.button_index == JOY_BUTTON_X:
-				GameData.cycle_weapon(-1)
 		return
 	if event is InputEventMouseMotion or event is InputEventMouseButton:
 		_using_mouse_aim = true
@@ -142,7 +140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				GameData.cycle_weapon(-1)
 			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				GameData.cycle_weapon(1)
-	elif event is InputEventKey and event.pressed:
+	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_1:
 			GameData.select_weapon("pistol")
 		elif event.keycode == KEY_2:
@@ -151,42 +149,50 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameData.select_weapon("minigun")
 		elif event.keycode == KEY_4:
 			GameData.select_weapon("lasergun")
-	elif event.is_action_pressed("weapon_next"):
-		GameData.cycle_weapon(1)
-	elif event.is_action_pressed("weapon_prev"):
-		GameData.cycle_weapon(-1)
+		elif event.is_action_pressed("weapon_next"):
+			GameData.cycle_weapon(1)
+		elif event.is_action_pressed("weapon_prev"):
+			GameData.cycle_weapon(-1)
 
 
 func _read_inputs() -> Dictionary:
+	var pad := SeatInput.consume_seat_controls(player_id)
 	if player_id == 0:
+		var kb_move_x := Input.get_axis("move_left", "move_right")
 		return {
-			"move_x": Input.get_axis("move_left", "move_right"),
-			"jump_just": Input.is_action_just_pressed("jump"),
-			"jump_held": Input.is_action_pressed("jump"),
-			"dash_just": Input.is_action_just_pressed("dash"),
-			"brake_held": Input.is_action_pressed("brake"),
+			"move_x": clampf(kb_move_x + float(pad["move_x"]), -1.0, 1.0),
+			"jump_just": Input.is_action_just_pressed("jump") or bool(pad["jump_just"]),
+			"jump_held": Input.is_action_pressed("jump") or bool(pad["jump_held"]),
+			"dash_just": Input.is_action_just_pressed("dash") or bool(pad["dash_just"]),
+			"brake_held": Input.is_action_pressed("brake") or bool(pad["brake_held"]),
+			"aim_vec": pad["aim_vec"],
+			"fire_held": bool(pad["fire_held"]),
+			"kb_fire": false,
 		}
-	# Player 2: Gamepad #1 OR IJKL + O/RightCtrl on shared keyboard!
-	var jx := Input.get_joy_axis(1, JOY_AXIS_LEFT_X)
-	if absf(jx) < 0.22:
-		jx = 0.0
-	if Input.is_joy_button_pressed(1, JOY_BUTTON_DPAD_LEFT) or Input.is_key_pressed(KEY_J):
-		jx = -1.0
-	elif Input.is_joy_button_pressed(1, JOY_BUTTON_DPAD_RIGHT) or Input.is_key_pressed(KEY_L):
-		jx = 1.0
-	var j_held := Input.is_joy_button_pressed(1, JOY_BUTTON_A) or Input.is_key_pressed(KEY_I)
-	var d_held := Input.is_joy_button_pressed(1, JOY_BUTTON_LEFT_SHOULDER) or Input.get_joy_axis(1, JOY_AXIS_TRIGGER_LEFT) > 0.4 or Input.is_key_pressed(KEY_O)
-	var j_just := j_held and not _p2_jump_prev
-	var d_just := d_held and not _p2_dash_prev
-	_p2_jump_prev = j_held
-	_p2_dash_prev = d_held
+	# Player 2: Assigned Seat 1 gamepad OR shared keyboard (IJKL + O dash + U fire)!
+	var kb_x := (-1.0 if Input.is_key_pressed(KEY_J) else 0.0) + (1.0 if Input.is_key_pressed(KEY_L) else 0.0)
+	var kb_j_held := Input.is_key_pressed(KEY_I)
+	var kb_d_held := Input.is_key_pressed(KEY_O)
+	var kb_j_just := kb_j_held and not _p2_jump_prev
+	var kb_d_just := kb_d_held and not _p2_dash_prev
+	_p2_jump_prev = kb_j_held
+	_p2_dash_prev = kb_d_held
 	return {
-		"move_x": jx,
-		"jump_just": j_just,
-		"jump_held": j_held,
-		"dash_just": d_just,
-		"brake_held": Input.is_joy_button_pressed(1, JOY_BUTTON_B) or Input.is_key_pressed(KEY_K),
+		"move_x": clampf(kb_x + float(pad["move_x"]), -1.0, 1.0),
+		"jump_just": kb_j_just or bool(pad["jump_just"]),
+		"jump_held": kb_j_held or bool(pad["jump_held"]),
+		"dash_just": kb_d_just or bool(pad["dash_just"]),
+		"brake_held": Input.is_key_pressed(KEY_K) or bool(pad["brake_held"]),
+		"aim_vec": pad["aim_vec"],
+		"fire_held": bool(pad["fire_held"]),
+		"kb_fire": Input.is_key_pressed(KEY_U),
 	}
+
+
+func _rumble_seat(weak: float, strong: float, duration: float) -> void:
+	var dev := SeatInput.get_seat_device(player_id)
+	if dev >= 0:
+		Juice.rumble(weak, strong, duration, dev)
 
 
 func _get_hp() -> int:
@@ -255,6 +261,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var inp := _read_inputs()
+	_is_braking = bool(inp["brake_held"])
 	var on_floor := is_on_floor()
 	if on_floor:
 		_coyote_timer = 0.12
@@ -332,7 +339,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = minf(velocity.y, 820.0)
 
 	# Aim & Shooting
-	_update_aim_and_fire()
+	_update_aim_and_fire(inp)
 
 	move_and_slide()
 	global_position.x = clampf(global_position.x, 38.0, stage_width - 38.0)
@@ -359,7 +366,7 @@ func _start_dash(move_x: float) -> void:
 	_visual.scale = Vector2(1.22, 0.84)
 	AudioEngine.play_synth("dash", 0.9, 1.1, -5.0)
 	Juice.add_shake(0.18)
-	Juice.rumble(0.35, 0.25, 0.14)
+	_rumble_seat(0.35, 0.25, 0.14)
 	Juice.spawn_burst(get_parent(), global_position + Vector2(-dir * 26.0, 14.0), Color(0.0, 0.95, 1.0), 12, 220.0, 80.0, 5.0)
 
 
@@ -367,10 +374,12 @@ func _check_dash_ram() -> void:
 	for body in _dash_area.get_overlapping_bodies():
 		if body.has_method("take_damage") and not _rammed_ids.has(body.get_instance_id()):
 			_rammed_ids[body.get_instance_id()] = true
+			if body.has_method("set_last_attacker"):
+				body.set_last_attacker(player_id)
 			body.take_damage(36.0, Vector2(facing * 420.0, -260.0), "dash")
 			Juice.hitstop(0.04, 0.08)
 			Juice.add_shake(0.32)
-			Juice.rumble(0.5, 0.75, 0.16)
+			_rumble_seat(0.5, 0.75, 0.16)
 			Juice.spawn_floating_text(get_parent(), body.global_position + Vector2(0, -35), "WHEELIE RAM!", Color(0.0, 0.95, 1.0), 15)
 			if GameData.has_upgrade("vampiric_spokes"):
 				heal(10)
@@ -381,28 +390,34 @@ func _on_landed() -> void:
 	if is_slamming:
 		is_slamming = false
 		Juice.add_shake(0.55)
-		Juice.rumble(0.6, 0.9, 0.22)
+		_rumble_seat(0.6, 0.9, 0.22)
 		Juice.spawn_shockwave(get_parent(), global_position + Vector2(0, 24), 165.0, Color(0.85, 0.4, 1.0))
 		AudioEngine.play_synth("explosion", 0.9, 1.1, -5.0)
 		for enemy in get_tree().get_nodes_in_group("enemies"):
 			if enemy.global_position.distance_to(global_position) <= 170.0 and enemy.has_method("take_damage"):
 				var push_dir: Vector2 = (enemy.global_position - global_position).normalized()
+				if enemy.has_method("set_last_attacker"):
+					enemy.set_last_attacker(player_id)
 				enemy.take_damage(42.0, push_dir * 380.0 + Vector2(0, -240.0), "slam")
 	else:
 		Juice.spawn_burst(get_parent(), global_position + Vector2(0, 28), Color(0.85, 0.78, 0.6), 5, 95.0, 240.0, 3.5)
 
 
-func _update_aim_and_fire() -> void:
+func _update_aim_and_fire(inp: Dictionary) -> void:
+	var r_stick: Vector2 = inp["aim_vec"]
+	var pad_fire := bool(inp["fire_held"])
 	if player_id == 1:
-		var r2 := Vector2(Input.get_joy_axis(1, JOY_AXIS_RIGHT_X), Input.get_joy_axis(1, JOY_AXIS_RIGHT_Y))
 		var fire2 := false
-		if r2.length() > 0.35:
-			aim_dir = r2.normalized()
+		if r_stick.length() > 0.35:
+			aim_dir = r_stick.normalized()
 			if absf(aim_dir.x) > 0.12:
 				facing = signf(aim_dir.x)
 			fire2 = true
-		elif Input.get_joy_axis(1, JOY_AXIS_TRIGGER_RIGHT) > 0.35 or Input.is_key_pressed(KEY_U):
-			aim_dir = Vector2(facing, 0.0)
+		elif pad_fire or bool(inp["kb_fire"]):
+			if r_stick.length() > 0.2:
+				aim_dir = r_stick.normalized()
+			else:
+				aim_dir = Vector2(facing, 0.0)
 			fire2 = true
 		else:
 			aim_dir = Vector2(facing, 0.0)
@@ -412,8 +427,7 @@ func _update_aim_and_fire() -> void:
 			_fire_weapon()
 		return
 
-	# 1) Twin-stick Right Stick 360° aiming + RT fire (modern controller!)
-	var r_stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	# 1) Twin-stick Right Stick 360° aiming + RT fire (assigned Seat 0 controller!)
 	var k_aim := Vector2(
 		Input.get_axis("shoot_left", "shoot_right"),
 		Input.get_axis("shoot_up", "shoot_down")
@@ -428,7 +442,7 @@ func _update_aim_and_fire() -> void:
 			facing = signf(aim_dir.x)
 		wants_fire = true
 		apply_assist = true
-	elif Input.is_action_pressed("joy_fire"):
+	elif pad_fire:
 		_using_mouse_aim = false
 		if r_stick.length() > 0.2:
 			aim_dir = r_stick.normalized()
@@ -522,9 +536,9 @@ func _fire_weapon() -> void:
 		for i in range(pellets):
 			var angle_off := 0.0
 			if pellets > 1:
-				angle_off = lerpf(-spread, spread, float(i) / float(pellets - 1)) + randf_range(-0.04, 0.04)
+				angle_off = lerpf(-spread, spread, float(i) / float(pellets - 1)) + _rng.randf_range(-0.04, 0.04)
 			else:
-				angle_off = randf_range(-spread, spread)
+				angle_off = _rng.randf_range(-spread, spread)
 			var shot_dir := aim_dir.rotated(angle_off)
 			var b := Area2D.new()
 			b.set_script(_bullet_script)
@@ -536,12 +550,13 @@ func _fire_weapon() -> void:
 			b.set("weapon_id", wid)
 			b.set("knockback", 260.0 if wid == "shotgun" else 130.0)
 			b.set("bounces_left", bounces)
+			b.set("owner_player_id", player_id)
 			get_parent().add_child(b)
 		Juice.spawn_shell_casing(get_parent(), global_position + Vector2(facing * 12.0, -14.0), facing)
 
 	# Wheelchair recoil propulsion! (Shotgun rocket-jump & Minigun reverse-kite!)
 	var recoil_force: float = float(wdef["recoil"])
-	if is_on_floor() and Input.is_action_pressed("brake"):
+	if is_on_floor() and _is_braking:
 		recoil_force *= 0.2
 	velocity -= aim_dir * recoil_force
 	if wid == "shotgun" and not is_on_floor() and aim_dir.y > 0.45:
@@ -550,10 +565,10 @@ func _fire_weapon() -> void:
 	AudioEngine.play_weapon_fire(wid)
 	Juice.add_shake(float(wdef["shake"]))
 	match wid:
-		"pistol": Juice.rumble(0.15, 0.08, 0.06)
-		"shotgun": Juice.rumble(0.45, 0.7, 0.14)
-		"minigun": Juice.rumble(0.25, 0.18, 0.05)
-		"lasergun": Juice.rumble(0.55, 0.35, 0.11)
+		"pistol": _rumble_seat(0.15, 0.08, 0.06)
+		"shotgun": _rumble_seat(0.45, 0.7, 0.14)
+		"minigun": _rumble_seat(0.25, 0.18, 0.05)
+		"lasergun": _rumble_seat(0.55, 0.35, 0.11)
 	Juice.spawn_burst(get_parent(), muzzle_pos, wdef["color"], 5, 160.0, 60.0, 4.0)
 	weapon_fired.emit(wid)
 
@@ -583,6 +598,8 @@ func _fire_laser_beam(origin: Vector2, damage: float, col: Color) -> void:
 			var closest := origin + beam_n * clampf(proj, 0.0, beam_len)
 			var hit_r := 52.0 if target.is_in_group("boss") else 36.0
 			if target.global_position.distance_to(closest) <= hit_r:
+				if target.has_method("set_last_attacker"):
+					target.set_last_attacker(player_id)
 				target.take_damage(damage, beam_n * 190.0, "lasergun")
 				Juice.spawn_burst(get_parent(), target.global_position, col, 10, 220.0, 120.0, 4.5)
 
@@ -595,6 +612,10 @@ func _fire_laser_beam(origin: Vector2, damage: float, col: Color) -> void:
 func on_air_kill_refuel() -> void:
 	if not is_on_floor():
 		jet_fuel = minf(max_jet_fuel, jet_fuel + max_jet_fuel * 0.30)
+
+
+func get_dash_cooldown() -> float:
+	return _dash_cooldown
 
 
 func heal(amount: int) -> void:
@@ -613,7 +634,7 @@ func take_damage(amount: int, knock: Vector2 = Vector2.ZERO) -> void:
 	velocity += knock
 	AudioEngine.play_hero_hit(false)
 	Juice.add_shake(0.45)
-	Juice.rumble(0.55, 0.85, 0.22)
+	_rumble_seat(0.55, 0.85, 0.22)
 	Juice.hitstop(0.05, 0.08)
 	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -42), "-%d" % amount, Color(1.0, 0.25, 0.25), 18)
 
@@ -639,9 +660,10 @@ func take_damage(amount: int, knock: Vector2 = Vector2.ZERO) -> void:
 			for p in get_tree().get_nodes_in_group("player"):
 				if p.has_method("revive_full"):
 					p.set("is_downed", false)
+					p.set("_revive_progress", 0.0)
+					p.set("_invuln_timer", 1.6)
 			GameData.health = GameData.max_health
 			GameData.p2_health = GameData.max_health
-			_invuln_timer = 1.6
 			Juice.spawn_shockwave(get_parent(), global_position, 150.0, Color(1.0, 0.85, 0.1))
 			Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -64), "EXTRA LIFE!", Color(1.0, 0.9, 0.2), 20)
 	GameData.stats_changed.emit()

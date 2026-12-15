@@ -12,21 +12,21 @@
 ---
 
 ## 2. Generating High-Impact SFX with Your ElevenLabs Quota
-We included a zero-dependency Python generator script at `scripts/generate_elevenlabs_sfx.py` that calls `POST https://api.elevenlabs.io/v1/sound-generation` (`model_id: eleven_text_to_sound_v2`) to generate **14 bespoke arcade SFX** into `game/assets/sfx_deluxe/`.
+We included a zero-dependency Python generator script at `scripts/generate_elevenlabs_sfx.py` that calls `POST https://api.elevenlabs.io/v1/sound-generation` (`model_id: eleven_text_to_sound_v2`) to generate **13 bespoke arcade SFX** into `game/assets/sfx_deluxe/`.
 
 ### Estimated Cost
-- ~14 short sound effects (0.5s–2.0s each) uses only a tiny fraction (~$0.50–$1.50) of a $100 quota!
+- ~13 short sound effects (0.5s–1.6s each) uses only a tiny fraction (~$0.50–$1.50) of a $100 quota!
 
 ### How to Run
 ```powershell
 # 1. Set your API key in the current PowerShell session (never committed to Git!)
 $env:ELEVENLABS_API_KEY = "sk_your_key_here"
 
-# 2. Generate all 14 Deluxe SFX into game/assets/sfx_deluxe/
-python C:\github\when-apes-attack\scripts\generate_elevenlabs_sfx.py
+# 2. Generate all 13 Deluxe SFX into game/assets/sfx_deluxe/
+python scripts/generate_elevenlabs_sfx.py
 
 # 3. Re-import into Godot (or just launch open-editor.bat)
-godot --headless --path C:\github\when-apes-attack\game --import
+godot --headless --path game --import
 ```
 
 ### Cue List (`game/assets/sfx_deluxe/`)
@@ -40,7 +40,6 @@ godot --headless --path C:\github\when-apes-attack\game --import
 | `hero_hit.mp3` | 0.6s | Metallic wheelchair crunch impact with heroic grunt |
 | `health_up.mp3` | 0.9s | Bright retro-arcade synth power-up chime with pneumatic wheelchair repair hiss |
 | `wheelie_dash.mp3` | 0.6s | Rocket thruster ignition whoosh with rubber tire screech boost |
-| `jetpack_burst.mp3` | 0.6s | Compressed retro jetpack ignition flare |
 | `banana_parry.mp3` | 0.6s | Crisp arcade parry ding + zippy ricochet whoosh |
 | `banana_pickup.mp3` | 0.5s | Cheerful crystalline arcade coin/banana collect chime |
 | `explosion.mp3` | 1.2s | Crunchy arcade barrel/reactor core explosion with electrical sparks |

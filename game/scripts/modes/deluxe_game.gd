@@ -1,9 +1,9 @@
 extends Node2D
 
-## 2026+ Deluxe Campaign Controller — Planet Simia-9 (All 5 Acts + Endless Mode!)
+## 2026+ Deluxe Campaign Controller — Planet Simia-9 (All 6 Acts + Endless Mode!)
 ## Builds each stage dynamically around the authentic July 2000 backgrounds,
 ## platforms, conveyor belts, Bananalator 336 power cores, weapon unlock crates,
-## "DOG POOP MAKES ME CRY" Easter egg sign, and the Stage 5 KING BANANALATOR Boss!
+## "DOG POOP MAKES ME CRY" Easter egg sign, Orbital Banana Elevator, and the Final Act (Act 6) KING BANANALATOR Boss!
 
 signal return_to_menu
 
@@ -14,6 +14,7 @@ var _player2: CharacterBody2D = null
 var _camera: Camera2D
 var _hud: CanvasLayer
 var _cutscene: CanvasLayer
+var _act1_encounter: Node2D = null
 
 var _spawn_timer: float = 0.8
 var _stage_cleared: bool = false
@@ -28,8 +29,14 @@ var _conveyor_dir_mult: float = 1.0
 var _platforms: Array = []
 var _conveyor_anim: float = 0.0
 var _paused: bool = false
+var _was_paused_before_disconnect: bool = false
 var _game_over: bool = false
 var _suppress_cutscenes: bool = false
+var _pending_stage_intro: bool = false
+var _stage_rng: RandomNumberGenerator
+var locked_gate_blocks: int = 0
+var _locked_gate_feedback_cd: float = 0.0
+var _was_touching_locked_gate: bool = false
 
 var _player_script := preload("res://scripts/entities/player.gd")
 var _enemy_script := preload("res://scripts/entities/enemy_monkey.gd")
@@ -39,41 +46,162 @@ var _pickup_script := preload("res://scripts/entities/pickup.gd")
 var _prop_script := preload("res://scripts/entities/destructible_prop.gd")
 var _hud_script := preload("res://scripts/ui/hud.gd")
 var _cutscene_script := preload("res://scripts/ui/cutscene_overlay.gd")
+var _act1_encounter_script := preload("res://scripts/modes/act1_encounter.gd")
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_suppress_cutscenes = ("--smoke-test" in OS.get_cmdline_user_args()) or ("--capture-screenshots" in OS.get_cmdline_user_args())
 	_hud = CanvasLayer.new()
 	_hud.set_script(_hud_script)
 	add_child(_hud)
 	_hud.shop_continue_pressed.connect(_on_shop_continue)
-	_hud.resume_pressed.connect(_toggle_pause)
+	_hud.resume_pressed.connect(_on_resume_pressed)
 	_hud.restart_pressed.connect(_restart_stage)
 	_hud.menu_pressed.connect(_go_menu)
+	_hud.pause_toggle_requested.connect(_on_keyboard_pause_pressed)
+	_hud.disconnect_continue_keyboard_pressed.connect(_on_disconnect_continue_keyboard)
 
 	_cutscene = CanvasLayer.new()
 	_cutscene.set_script(_cutscene_script)
 	add_child(_cutscene)
+	_cutscene.cutscene_finished.connect(_on_cutscene_finished)
+
+	SeatInput.register_gameplay_owner(self)
+	SeatInput.seat_pause_pressed.connect(_on_seat_pause_pressed)
+	SeatInput.seat_weapon_cycled.connect(_on_seat_weapon_cycled)
+	SeatInput.seat_controller_disconnected.connect(_on_seat_controller_disconnected)
+	SeatInput.seat_controller_reassigned.connect(_on_seat_controller_reassigned)
+	SeatInput.reassign_wrong_seat_attempt.connect(_on_reassign_wrong_seat_attempt)
+	SeatInput.seat_assignment_changed.connect(_on_seat_assignment_changed)
 
 	_load_stage(GameData.stage_index)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.is_action_pressed("pause_game") and not _game_over:
-			_toggle_pause()
+func _exit_tree() -> void:
+	if SeatInput.seat_pause_pressed.is_connected(_on_seat_pause_pressed):
+		SeatInput.seat_pause_pressed.disconnect(_on_seat_pause_pressed)
+	if SeatInput.seat_weapon_cycled.is_connected(_on_seat_weapon_cycled):
+		SeatInput.seat_weapon_cycled.disconnect(_on_seat_weapon_cycled)
+	if SeatInput.seat_controller_disconnected.is_connected(_on_seat_controller_disconnected):
+		SeatInput.seat_controller_disconnected.disconnect(_on_seat_controller_disconnected)
+	if SeatInput.seat_controller_reassigned.is_connected(_on_seat_controller_reassigned):
+		SeatInput.seat_controller_reassigned.disconnect(_on_seat_controller_reassigned)
+	if SeatInput.reassign_wrong_seat_attempt.is_connected(_on_reassign_wrong_seat_attempt):
+		SeatInput.reassign_wrong_seat_attempt.disconnect(_on_reassign_wrong_seat_attempt)
+	if SeatInput.seat_assignment_changed.is_connected(_on_seat_assignment_changed):
+		SeatInput.seat_assignment_changed.disconnect(_on_seat_assignment_changed)
+	SeatInput.unregister_gameplay_owner(self)
 
 
-func _toggle_pause() -> void:
-	_paused = not _paused
+func _is_modal_blocked() -> bool:
+	return _game_over or (_cutscene != null and _cutscene.is_active()) or (_hud != null and (_hud.is_shop_open() or _hud.is_gameover_or_victory_open()))
+
+
+func _can_toggle_pause() -> bool:
+	if _is_modal_blocked():
+		return false
+	if SeatInput.reassign_mode or (_hud != null and _hud.is_disconnect_open()):
+		return false
+	return true
+
+
+func _sync_input_context() -> void:
+	SeatInput.pause_overlay_active = _paused
+	SeatInput.modal_overlay_active = _is_modal_blocked()
+
+
+func _set_paused(paused: bool, actor_seat: int, actor_device: int) -> void:
+	_paused = paused
 	get_tree().paused = _paused
-	_hud.set_paused_ui(_paused)
+	SeatInput.clear_all_states()
+	if _paused:
+		SeatInput.set_pause_actor(actor_seat, actor_device)
+		_hud.set_paused_ui(true, SeatInput.get_pause_actor_label(), SeatInput.get_ownership_summary())
+	else:
+		_hud.set_paused_ui(false)
+	_sync_input_context()
+
+
+func _on_seat_pause_pressed(seat: int) -> void:
+	if not _can_toggle_pause():
+		return
+	_set_paused(not _paused, seat, SeatInput.get_seat_device(seat))
+
+
+func _on_keyboard_pause_pressed() -> void:
+	if not _can_toggle_pause():
+		return
+	_set_paused(not _paused, -1, -1)
+
+
+func _on_resume_pressed() -> void:
+	if _paused:
+		_set_paused(false, -1, -1)
+
+
+func _on_seat_weapon_cycled(_seat: int, dir: int) -> void:
+	if _paused or _is_modal_blocked() or SeatInput.reassign_mode or get_tree().paused:
+		return
+	GameData.cycle_weapon(dir)
+
+
+func _on_seat_controller_disconnected(seat: int, device_id: int) -> void:
+	_was_paused_before_disconnect = _paused
+	_paused = false
+	_hud.set_paused_ui(false)
+	get_tree().paused = true
+	_hud.show_disconnect_prompt(seat, device_id, SeatInput.get_ownership_summary())
+	_sync_input_context()
+
+
+func _on_reassign_wrong_seat_attempt(_target_seat: int, owner_seat: int, device_id: int) -> void:
+	_hud.set_disconnect_feedback("PAD #%d IS ASSIGNED TO P%d — PRESS A BUTTON ON ANOTHER CONTROLLER OR USE KEYBOARD" % [device_id, owner_seat + 1])
+
+
+func _on_seat_controller_reassigned(seat: int, new_device_id: int) -> void:
+	_hud.hide_disconnect_prompt()
+	if _was_paused_before_disconnect:
+		_was_paused_before_disconnect = false
+		_set_paused(true, seat, new_device_id)
+	else:
+		_paused = false
+		get_tree().paused = false
+		_sync_input_context()
+
+
+func _on_disconnect_continue_keyboard() -> void:
+	SeatInput.resolve_disconnect_continue_keyboard()
+	_hud.hide_disconnect_prompt()
+	if _was_paused_before_disconnect:
+		_was_paused_before_disconnect = false
+		_set_paused(true, -1, -1)
+	else:
+		_paused = false
+		get_tree().paused = false
+		_sync_input_context()
+
+
+func _on_seat_assignment_changed(_seat: int, _device_id: int) -> void:
+	if _paused and _hud != null:
+		_hud.refresh_pause_seat_status(SeatInput.get_ownership_summary())
+
+
+func _on_cutscene_finished() -> void:
+	SeatInput.clear_all_states()
+	_sync_input_context()
+	if _pending_stage_intro:
+		_pending_stage_intro = false
+		_hud.show_stage_intro(_stage)
 
 
 func _restart_stage() -> void:
 	get_tree().paused = false
 	_paused = false
+	_was_paused_before_disconnect = false
 	_game_over = false
+	SeatInput.cancel_disconnect_prompt()
+	_hud.hide_disconnect_prompt()
 	if GameData.lives <= 0:
 		GameData.reset_run(GameData.stage_index, GameData.endless_mode, GameData.coop_mode)
 	_load_stage(GameData.stage_index)
@@ -82,6 +210,8 @@ func _restart_stage() -> void:
 func _go_menu() -> void:
 	get_tree().paused = false
 	_paused = false
+	_was_paused_before_disconnect = false
+	SeatInput.cancel_disconnect_prompt()
 	return_to_menu.emit()
 
 
@@ -99,8 +229,10 @@ func _load_stage(idx: int) -> void:
 		if c != _hud and c != _cutscene:
 			c.queue_free()
 	_player2 = null
+	_act1_encounter = null
 
 	_stage = GameData.STAGES[clampi(idx, 0, GameData.STAGES.size() - 1)]
+	_stage_rng = GameData.make_rng(idx * 7919 + 101)
 	_bg_tex = load(_stage["bg"])
 	_platforms = _stage["platforms"]
 	_conveyors = _stage["conveyors"]
@@ -110,21 +242,38 @@ func _load_stage(idx: int) -> void:
 	_mid_boss_alive = false
 	_boss_spawned = false
 	_cores_remaining = 0
+	locked_gate_blocks = 0
+	_locked_gate_feedback_cd = 0.0
+	_was_touching_locked_gate = false
 	GameData.stage_kills = 0
 	_exit_x = float(_stage["width"]) - 160.0
 	_spawn_timer = 1.0
 
+	_paused = false
+	_was_paused_before_disconnect = false
+	_pending_stage_intro = false
+	get_tree().paused = false
 	AudioEngine.play_music(_stage["music"])
-	_hud.show_stage_intro(_stage)
 	_hud.update_boss_bar(0.0, 1.0, 1)
 	_hud.set_paused_ui(false)
+	_hud.hide_disconnect_prompt()
 
-	# Play MS-Paint-Punk Comic Cutscenes on key story acts!
-	if not _suppress_cutscenes and not GameData.endless_mode:
+	if not GameData.endless_mode:
+		GameData.save_campaign_checkpoint()
+
+	# Play MS-Paint-Punk Comic Cutscenes on key story acts (defer stage intro card until cutscene finishes!)
+	var plays_cutscene := (not _suppress_cutscenes) and (not GameData.endless_mode) and (idx == 0 or idx == 3)
+	if plays_cutscene:
+		_pending_stage_intro = true
+		_hud.hide_stage_intro()
 		if idx == 0:
 			_cutscene.play_cutscene("intro_crash")
 		elif idx == 3:
 			_cutscene.play_cutscene("pre_banana_plant")
+	else:
+		_hud.show_stage_intro(_stage)
+	SeatInput.clear_all_states()
+	_sync_input_context()
 
 	# Background + Platforms + Conveyor renderer node
 	_world_draw = Node2D.new()
@@ -178,17 +327,25 @@ func _load_stage(idx: int) -> void:
 		crate.set("ground_y", float(_stage["ground_y"]))
 		add_child(crate)
 
+	# Act 1 Recoverable Normal Encounter: Crash-Site Plasma Vent & Banana-Shock Barrier (x = 280..860)
+	if idx == 0 and not GameData.endless_mode:
+		_act1_encounter = Node2D.new()
+		_act1_encounter.set_script(_act1_encounter_script)
+		_act1_encounter.set("ground_y", float(_stage["ground_y"]))
+		_act1_encounter.set("gravity_scale", float(_stage["gravity_scale"]))
+		add_child(_act1_encounter)
+
 	# Spawn explosive banana barrels scattered across the stage
 	var stage_w := float(_stage["width"])
 	var gx := float(_stage["ground_y"])
-	var barrel_x := 560.0
+	var barrel_x := 900.0 if idx == 0 else 560.0
 	while barrel_x < stage_w - 300.0:
 		var barrel := Area2D.new()
 		barrel.set_script(_prop_script)
 		barrel.global_position = Vector2(barrel_x, gx - 22.0)
 		barrel.set("prop_kind", "barrel")
 		add_child(barrel)
-		barrel_x += randf_range(520.0, 740.0)
+		barrel_x += _stage_rng.randf_range(520.0, 740.0)
 
 	# Act 4 special setpieces: "DOG POOP MAKES ME CRY" sign + 3 Bananalator 336 Power Cores!
 	if _stage["has_sign"]:
@@ -220,7 +377,7 @@ func _load_stage(idx: int) -> void:
 		term.lore_activated.connect(_on_lore_activated)
 		add_child(term)
 
-	# Act 5 Final Boss: KING BANANALATOR!
+	# Act 6 Final Boss: KING BANANALATOR!
 	if _stage["is_boss"]:
 		_spawn_boss()
 
@@ -311,15 +468,37 @@ func _process(delta: float) -> void:
 			_spawn_enemy()
 			_spawn_timer = maxf(0.5, float(_stage["spawn_rate"]) * (0.85 if GameData.endless_mode else 1.0) * (0.82 if GameData.coop_mode else 1.0))
 
-	# Check reaching stage exit / BOSS door after clearing objective
-	if _stage_cleared and not _stage["is_boss"] and not GameData.endless_mode:
-		if _player.global_position.x >= _exit_x - 50.0:
-			_complete_stage()
+	# Check reaching stage Exit Gate / BOSS Door (visible both locked and unlocked!)
+	_locked_gate_feedback_cd = maxf(0.0, _locked_gate_feedback_cd - delta)
+	if not _stage["is_boss"] and not GameData.endless_mode:
+		var any_touching_locked := false
+		for p_node in get_tree().get_nodes_in_group("player"):
+			if not (p_node is CharacterBody2D) or not is_instance_valid(p_node) or bool(p_node.get("is_downed")):
+				continue
+			var pb := p_node as CharacterBody2D
+			if pb.global_position.x >= _exit_x - 50.0:
+				if _stage_cleared:
+					_complete_stage()
+					return
+				else:
+					any_touching_locked = true
+					# Physically block players from rolling past the locked gate door
+					if pb.global_position.x > _exit_x - 16.0:
+						pb.global_position.x = _exit_x - 16.0
+						if pb.velocity.x > 0.0:
+							pb.velocity.x = 0.0
+					if not _was_touching_locked_gate or _locked_gate_feedback_cd <= 0.0:
+						locked_gate_blocks += 1
+						_locked_gate_feedback_cd = 1.15
+						AudioEngine.play_synth("punch", 0.75, 0.9, -7.0)
+						Juice.add_shake(0.12)
+						Juice.spawn_floating_text(self, Vector2(_exit_x - 45.0, float(_stage["ground_y"]) - 155.0), "GATE LOCKED — FINISH ACT OBJECTIVE FIRST!", Color(1.0, 0.45, 0.2), 16)
+		_was_touching_locked_gate = any_touching_locked
 
 
 func _draw() -> void:
 	# Draw crisp neon aiming reticle (follows mouse cursor OR right-stick aim on gamepad!)
-	if _player != null and is_instance_valid(_player) and not _paused and not _game_over:
+	if _player != null and is_instance_valid(_player) and not _paused and not _game_over and not SeatInput.reassign_mode:
 		var mp: Vector2 = (_player.global_position + Vector2(0, -10) + (_player.get("aim_dir") as Vector2) * 120.0) if GameData.using_gamepad else get_global_mouse_position()
 		var wcol: Color = GameData.WEAPONS[GameData.active_weapon]["color"]
 		draw_arc(mp, 11.0, 0.0, TAU, 24, wcol, 2.0)
@@ -369,18 +548,69 @@ func _draw_world() -> void:
 			_world_draw.draw_line(Vector2(x - dir * 5.0, cy + 4.0), Vector2(x + dir * 5.0, cy), Color(1.0, 0.85, 0.1), 2.5)
 			x += step
 
-	# Draw pulsing Exit Portal / BOSS Door beacon once stage objective is complete!
-	if _stage_cleared and not _stage["is_boss"] and not GameData.endless_mode:
-		var pulse := 0.5 + 0.5 * sin(_conveyor_anim * 7.0)
-		var portal_pos := Vector2(_exit_x, float(_stage["ground_y"]) - 72.0)
-		_world_draw.draw_circle(portal_pos, 52.0 + pulse * 14.0, Color(accent.r, accent.g, accent.b, 0.26))
-		_world_draw.draw_arc(portal_pos, 42.0 + pulse * 8.0, 0.0, TAU, 32, accent, 5.0)
-		_world_draw.draw_arc(portal_pos, 26.0, 0.0, TAU, 24, Color.WHITE, 3.0)
+	# Draw physical Exit Gate / BOSS Door (Locked hazard gate BEFORE clear -> Pulsing Neon-Green Portal AFTER clear!)
+	if not _stage["is_boss"] and not GameData.endless_mode:
+		var fnt := ThemeDB.fallback_font
+		var gx := float(_stage["ground_y"])
+		var gate_rect := Rect2(_exit_x - 36.0, gx - 134.0, 72.0, 134.0)
+		var portal_pos := Vector2(_exit_x, gx - 72.0)
+		if _stage_cleared:
+			var pulse := 0.5 + 0.5 * sin(_conveyor_anim * 7.0)
+			var open_col := Color(0.22, 1.0, 0.35)
+			_world_draw.draw_rect(gate_rect, Color(0.06, 0.16, 0.1, 0.88))
+			_world_draw.draw_rect(gate_rect, open_col, false, 4.0)
+			_world_draw.draw_circle(portal_pos, 52.0 + pulse * 14.0, Color(open_col.r, open_col.g, open_col.b, 0.28))
+			_world_draw.draw_arc(portal_pos, 40.0 + pulse * 8.0, 0.0, TAU, 32, open_col, 5.0)
+			_world_draw.draw_arc(portal_pos, 24.0, 0.0, TAU, 24, Color.WHITE, 3.0)
+			var open_txt := "BOSS DOOR >>>" if _stage["has_bananalator"] else "EXIT OPEN >>>"
+			_world_draw.draw_rect(Rect2(_exit_x - 68.0, gx - 166.0, 136.0, 22.0), Color(0.04, 0.12, 0.06, 0.9))
+			_world_draw.draw_rect(Rect2(_exit_x - 68.0, gx - 166.0, 136.0, 22.0), open_col, false, 2.0)
+			_world_draw.draw_string(fnt, Vector2(_exit_x - 54.0, gx - 150.0), open_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, open_col)
+		else:
+			var blink := 0.5 + 0.5 * sin(_conveyor_anim * 6.0)
+			var lock_col := Color(1.0, 0.32, 0.18)
+			var warn_col := Color(1.0, 0.78, 0.12)
+			# Heavy steel locked gate body
+			_world_draw.draw_rect(gate_rect, Color(0.16, 0.1, 0.12, 0.94))
+			# Amber/Red hazard diagonal bars inside gate
+			for i in range(5):
+				var sy := gx - 122.0 + float(i) * 24.0
+				_world_draw.draw_line(Vector2(_exit_x - 32.0, sy + 14.0), Vector2(_exit_x + 32.0, sy), warn_col if i % 2 == 0 else lock_col, 5.0)
+			_world_draw.draw_rect(gate_rect, lock_col, false, 4.0)
+			# Crisp Padlock icon in center
+			_world_draw.draw_arc(portal_pos + Vector2(0, -10.0), 11.0, PI, TAU, 16, warn_col, 4.0)
+			_world_draw.draw_rect(Rect2(portal_pos + Vector2(-15.0, -10.0), Vector2(30.0, 24.0)), warn_col)
+			_world_draw.draw_rect(Rect2(portal_pos + Vector2(-15.0, -10.0), Vector2(30.0, 24.0)), Color.BLACK, false, 2.5)
+			_world_draw.draw_circle(portal_pos + Vector2(0, 1.0), 4.0, Color.BLACK)
+			# Red beacon light on top
+			_world_draw.draw_circle(Vector2(_exit_x, gx - 140.0), 6.0 + blink * 2.5, Color(1.0, 0.2, 0.15, 0.65 + blink * 0.35))
+			# Clear locked gate banner
+			_world_draw.draw_rect(Rect2(_exit_x - 108.0, gx - 172.0, 216.0, 22.0), Color(0.12, 0.04, 0.05, 0.92))
+			_world_draw.draw_rect(Rect2(_exit_x - 108.0, gx - 172.0, 216.0, 22.0), lock_col, false, 2.0)
+			_world_draw.draw_string(fnt, Vector2(_exit_x - 98.0, gx - 157.0), "EXIT LOCKED — CLEAR OBJECTIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, warn_col)
+
+
+func get_encounter_telemetry() -> Dictionary:
+	if _act1_encounter != null and is_instance_valid(_act1_encounter):
+		return _act1_encounter.call("get_telemetry_report")
+	return {}
+
+
+func is_stage_cleared() -> bool:
+	return _stage_cleared
+
+
+func get_locked_gate_blocks() -> int:
+	return locked_gate_blocks
+
+
+func get_exit_x() -> float:
+	return _exit_x
 
 
 func _spawn_enemy(forced_pos: Vector2 = Vector2.ZERO) -> void:
 	var kinds: Array = _stage["enemies"]
-	var k: String = kinds[randi() % kinds.size()]
+	var k: String = kinds[_stage_rng.randi() % kinds.size()]
 	var e := CharacterBody2D.new()
 	e.set_script(_enemy_script)
 	e.set("kind", k)
@@ -392,8 +622,8 @@ func _spawn_enemy(forced_pos: Vector2 = Vector2.ZERO) -> void:
 		e.global_position = forced_pos
 	else:
 		# Spawn just outside Frodo's current screen view so apes charge in cleanly!
-		var side := 1.0 if randf() < 0.72 else -1.0
-		var sx := clampf(_player.global_position.x + side * randf_range(440.0, 580.0), 60.0, float(_stage["width"]) - 60.0)
+		var side := 1.0 if _stage_rng.randf() < 0.72 else -1.0
+		var sx := clampf(_player.global_position.x + side * _stage_rng.randf_range(440.0, 580.0), 60.0, float(_stage["width"]) - 60.0)
 		e.global_position = Vector2(sx, float(_stage["ground_y"]) - 55.0)
 
 	e.enemy_killed.connect(_on_enemy_killed)
@@ -457,7 +687,7 @@ func _spawn_mid_boss(mid_id: String) -> void:
 		_mid_boss_alive = false
 		_check_stage_objective()
 	)
-	add_child(mb)
+	call_deferred("add_child", mb)
 	_update_objective_text()
 
 
@@ -496,9 +726,12 @@ func _update_objective_text() -> void:
 
 
 func _complete_stage() -> void:
+	_paused = false
 	get_tree().paused = true
 	AudioEngine.play_synth("unlock", 1.0, 1.15, -2.0)
 	_hud.open_shop()
+	SeatInput.clear_all_states()
+	_sync_input_context()
 
 
 func _on_boss_defeated(_pos: Vector2) -> void:
@@ -506,16 +739,27 @@ func _on_boss_defeated(_pos: Vector2) -> void:
 	_hud.update_boss_bar(0.0, 1.0, 3)
 	await get_tree().create_timer(1.4).timeout
 	_game_over = true
+	_paused = false
+	SeatInput.cancel_disconnect_prompt()
+	_hud.hide_disconnect_prompt()
+	_sync_input_context()
 	AudioEngine.play_music("menu")
 	if not _suppress_cutscenes:
 		_cutscene.play_cutscene("victory_escape")
+		_sync_input_context()
 		await _cutscene.cutscene_finished
 	get_tree().paused = true
 	_hud.show_victory()
+	_sync_input_context()
 
 
 func _on_player_died() -> void:
 	_game_over = true
+	_paused = false
+	SeatInput.cancel_disconnect_prompt()
+	_hud.set_paused_ui(false)
+	_hud.hide_disconnect_prompt()
 	get_tree().paused = true
 	AudioEngine.play_music("none")
 	_hud.show_gameover()
+	_sync_input_context()

@@ -103,6 +103,19 @@ jobs:
           ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
             --headless --audio-driver Dummy --path game --import
 
+      - name: Protect the live profile when verification has no scratch path
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          godot=~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64
+          for mode in chapter reopen; do
+            rc=0
+            "$godot" --headless --path game -- "--verify-$mode" > "$XDG_DATA_HOME/$mode.log" 2>&1 || rc=$?
+            test "$rc" = 2
+            grep -Fq 'Supply a scratch --save-path' "$XDG_DATA_HOME/$mode.log"
+          done
+          test -z "$(find "$XDG_DATA_HOME" -name when_apes_attack_save.cfg -print -quit)"
+
       - name: Run isolated automated playthroughs and record outcomes
         run: |
           set -euo pipefail

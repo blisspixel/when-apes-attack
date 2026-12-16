@@ -39,9 +39,9 @@ python3 scripts/rehearse_packaged_desktop.py --cache-dir "$HOME/Library/Caches/w
 
 The script verifies the editor and template archives against pinned [Godot 4.7.2 SHA-512 values](https://github.com/godotengine/godot/releases/download/4.7.2-stable/SHA512-SUMS.txt), including cache hits. It imports a temporary copy of the game, exports a release, packages the launcher and game, then compares the unpacked executable and data pack with the originals. On macOS it verifies both `arm64` and `x86_64` slices in the [universal app](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html).
 
-The launchers check for missing data before a native dialog can block a headless run. Removing the PCK must produce exit code 2, the pack name and instructions to re-extract. After restoring the PCK the script runs the smoke test, chapter, reopen and co-op verifiers. Only chapter and reopen share a save. The output directory contains the ZIP, `SHA256SUMS`, logs, chapter replay and JSON receipts. Check `rehearsal_receipt.json` for the final result.
+The launchers check for missing data before a native dialog can block a headless run. Removing the PCK must produce exit code 2, the pack name and instructions to re-extract. After restoring the PCK the script runs the smoke test, chapter, reopen, co-op, delivery, Cup and Re-Entry verifiers. Only chapter and reopen share a save. The output directory contains the ZIP, `SHA256SUMS`, logs, chapter replay and JSON receipts. Check `rehearsal_receipt.json` for the final result.
 
-The `native-desktop` jobs run on `windows-latest` and `macos-latest` for tags, manual dispatch, and changes to `game/`, `scripts/` or the CI workflow on main and pull requests targeting main. The Linux jobs also run on unrelated changes. Each platform keeps its own `packaged-<platform>-rehearsal` artifact. The final job checks all three manifests and the combined manifest before uploading `desktop-candidates` to Actions.
+The `native-desktop` jobs run on `windows-latest` and `macos-15` for tags, manual dispatch, and changes to `game/`, `scripts/` or the CI workflow on main and pull requests targeting main. The Linux jobs also run on unrelated changes. Each platform keeps its own `packaged-<platform>-rehearsal` artifact. The final job checks all three manifests and the combined manifest before uploading `desktop-candidates` to Actions.
 
 ## Linux rehearsal and shared gameplay checks
 
@@ -77,11 +77,15 @@ Automated rehearsal receipts explicitly separate evidence classes so no signal i
 
 ---
 
+## Arcade and source automation
+
+Each desktop job also runs `--verify-delivery`, `--verify-cup` and `--verify-reentry` from the unpacked archive. Inspect `delivery_receipt.json`, `cup_receipt.json` and `reentry_receipt.json`. Source CI runs [the playthrough harness](PLAYTESTING.md) with temporary profiles. It rejects a missing scratch save for direct chapter and reopen calls.
+
 ## Historical binary and asset provenance
 
 - The repository retains untouched July 2000 DigiPen camp materials under `archive-2000/` for historical preservation.
 - The export presets exclude historical files. Packaging rejects `archive-2000/` entries and executables such as `Frodo.exe`. Windows includes only the exported game EXE.
-- The in-game **2000 OG Museum Mode** runs natively in Godot and is verified across both Process 1 (`--verify-chapter`) and reopened Process 2 (`--verify-reopen`) to never mutate 2026+ campaign saves.
+- The in-game **Play Original** mode runs natively in Godot and is verified across both Process 1 (`--verify-chapter`) and reopened Process 2 (`--verify-reopen`) to never mutate 2026+ campaign saves.
 - Provenance review for bundled art/audio assets and any future historical archive distribution remains an independent pre-release gate.
 
 ---

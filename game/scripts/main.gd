@@ -34,6 +34,11 @@ var _museum_script := preload("res://scripts/modes/classic_museum.gd")
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var args := OS.get_cmdline_user_args()
+	if ("--verify-chapter" in args or "--verify-reopen" in args) and GameData.is_player_save():
+		printerr("Supply a scratch --save-path outside the player profile.")
+		get_tree().quit(2)
+		return
 	_build_menu_ui()
 	_build_global_fx_layer()
 	GameData.andrew_mode_triggered.connect(_on_andrew_mode)

@@ -6,13 +6,13 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week. A gr
 
 **Original Mode** keeps the game they finished. **Campaign and Arcade** explore the game those drawings suggest.
 
-[Roadmap and GitHub issues](docs/ROADMAP.md) · [Game direction](docs/GAME_DESIGN_2026.md) · [Three pitches and playtests](docs/DESIGN_RESEARCH.md) · [Camp archive](docs/ARCHIVE_2000_ANALYSIS.md)
+[Roadmap and GitHub issues](docs/ROADMAP.md) · [Game direction](docs/GAME_DESIGN_2026.md) · [Research and playtests](docs/DESIGN_RESEARCH.md) · [Camp archive](docs/ARCHIVE_2000_ANALYSIS.md) · [Studio review and next levels](docs/STUDIO_REVIEW.md)
 
 ![Current title menu with the July 2000 poster and separate campaign, arcade and museum choices](docs/screenshots/01-title-menu.png)
 
 ## Play
 
-The **Wave 1 development build** adds Special Delivery, two-player Horde and a controller seat choice. [v0.4.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.4.0) predates these changes. For candidate downloads, verification, signing limits and native test requirements see [desktop builds](docs/RELEASE_REHEARSAL.md). No store release is required to play locally.
+**[Download the latest release](https://github.com/blisspixel/when-apes-attack/releases/latest)**. Version 0.5.0 adds the relay, court, downhill time trial, a new opening comic and the Silverback reversal. Choose the archive for your system. The Windows build is unsigned and the Mac build uses an ad hoc signature without notarization. See [verification and launch guidance](docs/RELEASE_REHEARSAL.md) before opening a download.
 
 | System | From an extracted candidate | From source with Godot 4.7.2 |
 | --- | --- | --- |
@@ -26,16 +26,26 @@ For a new source checkout, run `godot --headless --path game --import` first or 
 
 | Mode | Players | What to try |
 | --- | --- | --- |
-| **2000 OG Museum Mode** | 1 | Survive the original jungle. Ten kills gets you to level two. The monkeys get faster. |
+| **Play Original** | 1 | Survive the original jungle. Ten kills gets you to level two. The monkeys get faster. |
 | **Campaign** | 1 or 2 local | Roll from the crash site through six acts of Simia-9. Parry thrown bananas, find five logs, buy chair upgrades and face King Bananalator in low gravity. |
 | **Arcade / Special Delivery** | 1 or 2 local | Get three boxes to the lit docks. Shoot a crowned banana back to power the express belt. Missed it? Drop down, wheelie or hover over the spill, then jump back up. |
+| **Arcade / The Last Tree Cup** | 1 or 2 local rivals | Lob on contact, wheelie to drive deep or hover to drop short. Aim for three marked stripes solo. In versus, each point plants a springy sapling on the other side. First to three wins. |
+| **Arcade / Re-Entry** | 1 | Steer down 1,800 metres of orbital highway in under 42 seconds. Chain rings, ride the blue strips, brake or hop over cargo. |
 | **Arcade / Endless Horde** | 1 or 2 local | Hold the Banana Plant floor for as long as you can. No exit objective. |
 
-Special Delivery keeps a best score until you leave the mode. It uses a fixed loadout and leaves the campaign alone. In Campaign, Continue currently resumes solo. Stage Select starts a new run and can replace your checkpoint. Online play and the new courier story are [planned experiments](docs/ROADMAP.md).
+A fresh profile highlights Campaign. Continue gets focus when there is an Act 2 or later checkpoint. Highlight **Play Original** to see the July 2000 poster, then select it to open the camp game. Both games are on the main menu.
+
+In Campaign, send a banana back at the Palm-Cannon Silverback. When the red ring pops out, either rider has 1.5 seconds to wheelie in and steal it. Ordinary damage still works. The new comics advance with Space, A or click. Esc or B skips them.
+
+Special Delivery, the Cup and Re-Entry leave campaign progress alone. Relay scores and downhill times last until you exit that mode. Continue resumes solo. **Stage Select can replace the campaign checkpoint.** Online play and a full rebuild of the six acts are [future work](docs/ROADMAP.md).
 
 | Arcade selection | Special Delivery |
 | --- | --- |
 | ![Arcade menu and the new illustration](docs/screenshots/07-arcade.png) | ![Powered belt carrying Frodo and his parcel across the factory](docs/screenshots/08-special-delivery.png) |
+| **Downhill from orbit** | **The Last Tree Cup** |
+| ![Re-Entry descending toward the planet from behind the chair](docs/screenshots/11-reentry.png) | ![Two rivals and the lunar garden](docs/screenshots/09-last-tree-cup.png) |
+| **The new opening comic** | **The July 2000 menu poster** |
+| ![A delivery error](docs/screenshots/10-crash-site.png) | ![Choosing Play Original restores the camp poster](docs/screenshots/12-play-original.png) |
 | **July 2000 recreation** | **Modern campaign** |
 | ![Frodo and two apes on the original jungle screen](docs/screenshots/05-og-2000-mode.png) | ![Six-act campaign in the jungle](docs/screenshots/02-act1-jungle.png) |
 | **Bananalator 336** | **Space Banana Citadel** |
@@ -61,23 +71,18 @@ With one controller, choose its player when starting a two-player game. Two conn
 | Cycle team gear in Campaign or Horde | 1 to 4, Q / E or mouse wheel | RB / Y or X | Shared |
 | Pause | P or Esc | Start on either assigned pad | P or Esc |
 
-Press F11 or Alt+Enter for fullscreen. Settings include aim assist, vibration, screen shake, hitstop, CRT and audio. Try typing `andrew` on the main title. Original Mode and Special Delivery ignore it.
+Press F11 or Alt+Enter for fullscreen. Settings include aim assist, vibration, screen shake, hitstop, CRT and audio. Try typing `andrew` on the main title. Original Mode, Special Delivery, the Cup and Re-Entry ignore it. In the Cup use Right Arrow or RT to serve. In Re-Entry press Space or A to start.
 
 ## Verify from source
 
-These commands use separate test saves. The checkpoint and reopen tests share just their own file. Use absolute paths for receipts if you want them outside the Godot project.
+Run the [automated playthroughs](docs/PLAYTESTING.md) with Python 3.11 or newer and Godot 4.7.2. Use the console executable on Windows.
 
 ```sh
-godot --headless --audio-driver Dummy --path game --import
-godot --headless --audio-driver Dummy --path game -- --smoke-test
-godot --headless --audio-driver Dummy --path game --script ../scripts/verify_original.gd --fixed-fps 60 -- --seed=20000728 --save-path=original-test.cfg
-godot --headless --audio-driver Dummy --path game -- --verify-coop --receipt-out=receipts/coop.json
-godot --headless --audio-driver Dummy --path game -- --verify-delivery --receipt-out=receipts/delivery.json --save-path=receipts/delivery.cfg
-godot --headless --audio-driver Dummy --path game -- --verify-chapter --seed=20000728 --receipt-dir=receipts/chapter --save-path=receipts/test_save.cfg
-godot --headless --audio-driver Dummy --path game -- --verify-reopen --save-path=receipts/test_save.cfg --reopen-out=receipts/reopen.json
+python scripts/playthrough.py --godot godot
+python -m unittest scripts.test_playthrough
 ```
 
-The smoke test loads all six acts. The chapter test plays through Act 1 and the shop, then checks Original Mode isolation. The original and delivery suites cover their own loops. Input is synthetic. Hardware comfort and whether people want another turn require human playtests.
+The first command imports a disposable copy, boots all six acts and exercises the original game, the Silverback, a real first chapter and checkpoint reopen, co-op and the three new arcade games. It writes a JSON summary, logs and receipts under `builds/playthrough-*`. The controls are simulated. The later campaign acts have smoke coverage. The [playtest plan](docs/DESIGN_RESEARCH.md#playtest-field-notes) covers human feedback.
 
 More detail is in the [world reference](docs/LORE_AND_WORLD.md), [new artwork](docs/ART_DIRECTION.md), [optional sound pack](docs/AUDIO_AND_ELEVENLABS.md) and [release rehearsal](docs/RELEASE_REHEARSAL.md).
 

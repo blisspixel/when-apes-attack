@@ -2,7 +2,9 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-The baseline is [v0.4.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.4.0). Wave 1 is a development build. Later waves are proposals. The first creative decision is whether players would rather take one more run through the Banana Plant than stop after delivering the third parcel.
+Version **0.5.0** builds on [v0.4.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.4.0). Campaign is the default. Play Original stays one selection away on the title. Three new arcade games are playable now. The rest of this plan is a series of decisions to test before replacing the working campaign.
+
+[Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
 
@@ -18,14 +20,23 @@ The camp game had one jungle, escalating waves and no ending. Its unused drawing
 | The old chapter check could finish its Museum visit before tick 25, when the first ape spawns. The global secret could change the modern inventory there. | Test an entire original run and isolate input. Keep exactness claims tied to what we can compare. |
 | [#2](https://github.com/blisspixel/when-apes-attack/issues/2), [#3](https://github.com/blisspixel/when-apes-attack/issues/3) and [#4](https://github.com/blisspixel/when-apes-attack/issues/4) introduced bosses, story and 2P. [#5](https://github.com/blisspixel/when-apes-attack/issues/5), [#6](https://github.com/blisspixel/when-apes-attack/issues/6) and [#7](https://github.com/blisspixel/when-apes-attack/issues/7) added input and packaging tests. | Keep those checks. Add evidence for full runs, real devices, readability, laughter and deliberate retries. |
 
-## Wave 1 | The camp game and one new room
+## Wave 1 | A playable collection
+
+The game now opens on new cover art. Choosing Play Original restores the camp poster. The modern campaign's opening, factory and closing comics introduce the King's impossible promise and the first genuine delivery. A successful return briefly exposes the Silverback's red ring for either rider. The remaining five-act redesign and the opening truck chase are proposals.
+
+| Play now | Reason to replay | Next decision |
+| --- | --- | --- |
+| Special Delivery | The assisted return can save a partner's crossing. Results credit each parcel. | Can a pair divide jobs without coaching? |
+| The Last Tree Cup | The other player's new garden can suddenly save a weak return. | Do players deliberately work around the tree after seeing it once? |
+| Re-Entry | The steering line, hop timing and chain of rings determine the express time. | Do people want a ghost, a friend on a second track or another descent? |
+| Endless Horde | One or two riders survive on the factory floor. | Does a voluntary risk between waves improve the run? |
 
 | Work | In this build | Before closing |
 | --- | --- | --- |
-| [#9 Original Mode](https://github.com/blisspixel/when-apes-attack/issues/9) | Accurate recreation labels, modern secret isolation and a full-loop input test. | Verify capture timing, source differences, sound and physical controls against the [preservation checklist](ARCHIVE_2000_ANALYSIS.md). |
-| [#10 Special Delivery](https://github.com/blisspixel/when-apes-attack/issues/10) | Arcade menu, new art, solo or two-player three-parcel relay, two paths, score, instant retry and 2P Horde. | Run the comparison below. Save playtest notes before scaling up. |
+| [#9 Original Mode](https://github.com/blisspixel/when-apes-attack/issues/9) | One visible Play Original button, the old poster, secret isolation and a full-loop input test. | Verify capture timing, source differences, sound and physical controls against the [preservation checklist](ARCHIVE_2000_ANALYSIS.md). |
+| [#10 Special Delivery](https://github.com/blisspixel/when-apes-attack/issues/10) | Arcade menu, new art, solo or two-player three-parcel relay, two paths, score, instant retry and 2P Horde. | Run the comparison below and keep the field notes. |
 | [#8 Desktop builds](https://github.com/blisspixel/when-apes-attack/issues/8) | Linux, Windows and macOS export paths, packaged checks, checksums and candidate staging. | Qualify each actual OS, inspect signing and distribution, then attach approved archives to a release. An export alone proves little about the first ten minutes. |
-| [#11 Couch play](https://github.com/blisspixel/when-apes-attack/issues/11) | One-pad seat choice and return to P1. Two pads retain their separate seats. | Physical devices, rebindings, assist options, per-player HUD and co-op Continue are still open. |
+| [#11 Couch play](https://github.com/blisspixel/when-apes-attack/issues/11) | One-pad seat choice, assist credits and return to P1. Two pads retain their separate seats. | Physical devices, rebindings, assist options, per-player HUD and co-op Continue are still open. |
 
 ### The first playtest
 
@@ -59,7 +70,7 @@ Recruit five first-time solo players and three pairs, including different levels
 
 ## Wave 4 | Earn repeat visits
 
-[Replay and multiplayer experiments, #14](https://github.com/blisspixel/when-apes-attack/issues/14) start with a local ghost race and a two-chair ball game. Build one of each with the same movement before making maps, tournaments or unlocks. Keep the one people request again. Test a private networked relay separately before committing the campaign to online play.
+[Replay and multiplayer experiments, #14](https://github.com/blisspixel/when-apes-attack/issues/14) build on the Cup and Re-Entry already available in Arcade. Test a local ghost using recorded inputs, timing splits and a course version. Compare with a second couch run on the lunar court. Keep the experiment people request again. Test a private networked relay separately before committing the campaign to online play.
 
 For online tests, isolate a host-owned session with versioned input, parcel ownership, belt state and score. Predict local steering, reconcile to the host and make deliveries idempotent. Try a late packet during handoff, a simultaneous claim, a reconnect, a departed host and incompatible versions. Verify a clean return to solo and untouched guest progress. Use [Godot's multiplayer API](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html) for a LAN experiment. Internet invitations need their own connectivity, privacy, moderation and cost decisions.
 
@@ -68,4 +79,4 @@ For online tests, isolate a host-owned session with versioned input, parcel owne
 - Test Windows x86_64, Intel and Apple silicon Macs, and Linux x86_64. On Linux include a handheld and both Wayland and X11 where available. Record hardware, OS, build digest and device. Try cold launch, window and fullscreen changes, sleep, audio handoff and save reopening.
 - Start with a 60 Hz target on declared test hardware. Capture frame times in the busiest two-player room, including first-use effects. Investigate missed 16.7 ms frames and input stalls. Test 60, 120 and 144 Hz displays for consistent timing. Keep the Original Mode simulation at 20 Hz.
 - Follow [Godot controller guidance](https://docs.godotengine.org/en/stable/tutorials/inputs/controllers_gamepads_joysticks.html). Try Xbox-style, DualSense and generic pads, wired and Bluetooth. Test drift, prompts, reconnect, wrong-seat input and every overlay with the mouse untouched. Include keyboard rollover in the shared layout test.
-- Require passing syntax, input and packaging checks. Target 80% or higher coverage for new testable logic. Report coverage separately from assertion counts. Review bundled artwork and audio provenance, keep the old executables out of downloads, and get explicit sign-off before publishing.
+- Require passing syntax, input and packaging checks. Target 80% or higher coverage for new testable logic. Report coverage separately from assertion counts. Review bundled artwork and audio provenance, keep the old executables out of the game packages and match each published asset to a verified manifest.

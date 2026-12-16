@@ -2,7 +2,7 @@
 
 **You are a courier in a jet-powered wheelchair on a planet where every banana is a battery. You need a ride home. The apes have a shipping department.**
 
-This is the proposed modern campaign. [Special Delivery](#the-first-room) is the playable experiment. The existing six-act campaign remains playable. The [July 2000 game](ARCHIVE_2000_ANALYSIS.md) has its own rules and history.
+The [camp game](ARCHIVE_2000_ANALYSIS.md) and the existing six-act campaign are both playable. The scenes, Silverback counter and Arcade games below are in 0.5.0. The longer heist is a proposed rebuild. See the [studio review](STUDIO_REVIEW.md) for the decisions and the [roadmap](ROADMAP.md) for production order.
 
 ![Frodo takes a wheelie through the Banana Plant as the King watches his power supply fly past](../game/assets/arcade/special_delivery.png)
 
@@ -24,9 +24,17 @@ That last second is the game. Make it easy to do something clever, clear enough 
 | Drop down and wheelie or hover across the spill | Take a longer line without waiting for a throw. A spill costs two seconds and returns the rider with the parcel. | Does an experienced player ever choose this line on purpose? |
 | Split the job | One rider takes the package while the other opens the shortcut. Either can collect the next load. | Does the second player feel responsible for the save? |
 
-Each delivery earns 1,000 points, each charge earns 250, and the speed bonus starts at 2,000 and falls by 100 per second to zero. No time limit. Retry keeps the session best. Leaving the mode clears it. There are no campaign upgrades or rewards here.
+Each delivery earns 1,000 points, each charge earns 250, and the speed bonus starts at 2,000 and falls by 100 per second to zero. No time limit. The two-player receipt credits each courier who powered the line or delivered a parcel. Retry keeps the session best. Leaving the mode clears it. There are no campaign upgrades or rewards here.
 
 **Try next, in order.** Give the belt an always-on comparison. Then let one charge power only one of two machines. Starting the lift stops the launch belt, so a good rider leaves the belt a split second before their partner steals its power. Only then try passing packages between riders. Keep the lower path usable in every version.
+
+## Two other ways to use the chair today
+
+**The Last Tree Cup.** Read the shadow on the striped court. Rolling beneath the seed lobs it. A wheelie drives it deep. Meet it in the air for a short drop. In solo each stripe calls for a different shot. In local versus a point plants a single-use spring in your rival's garden. Can you get them to waste it?
+
+**Re-Entry.** Switch to a rear view for a downhill run from orbit. The chair stays under the camera. Gold rings reward consecutive catches, blue launch strips need ground contact and red cargo costs speed. There is a clear lane around every obstacle. A steady driver gets home. A fast one makes the express post. Challenge a friend to beat the session best by passing the pad.
+
+![Returning to Simia-9 on the orbital highway](screenshots/11-reentry.png)
 
 ## How the chair should feel
 
@@ -44,6 +52,8 @@ Keep the current 120 ms jump buffer and grace after leaving a ledge as starting 
 **The camp arsenal becomes a movement kit.** Keep Nick's names and the 101, 50, 300 and 999 numbers as markings on the equipment. The always-available 101 makes precise returns. The Ape-Shredder adds a short vertical boost. The Bananagun lets you skate backwards on a conveyor. The 999-Volt Rail links aligned machines. Show each in a room where the new move saves time. Ensure depleted ammo always leaves a way home.
 
 **Ape behavior should invite a response.** A runner plants its knuckles, looks down a lane and commits. A bomber holds up the fruit for a beat, inviting a return. A cyber ape wears a broad mailbag shield, turns slowly and exposes a plug on its back. Let a player ride the opening created by a mistake. Keep danger visible before it can deal damage. Reserve the loudest feedback for reversals and near misses.
+
+**The first campaign reversal is playable.** The Silverback plants his feet before he throws. Return the banana while he has enough health to survive it. A red ring and a countdown appear. Either player can steal it with a wheelie in 1.5 seconds. A missed chance returns the boss to his usual pattern.
 
 ## The cast and the joke
 
@@ -108,7 +118,7 @@ At home a parcel arrives. Inside is a single bruised banana, stamped **RETURN TO
 - **Campaign.** Use short room checkpoints, fast retries and a clear Continue choice. Keep the shop between acts. Offer two visible alternatives and a free repair. First try longer airtime versus a quicker wheelie recharge. Every purchase changes a route or a decision. Let players test and undo before leaving. Move limited lives into an optional arcade ruleset.
 - **Two players.** Share the route, upgrades and rescues. Test independent tool selection against today's shared arsenal. A player drawing the boss away, opening the belt or saving a box deserves visible credit. Offer separate fuel indicators and a shared-camera catch-up ride. If one person disconnects, freeze the action and preserve the parcel.
 - **Stage practice.** Start from any cleared room with fixed equipment. Keep the best clean delivery and fastest line separately. Let a player race their own ghost and see time gained at the split. Keep practice out of Continue.
-- **Arcade.** Preserve Horde as the pure survival outlet. Try alternating short rushes and quiet reward beats, with an optional wager to crank the next wave. Reuse the planetary deck for [The Last Tree Cup](DESIGN_RESEARCH.md), a local versus game where a point grows a new rebound surface. Test one mode at a time.
+- **Arcade.** Preserve Horde as the pure survival outlet. Try alternating short rushes and quiet reward beats, with an optional wager to crank the next wave. Compare the current [Last Tree Cup](DESIGN_RESEARCH.md) and Re-Entry with an optional recorded ghost. Test one mode at a time.
 - **Secrets.** Optional terminals show a camp drawing beside the finished scene. Give the lost health recording its moment in the shop. Keep the Andrew prank away from Original Mode and competitive records.
 
 ## Art, sound and readability

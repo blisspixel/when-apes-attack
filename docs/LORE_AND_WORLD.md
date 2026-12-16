@@ -16,9 +16,9 @@ The [camp credits](../game/assets/bg/credits.png) name Andrew Piper, Brennen Jon
 
 Frodo's escape pod breaks up over Planet Simia-9. His MK-IV Jumper survives. In the remake's backstory he's a test pilot and salvage courier who fitted his chair with twin thrusters after a freighter accident. The first of [five field logs](../game/scripts/autoload/game_data.gd) offers a theory about those green splashes in the camp sprites. The local apes run on pressurized potassium plasma. The old story notes credit the blue flames to a built-in plasma cremation beacon.
 
-The Palm-Cannon Silverback guards the crash site. The Vine-Stalker Mecha-Chimp haunts the Deep Alien Forest. The Cyber-Ape Hover-Tank patrols Neo-Simian Future City. At the Banana Plant, Frodo wrecks three reactor cores and survives Bananalator 336 Overdrive. He gets past the Orbital Elevator Warden and defeats King Bananalator in the Space Banana Citadel. The elevator stage scrolls sideways. A [closing comic](../game/scripts/ui/cutscene_overlay.gd) sends Frodo back to Earth in the King's yellow pyramid ship.
+The Palm-Cannon Silverback guards the crash site. The Vine-Stalker Mecha-Chimp haunts the Deep Alien Forest. The Cyber-Ape Hover-Tank patrols Neo-Simian Future City. At the Banana Plant, Frodo wrecks three reactor cores and survives Bananalator 336 Overdrive. He gets past the Orbital Elevator Warden and defeats King Bananalator in the Space Banana Citadel. The elevator stage scrolls sideways. The [playable build's comics](../game/scripts/ui/cutscene_overlay.gd) show the King's guarantee, a salvage machine counting the people still inside a pod, Fig's complaint and the pause crew at last getting a break. The five field logs carry clues along the route. The Silverback's red ring can be stolen in a wheelie.
 
-[Special Delivery](../game/scripts/modes/special_delivery.gd) already lets one or two couriers move three parcels across the factory. **The story below is a proposal for the [next campaign](GAME_DESIGN_2026.md).** It gives those boxes a destination and changes how the King loses his crown.
+[Special Delivery](../game/scripts/modes/special_delivery.gd) already lets one or two couriers move three parcels across the factory. The Cup and Re-Entry are playable as separate arcade games. **The full story below is the proposal for the [next campaign](GAME_DESIGN_2026.md).** It gives those boxes a destination and changes how the King loses his crown.
 
 ## The royal guarantee
 
@@ -111,6 +111,12 @@ The [sport we're prototyping](../game/scripts/modes/tree_cup.gd) comes from a di
 Alone, you're on Fig's planting crew. Hit the three stripes she marks out for you. With a rival on the couch, play by Pip's rules. First to three wins. A point plants a sapling on your opponent's side. It can spring a low shot back at you once. The better you play, the better their garden gets.
 
 Give the Cup its own afternoon, available to play without finishing the story. Pull the view back after the deciding point. On the bench under the tree, Dot and Lou have been leaning left and right together following the seed. The third seat holds Pip's lunch. The King turns up, quietly carrying one screw.
+
+## Re-Entry
+
+Turbo unfolds the map's bottom edge. The highway for returning empty mailbags runs downhill all the way from the orbital depot to the jungle. The official record for the trip is zero seconds. Ask the King how he timed it.
+
+The player has a more useful deadline. Beat the last post in 42 seconds. As the blue planet fills the horizon, those lights racing down the road turn out to be hundreds of tiny landing strips for delivery chairs. The next morning the clerk adds a column to the ledger for the time things actually arrived.
 
 ## One last delivery
 

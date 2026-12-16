@@ -832,11 +832,19 @@ func _is_valid_upgrade_id(uid: String) -> bool:
 	return false
 
 
+func is_player_save() -> bool:
+	var live := ProjectSettings.globalize_path(SAVE_PATH).simplify_path()
+	var path := ProjectSettings.globalize_path(save_path).simplify_path()
+	return save_path.begins_with("user://") or path.nocasecmp_to(live) == 0
+
+
 func _should_skip_disk_save() -> bool:
-	if save_path != SAVE_PATH:
+	if not is_player_save():
 		return false
-	var args := OS.get_cmdline_user_args()
-	return ("--smoke-test" in args) or ("--verify-coop" in args) or ("--verify-reopen" in args)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--verify-") or arg in ["--smoke-test", "--capture-screenshots"]:
+			return true
+	return false
 
 
 func parse_save_from_path(path: String) -> Dictionary:

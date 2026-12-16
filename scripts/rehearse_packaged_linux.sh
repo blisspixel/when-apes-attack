@@ -80,7 +80,7 @@ trap cleanup EXIT
 check_log_clean() {
     local log_file="$1"
     local label="$2"
-    if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ObjectDB instances were leaked" "$log_file"; then
+    if grep -E "ERROR:|Parse Error:|Failed to load script|ObjectDB instances were leaked" "$log_file"; then
         echo "ERROR: Detected GDScript errors or ObjectDB leaks during $label ($log_file)" >&2
         exit 1
     fi
@@ -151,7 +151,7 @@ cp "$SCRIPT_DIR/packaged-linux-launcher.sh" "$STAGE_DIR/play-linux.sh"
 chmod +x "$STAGE_DIR/play-linux.sh"
 
 cat > "$STAGE_DIR/README-PACKAGED.txt" <<'EOF'
-When Apes Attack (2026+ Edition) - Linux x86_64 Packaged Rehearsal Candidate
+When Apes Attack 0.5.0 | Linux x86_64
 ===========================================================================
 
 How to run:
@@ -171,11 +171,13 @@ Controls (Default):
     Start pause.
   - P2 Shared Keyboard: I/J/K/L move & jump, U shoot, O wheelie dash.
 
-Notes:
-  - This packaged build is a local/CI rehearsal candidate, not a published store build.
-  - Historical July 2000 binaries (such as Frodo.exe) are intentionally excluded.
-    The isolated 2000 OG Museum Mode runs natively inside the Godot engine and
-    never modifies 2026+ campaign saves.
+Choose a game
+  - Campaign and local co-op start a new run. Continue resumes solo.
+    Stage Select can replace the campaign checkpoint.
+  - Arcade includes Special Delivery, The Last Tree Cup, Endless Horde and
+    Re-Entry. Press Space or A to start the downhill race.
+  - Play Original opens the July 2000 game recreated in Godot. The archive
+    executables stay out of this download. The original has its own rules.
 EOF
 
 echo "[REHEARSAL] Verifying staged bundle excludes historical binaries..."

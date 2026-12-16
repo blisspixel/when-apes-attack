@@ -393,6 +393,9 @@ var deterministic_seed_enabled: bool = false
 var deterministic_seed: int = 0
 var _subseed_counter: int = 0
 var save_path: String = SAVE_PATH
+var last_save_load_status: String = "fresh"
+var highest_unlocked_stage: int = 0
+var cleared_stages: Array[int] = []
 var campaign_checkpoint: Dictionary = {}
 
 # Active run state
@@ -681,6 +684,7 @@ func save_campaign_checkpoint() -> void:
 	if endless_mode:
 		return
 	var st := get_current_stage()
+	highest_unlocked_stage = maxi(highest_unlocked_stage, clampi(stage_index, 0, STAGES.size() - 1))
 	var unlocked: Array[String] = []
 	for wid in WEAPON_ORDER:
 		if weapons.has(wid) and bool(weapons[wid].get("have", false)):
@@ -704,6 +708,87 @@ func save_campaign_checkpoint() -> void:
 	_save_data()
 
 
+func mark_stage_cleared(completed_stage_idx: int) -> void:
+	if endless_mode:
+		return
+	var clamped_idx := clampi(completed_stage_idx, 0, STAGES.size() - 1)
+	if not (clamped_idx in cleared_stages):
+		cleared_stages.append(clamped_idx)
+		cleared_stages.sort()
+	var next_unlock := mini(STAGES.size() - 1, clamped_idx + 1)
+	highest_unlocked_stage = maxi(highest_unlocked_stage, next_unlock)
+	_save_data()
+
+
+func is_stage_cleared_persisted(idx: int) -> bool:
+	return idx in cleared_stages
+
+
+func is_stage_unlocked_persisted(idx: int) -> bool:
+	return idx <= highest_unlocked_stage
+
+
+func has_resumable_checkpoint() -> bool:
+	if campaign_checkpoint.is_empty():
+		return false
+	return int(campaign_checkpoint.get("stage_index", 0)) > 0
+
+
+func resume_campaign_checkpoint() -> int:
+	if campaign_checkpoint.is_empty():
+		reset_run(0, false, false)
+		return 0
+	var cp_stage := clampi(int(campaign_checkpoint.get("stage_index", 0)), 0, STAGES.size() - 1)
+	reset_run(cp_stage, false, false)
+	score = maxi(0, int(campaign_checkpoint.get("score", 0)))
+	bananas = maxi(0, int(campaign_checkpoint.get("bananas", 0)))
+	lives = maxi(1, int(campaign_checkpoint.get("lives", 3)))
+	total_kills = maxi(0, int(campaign_checkpoint.get("total_kills", 0)))
+	owned_upgrades.clear()
+	max_health = 100
+	var cp_upgs = campaign_checkpoint.get("upgrades", [])
+	if cp_upgs is Array:
+		for u in cp_upgs:
+			var uid := str(u)
+			if _is_valid_upgrade_id(uid):
+				owned_upgrades[uid] = true
+				if uid == "kevlar_chair":
+					max_health += 40
+	health = max_health
+	p2_health = max_health
+	var cp_weapons = campaign_checkpoint.get("unlocked_weapons", ["pistol"])
+	if cp_weapons is Array:
+		for w in cp_weapons:
+			var wid := str(w)
+			if weapons.has(wid):
+				weapons[wid]["have"] = true
+				if int(weapons[wid]["ammo"]) <= 0:
+					weapons[wid]["ammo"] = int(WEAPONS[wid]["max_ammo"])
+	stats_changed.emit()
+	weapon_changed.emit(active_weapon)
+	return cp_stage
+
+
+func snapshot_persisted_campaign_state() -> Dictionary:
+	var cleared_copy: Array[int] = []
+	for idx in cleared_stages:
+		cleared_copy.append(int(idx))
+	cleared_copy.sort()
+	var lore_keys: Array[String] = []
+	for lid in discovered_lore.keys():
+		if bool(discovered_lore[lid]):
+			lore_keys.append(str(lid))
+	lore_keys.sort()
+	return {
+		"high_score": high_score,
+		"best_combo": best_combo,
+		"highest_unlocked_stage": highest_unlocked_stage,
+		"cleared_stages": cleared_copy,
+		"discovered_lore": lore_keys,
+		"campaign_checkpoint": campaign_checkpoint.duplicate(true),
+	}
+
+
 func snapshot_modern_campaign_progress() -> Dictionary:
 	var st := get_current_stage()
 	var unlocked: Array[String] = []
@@ -715,6 +800,10 @@ func snapshot_modern_campaign_progress() -> Dictionary:
 		if bool(owned_upgrades[k]):
 			upgs.append(str(k))
 	upgs.sort()
+	var cleared_copy: Array[int] = []
+	for idx in cleared_stages:
+		cleared_copy.append(int(idx))
+	cleared_copy.sort()
 	return {
 		"stage_index": stage_index,
 		"stage_code": str(st["code"]),
@@ -730,60 +819,270 @@ func snapshot_modern_campaign_progress() -> Dictionary:
 		"active_weapon": active_weapon,
 		"unlocked_weapons": unlocked,
 		"upgrades": upgs,
+		"highest_unlocked_stage": highest_unlocked_stage,
+		"cleared_stages": cleared_copy,
 		"campaign_checkpoint": campaign_checkpoint.duplicate(true),
 	}
+
+
+func _is_valid_upgrade_id(uid: String) -> bool:
+	for upg in UPGRADES:
+		if str(upg["id"]) == uid:
+			return true
+	return false
 
 
 func _should_skip_disk_save() -> bool:
 	if save_path != SAVE_PATH:
 		return false
 	var args := OS.get_cmdline_user_args()
-	return ("--smoke-test" in args) or ("--verify-coop" in args)
+	return ("--smoke-test" in args) or ("--verify-coop" in args) or ("--verify-reopen" in args)
+
+
+func parse_save_from_path(path: String) -> Dictionary:
+	var out := {
+		"status": "missing",
+		"high_score": 0,
+		"best_combo": 0,
+		"crt_enabled": true,
+		"shake_intensity": 1.0,
+		"hitstop_enabled": true,
+		"rumble_enabled": true,
+		"aim_assist": true,
+		"audio_pack": "deluxe",
+		"sfx_volume": 1.0,
+		"music_volume": 0.8,
+		"discovered_lore": {},
+		"highest_unlocked_stage": 0,
+		"cleared_stages": [] as Array[int],
+		"campaign_checkpoint": {},
+		"sanitized_fields": [] as Array[String],
+	}
+	if path == "" or not FileAccess.file_exists(path):
+		return out
+
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		out["status"] = "unreadable"
+		return out
+	var raw_text := f.get_as_text()
+	f.close()
+	if raw_text.strip_edges() == "":
+		out["status"] = "corrupt_empty"
+		return out
+	if not _looks_like_config_ini(raw_text):
+		out["status"] = "corrupt_syntax"
+		return out
+
+	var cfg := ConfigFile.new()
+	if cfg.parse(raw_text) != OK:
+		out["status"] = "corrupt_parse"
+		return out
+
+	var sanitized: Array[String] = out["sanitized_fields"]
+	var raw_hs = cfg.get_value("stats", "high_score", 0)
+	var hs_val := int(raw_hs) if (typeof(raw_hs) == TYPE_INT or typeof(raw_hs) == TYPE_FLOAT) else 0
+	if hs_val < 0 or (typeof(raw_hs) != TYPE_INT and typeof(raw_hs) != TYPE_FLOAT):
+		sanitized.append("stats.high_score")
+		hs_val = maxi(0, hs_val)
+	out["high_score"] = hs_val
+
+	var raw_bc = cfg.get_value("stats", "best_combo", 0)
+	var bc_val := int(raw_bc) if (typeof(raw_bc) == TYPE_INT or typeof(raw_bc) == TYPE_FLOAT) else 0
+	if bc_val < 0 or (typeof(raw_bc) != TYPE_INT and typeof(raw_bc) != TYPE_FLOAT):
+		sanitized.append("stats.best_combo")
+		bc_val = maxi(0, bc_val)
+	out["best_combo"] = bc_val
+
+	out["crt_enabled"] = bool(cfg.get_value("settings", "crt_enabled", true))
+	var raw_shake = cfg.get_value("settings", "shake_intensity", 1.0)
+	var shake_val := float(raw_shake) if (typeof(raw_shake) == TYPE_INT or typeof(raw_shake) == TYPE_FLOAT) else 1.0
+	if shake_val < 0.0 or shake_val > 1.0 or (typeof(raw_shake) != TYPE_INT and typeof(raw_shake) != TYPE_FLOAT):
+		sanitized.append("settings.shake_intensity")
+		shake_val = clampf(shake_val, 0.0, 1.0)
+	out["shake_intensity"] = shake_val
+
+	out["hitstop_enabled"] = bool(cfg.get_value("settings", "hitstop_enabled", true))
+	out["rumble_enabled"] = bool(cfg.get_value("settings", "rumble_enabled", true))
+	out["aim_assist"] = bool(cfg.get_value("settings", "aim_assist", true))
+
+	var pack_val := str(cfg.get_value("settings", "audio_pack", "deluxe"))
+	if pack_val != "deluxe" and pack_val != "classic_2000":
+		sanitized.append("settings.audio_pack")
+		pack_val = "deluxe"
+	out["audio_pack"] = pack_val
+
+	var raw_sfx = cfg.get_value("settings", "sfx_volume", 1.0)
+	var sfx_val := float(raw_sfx) if (typeof(raw_sfx) == TYPE_INT or typeof(raw_sfx) == TYPE_FLOAT) else 1.0
+	if sfx_val < 0.0 or sfx_val > 1.0 or (typeof(raw_sfx) != TYPE_INT and typeof(raw_sfx) != TYPE_FLOAT):
+		sanitized.append("settings.sfx_volume")
+		sfx_val = clampf(sfx_val, 0.0, 1.0)
+	out["sfx_volume"] = sfx_val
+
+	var raw_mus = cfg.get_value("settings", "music_volume", 0.8)
+	var mus_val := float(raw_mus) if (typeof(raw_mus) == TYPE_INT or typeof(raw_mus) == TYPE_FLOAT) else 0.8
+	if mus_val < 0.0 or mus_val > 1.0 or (typeof(raw_mus) != TYPE_INT and typeof(raw_mus) != TYPE_FLOAT):
+		sanitized.append("settings.music_volume")
+		mus_val = clampf(mus_val, 0.0, 1.0)
+	out["music_volume"] = mus_val
+
+	var lore_dict: Dictionary = {}
+	var raw_lore = cfg.get_value("stats", "discovered_lore", [])
+	if raw_lore is Array:
+		for lid in raw_lore:
+			var lid_str := str(lid)
+			if LORE_LOGS.has(lid_str):
+				lore_dict[lid_str] = true
+	else:
+		sanitized.append("stats.discovered_lore")
+	out["discovered_lore"] = lore_dict
+
+	var max_stage_idx := STAGES.size() - 1
+	var cleared_list: Array[int] = []
+	var highest_val := 0
+	if cfg.has_section("campaign"):
+		var raw_high = cfg.get_value("campaign", "highest_unlocked_stage", 0)
+		if typeof(raw_high) == TYPE_INT or typeof(raw_high) == TYPE_FLOAT:
+			var h_int := int(raw_high)
+			if h_int < 0 or h_int > max_stage_idx:
+				sanitized.append("campaign.highest_unlocked_stage")
+			highest_val = clampi(h_int, 0, max_stage_idx)
+		else:
+			sanitized.append("campaign.highest_unlocked_stage")
+		var raw_cleared = cfg.get_value("campaign", "cleared_stages", [])
+		if raw_cleared is Array:
+			for c_idx in raw_cleared:
+				if typeof(c_idx) == TYPE_INT or typeof(c_idx) == TYPE_FLOAT:
+					var ci := int(c_idx)
+					if ci >= 0 and ci <= max_stage_idx and not (ci in cleared_list):
+						cleared_list.append(ci)
+					else:
+						sanitized.append("campaign.cleared_stages")
+				else:
+					sanitized.append("campaign.cleared_stages")
+			cleared_list.sort()
+		else:
+			sanitized.append("campaign.cleared_stages")
+
+	if cfg.has_section("campaign_checkpoint"):
+		var raw_cp_stage = cfg.get_value("campaign_checkpoint", "stage_index", 0)
+		var cp_stage := 0
+		if typeof(raw_cp_stage) == TYPE_INT or typeof(raw_cp_stage) == TYPE_FLOAT:
+			var st_int := int(raw_cp_stage)
+			if st_int < 0 or st_int > max_stage_idx:
+				sanitized.append("campaign_checkpoint.stage_index")
+			cp_stage = clampi(st_int, 0, max_stage_idx)
+		else:
+			sanitized.append("campaign_checkpoint.stage_index")
+
+		var cp_weapons: Array[String] = []
+		var raw_cp_w = cfg.get_value("campaign_checkpoint", "unlocked_weapons", ["pistol"])
+		if raw_cp_w is Array:
+			for w in raw_cp_w:
+				var wid := str(w)
+				if WEAPONS.has(wid) and not (wid in cp_weapons):
+					cp_weapons.append(wid)
+		else:
+			sanitized.append("campaign_checkpoint.unlocked_weapons")
+		if not ("pistol" in cp_weapons):
+			cp_weapons.insert(0, "pistol")
+
+		var cp_upgs: Array[String] = []
+		var raw_cp_u = cfg.get_value("campaign_checkpoint", "upgrades", [])
+		if raw_cp_u is Array:
+			for u in raw_cp_u:
+				var uid := str(u)
+				if _is_valid_upgrade_id(uid) and not (uid in cp_upgs):
+					cp_upgs.append(uid)
+			cp_upgs.sort()
+		else:
+			sanitized.append("campaign_checkpoint.upgrades")
+
+		var canonical_stage: Dictionary = STAGES[cp_stage]
+		var cp_score := maxi(0, int(cfg.get_value("campaign_checkpoint", "score", 0)))
+		var cp_bananas := maxi(0, int(cfg.get_value("campaign_checkpoint", "bananas", 0)))
+		var cp_lives := maxi(1, int(cfg.get_value("campaign_checkpoint", "lives", 3)))
+		var cp_kills := maxi(0, int(cfg.get_value("campaign_checkpoint", "total_kills", 0)))
+		out["campaign_checkpoint"] = {
+			"stage_index": cp_stage,
+			"stage_code": str(canonical_stage["code"]),
+			"stage_name": str(canonical_stage["name"]),
+			"score": cp_score,
+			"bananas": cp_bananas,
+			"lives": cp_lives,
+			"total_kills": cp_kills,
+			"unlocked_weapons": cp_weapons,
+			"upgrades": cp_upgs,
+		}
+		# Backward compatibility with older saves that recorded a checkpoint without [campaign]
+		highest_val = maxi(highest_val, cp_stage)
+		if cp_stage > 0 and cleared_list.is_empty():
+			for prev_idx in range(cp_stage):
+				cleared_list.append(prev_idx)
+
+	out["highest_unlocked_stage"] = highest_val
+	out["cleared_stages"] = cleared_list
+	out["status"] = "ok"
+	return out
+
+
+func _looks_like_config_ini(raw_text: String) -> bool:
+	var saw_section := false
+	for raw_line in raw_text.split("\n"):
+		var line := raw_line.strip_edges()
+		if line == "" or line.begins_with(";") or line.begins_with("#"):
+			continue
+		if line.begins_with("[") and line.ends_with("]") and line.length() >= 3:
+			saw_section = true
+			continue
+		if not saw_section:
+			return false
+		if line.find("=") <= 0:
+			return false
+	return saw_section
 
 
 func _load_save() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(save_path) == OK:
-		high_score = int(cfg.get_value("stats", "high_score", 0))
-		best_combo = int(cfg.get_value("stats", "best_combo", 0))
-		crt_enabled = bool(cfg.get_value("settings", "crt_enabled", true))
-		shake_intensity = float(cfg.get_value("settings", "shake_intensity", 1.0))
-		hitstop_enabled = bool(cfg.get_value("settings", "hitstop_enabled", true))
-		rumble_enabled = bool(cfg.get_value("settings", "rumble_enabled", true))
-		aim_assist = bool(cfg.get_value("settings", "aim_assist", true))
-		audio_pack = str(cfg.get_value("settings", "audio_pack", "deluxe"))
-		sfx_volume = float(cfg.get_value("settings", "sfx_volume", 1.0))
-		music_volume = float(cfg.get_value("settings", "music_volume", 0.8))
-		var saved_lore: Array = cfg.get_value("stats", "discovered_lore", [])
-		for lid in saved_lore:
-			discovered_lore[str(lid)] = true
-		if cfg.has_section("campaign_checkpoint"):
-			var cp_weapons: Array[String] = []
-			for w in cfg.get_value("campaign_checkpoint", "unlocked_weapons", ["pistol"]):
-				cp_weapons.append(str(w))
-			var cp_upgs: Array[String] = []
-			for u in cfg.get_value("campaign_checkpoint", "upgrades", []):
-				cp_upgs.append(str(u))
-			campaign_checkpoint = {
-				"stage_index": int(cfg.get_value("campaign_checkpoint", "stage_index", 0)),
-				"stage_code": str(cfg.get_value("campaign_checkpoint", "stage_code", "ACT 1")),
-				"stage_name": str(cfg.get_value("campaign_checkpoint", "stage_name", str(STAGES[0]["name"]))),
-				"score": int(cfg.get_value("campaign_checkpoint", "score", 0)),
-				"bananas": int(cfg.get_value("campaign_checkpoint", "bananas", 0)),
-				"lives": int(cfg.get_value("campaign_checkpoint", "lives", 3)),
-				"total_kills": int(cfg.get_value("campaign_checkpoint", "total_kills", 0)),
-				"unlocked_weapons": cp_weapons,
-				"upgrades": cp_upgs,
-			}
+	var parsed := parse_save_from_path(save_path)
+	last_save_load_status = str(parsed.get("status", "missing"))
+	if last_save_load_status != "ok":
+		return
+	high_score = int(parsed["high_score"])
+	best_combo = int(parsed["best_combo"])
+	crt_enabled = bool(parsed["crt_enabled"])
+	shake_intensity = float(parsed["shake_intensity"])
+	hitstop_enabled = bool(parsed["hitstop_enabled"])
+	rumble_enabled = bool(parsed["rumble_enabled"])
+	aim_assist = bool(parsed["aim_assist"])
+	audio_pack = str(parsed["audio_pack"])
+	sfx_volume = float(parsed["sfx_volume"])
+	music_volume = float(parsed["music_volume"])
+	discovered_lore = (parsed["discovered_lore"] as Dictionary).duplicate(true)
+	highest_unlocked_stage = int(parsed["highest_unlocked_stage"])
+	cleared_stages.clear()
+	for idx in parsed["cleared_stages"]:
+		cleared_stages.append(int(idx))
+	campaign_checkpoint = (parsed["campaign_checkpoint"] as Dictionary).duplicate(true)
+
+
+func _ensure_parent_dir(file_path: String) -> void:
+	if file_path.begins_with("user://") or file_path.begins_with("res://"):
+		return
+	var dir_path := file_path.get_base_dir()
+	if dir_path == "" or dir_path == ".":
+		return
+	if file_path.is_absolute_path():
+		DirAccess.make_dir_recursive_absolute(dir_path)
+	else:
+		var cwd := DirAccess.open(".")
+		if cwd != null:
+			cwd.make_dir_recursive(dir_path)
 
 
 func _save_data() -> void:
 	if _should_skip_disk_save():
 		return
-	if not save_path.begins_with("user://"):
-		var dir_path := save_path.get_base_dir()
-		if dir_path != "":
-			DirAccess.make_dir_recursive_absolute(dir_path)
+	_ensure_parent_dir(save_path)
 	var cfg := ConfigFile.new()
 	cfg.set_value("stats", "high_score", high_score)
 	cfg.set_value("stats", "best_combo", best_combo)
@@ -796,6 +1095,8 @@ func _save_data() -> void:
 	cfg.set_value("settings", "audio_pack", audio_pack)
 	cfg.set_value("settings", "sfx_volume", sfx_volume)
 	cfg.set_value("settings", "music_volume", music_volume)
+	cfg.set_value("campaign", "highest_unlocked_stage", highest_unlocked_stage)
+	cfg.set_value("campaign", "cleared_stages", cleared_stages)
 	if not campaign_checkpoint.is_empty():
 		cfg.set_value("campaign_checkpoint", "stage_index", int(campaign_checkpoint.get("stage_index", 0)))
 		cfg.set_value("campaign_checkpoint", "stage_code", str(campaign_checkpoint.get("stage_code", "ACT 1")))

@@ -13,23 +13,30 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Verify Python tooling syntax
-        run: python3 -m py_compile scripts/generate_elevenlabs_sfx.py
+      - name: Verify Python and shell script syntax
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/generate_elevenlabs_sfx.py
+          bash -n scripts/packaged-linux-launcher.sh scripts/rehearse_packaged_linux.sh
 
-      - name: Verify required archive, assets, scripts, and docs
+      - name: Verify required archive, assets, presets, scripts, and docs
         run: |
           set -euo pipefail
           for f in \
             archive-2000/frodo/main.cpp \
             archive-2000/weapons.cpp \
             game/project.godot \
+            game/export_presets.cfg \
             game/scenes/main.tscn \
             game/scripts/autoload/seat_input.gd \
             game/scripts/modes/act1_encounter.gd \
             game/scripts/tests/coop_ownership_verifier.gd \
             game/scripts/tests/chapter_receipt_verifier.gd \
+            game/scripts/tests/reopen_verifier.gd \
+            scripts/packaged-linux-launcher.sh \
+            scripts/rehearse_packaged_linux.sh \
             game/assets/sprites/frodo.png \
             game/assets/sprites/monkey.png \
             game/assets/sprites/mdeath.png \
@@ -40,24 +47,27 @@ jobs:
             docs/LORE_AND_WORLD.md \
             docs/GAME_DESIGN_2026.md \
             docs/ARCHIVE_2000_ANALYSIS.md \
-            docs/AUDIO_AND_ELEVENLABS.md; do
+            docs/AUDIO_AND_ELEVENLABS.md \
+            docs/RELEASE_REHEARSAL.md; do
             test -f "$f" || { echo "Missing required file: $f"; exit 1; }
           done
-          echo "All required archive, game assets, scripts, and docs verified."
+          echo "All required archive, game assets, presets, scripts, and docs verified."
 
       - name: Cache Godot 4.7.2 Linux binary
         id: godot-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/godot-4.7.2
           key: godot-4.7.2-stable-linux-x86_64
 
-      - name: Install Godot 4.7.2 (headless Linux)
+      - name: Install Godot 4.7.2 (headless Linux, SHA-512 verified)
         if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
+          set -euo pipefail
           mkdir -p ~/.local/godot-4.7.2
           curl -fsSL -o /tmp/godot.zip \
             "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          echo "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  /tmp/godot.zip" | sha512sum -c -
           unzip -q /tmp/godot.zip -d ~/.local/godot-4.7.2
           chmod +x ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64
 
@@ -93,7 +103,7 @@ jobs:
             exit 1
           fi
 
-      - name: "Run Issue #6 6-Act Playable Chapter Receipt + Negative Twin + Museum Isolation"
+      - name: "Run Issue #6 Playable Chapter Receipt + Negative Twin + Museum Isolation"
         run: |
           set -euo pipefail
           mkdir -p /tmp/ci-receipts/chapter
@@ -111,10 +121,79 @@ jobs:
             exit 1
           fi
 
+      - name: "Run Cross-Process Save-and-Reopen Verifier (#7)"
+        run: |
+          set -euo pipefail
+          ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+            --headless --audio-driver Dummy --path game \
+            -- --verify-reopen \
+               --save-path=/tmp/ci-receipts/test_save.cfg \
+               --reopen-out=/tmp/ci-receipts/reopen_receipt.json 2>&1 | tee /tmp/ci-receipts/reopen_verify.log
+          grep -q "\[REOPEN-VERIFY\] ALL CHECKS PASSED" /tmp/ci-receipts/reopen_verify.log
+          test -f /tmp/ci-receipts/reopen_receipt.json || { echo "Missing reopen_receipt.json"; exit 1; }
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ObjectDB instances were leaked" /tmp/ci-receipts/reopen_verify.log; then
+            echo "Detected GDScript errors or ObjectDB leaks during cross-process reopen verifier!"
+            exit 1
+          fi
+
       - name: Upload verification receipts and replay trace
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: verification-receipts
           path: /tmp/ci-receipts
+          if-no-files-found: warn
+
+  packaged-rehearsal:
+    name: "Linux Desktop Packaged First-Chapter Rehearsal (#7)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Cache Godot 4.7.2 Linux binary
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/godot-4.7.2
+          key: godot-4.7.2-stable-linux-x86_64
+
+      - name: Cache Godot 4.7.2 Linux export templates
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/godot/export_templates/4.7.2.stable
+          key: godot-4.7.2-stable-linux-templates-x86_64-v1
+
+      - name: Run packaged Linux desktop export and isolated first-chapter rehearsal
+        run: |
+          set -euo pipefail
+          bash scripts/rehearse_packaged_linux.sh --out-dir /tmp/packaged-rehearsal
+
+      - name: Verify packaged rehearsal receipts and zero script errors or leaks
+        run: |
+          set -euo pipefail
+          for f in \
+            /tmp/packaged-rehearsal/when-apes-attack-linux-x86_64.tar.gz \
+            /tmp/packaged-rehearsal/SHA256SUMS \
+            /tmp/packaged-rehearsal/rehearsal_receipt.json \
+            /tmp/packaged-rehearsal/rehearsal_receipt.md \
+            /tmp/packaged-rehearsal/chapter/chapter_receipt.json \
+            /tmp/packaged-rehearsal/chapter/chapter_receipt.md \
+            /tmp/packaged-rehearsal/chapter/chapter_replay.json \
+            /tmp/packaged-rehearsal/reopen_receipt.json \
+            /tmp/packaged-rehearsal/coop_receipt.json; do
+            test -s "$f" || { echo "Missing or empty rehearsal artifact: $f"; exit 1; }
+          done
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ObjectDB instances were leaked" /tmp/packaged-rehearsal/*.log; then
+            echo "Detected GDScript errors or ObjectDB leaks in packaged rehearsal logs!"
+            exit 1
+          fi
+          echo "All packaged rehearsal receipts and candidate archive verified."
+
+      - name: Upload packaged rehearsal candidate and receipts (artifact only, no publish)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: packaged-linux-rehearsal
+          path: /tmp/packaged-rehearsal
           if-no-files-found: warn

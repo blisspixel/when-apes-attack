@@ -70,7 +70,7 @@ godot -e --path game
 ```
 
 ### Automated Headless Verification Suites
-Every CI run executes all three independent verification suites and uploads their JSON/Markdown receipts & replay trace:
+Every CI run executes all four independent verification suites against the repository checkout (`validate-game`) plus a full packaged Linux Desktop export and isolated first-chapter rehearsal (`packaged-rehearsal`), uploading all JSON/Markdown receipts, replay trace, and candidate archive as workflow artifacts:
 
 ```powershell
 # 1. Boot Smoke Probe across all 6 Acts + 2P Co-Op + Andrew Mode + 2000 OG Mode
@@ -81,7 +81,19 @@ godot --headless --audio-driver Dummy --path game -- --verify-coop --receipt-out
 
 # 3. 1.0x Playable Chapter Receipt + Negative-Twin Locked Gate + Act 1 Hover/Wheelie Encounter + Isolated Museum Mode
 godot --headless --audio-driver Dummy --path game -- --verify-chapter --seed=20000728 --receipt-dir=receipts/chapter --save-path=receipts/test_save.cfg
+
+# 4. Cross-Process Save-and-Reopen Verifier (reads save from step 3, checks Title/Stage Select unlocks, Museum isolation, Continue -> Act 2 & corrupt-save recovery)
+godot --headless --audio-driver Dummy --path game -- --verify-reopen --save-path=receipts/test_save.cfg --reopen-out=receipts/reopen_receipt.json
 ```
+
+### Packaged Linux Desktop First-Chapter Rehearsal (Issue #7)
+To reproduce the full Linux x86_64 export (`game/export_presets.cfg`), missing-PCK failure check, fresh isolated unpack, cross-process save/reopen, and receipt generation locally on Linux or WSL2:
+
+```bash
+bash scripts/rehearse_packaged_linux.sh --out-dir /tmp/packaged-rehearsal
+```
+
+See [docs/RELEASE_REHEARSAL.md](docs/RELEASE_REHEARSAL.md) for evidence class separation (`repo_fixture` vs `packaged_synthetic_input` vs `real_controller`), provenance separation, and release gating rules.
 
 ### Optional: Generate Custom 2026+ Deluxe SFX via ElevenLabs
 OG 2000 Mode stays locked to the authentic July 2000 WAVs; 2026+ Deluxe Mode auto-loads any generated `.mp3` cues in `game/assets/sfx_deluxe/`:
@@ -99,6 +111,7 @@ godot --headless --path game --import
 - [docs/GAME_DESIGN_2026.md](docs/GAME_DESIGN_2026.md) — 2026+ Mechanics, Game-Feel, Controller & Roadmap Spec
 - [docs/ARCHIVE_2000_ANALYSIS.md](docs/ARCHIVE_2000_ANALYSIS.md) — Forensic Analysis of the July 28, 2000 DigiPen Build
 - [docs/AUDIO_AND_ELEVENLABS.md](docs/AUDIO_AND_ELEVENLABS.md) — Dual Audio Architecture & ElevenLabs Cue Sheet
+- [docs/RELEASE_REHEARSAL.md](docs/RELEASE_REHEARSAL.md) - Packaged Linux First-Chapter Rehearsal & Release Qualification Spec
 - `archive-2000/` — Complete untouched July 2000 DigiPen camp source, VC++ 6.0 project, `Frodo.exe`, BMPs, cut 3200px levels, `weapons.cpp`, and WAVs
 
 ## Original July 2000 DigiPen Crew

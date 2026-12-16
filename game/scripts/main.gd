@@ -14,6 +14,13 @@ var _menu_root: Control
 var _sub_panel: Control
 var _hint_lbl: Label
 var _play_btn: Button
+var _coop_btn: Button
+var _continue_btn: Button
+var _stages_btn: Button
+var _progress_lbl: Label
+var _crt_btn: Button
+var _ost_btn: Button
+var _sfx_btn: Button
 var _crt_rect: ColorRect
 var _crt_mat: ShaderMaterial
 var _andrew_overlay: TextureRect
@@ -40,6 +47,8 @@ func _ready() -> void:
 		call_deferred("_run_coop_verifier")
 	elif "--verify-chapter" in OS.get_cmdline_user_args():
 		call_deferred("_run_chapter_verifier")
+	elif "--verify-reopen" in OS.get_cmdline_user_args():
+		call_deferred("_run_reopen_verifier")
 	elif "--capture-screenshots" in OS.get_cmdline_user_args():
 		call_deferred("_run_screenshot_capture")
 
@@ -54,6 +63,13 @@ func _run_coop_verifier() -> void:
 func _run_chapter_verifier() -> void:
 	var verifier := Node.new()
 	verifier.set_script(load("res://scripts/tests/chapter_receipt_verifier.gd"))
+	add_child(verifier)
+	verifier.call("run", self)
+
+
+func _run_reopen_verifier() -> void:
+	var verifier := Node.new()
+	verifier.set_script(load("res://scripts/tests/reopen_verifier.gd"))
 	add_child(verifier)
 	verifier.call("run", self)
 
@@ -306,6 +322,14 @@ func _build_menu_ui() -> void:
 	hs.add_theme_color_override("font_color", Color(1.0, 0.4, 0.85))
 	vb.add_child(hs)
 
+	_progress_lbl = Label.new()
+	_progress_lbl.name = "CampaignProgressLabel"
+	_progress_lbl.text = "CAMPAIGN: ACT 1 READY"
+	_progress_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_progress_lbl.add_theme_font_size_override("font_size", 10)
+	_progress_lbl.add_theme_color_override("font_color", Color(0.55, 0.96, 1.0))
+	vb.add_child(_progress_lbl)
+
 	# --- Section 1: 2026+ MODERN REMAKE ---
 	var remake_lbl := Label.new()
 	remake_lbl.name = "RemakeSectionLabel"
@@ -326,16 +350,22 @@ func _build_menu_ui() -> void:
 	_play_btn.pressed.connect(func() -> void: _start_deluxe(0, false, false))
 	play_row.add_child(_play_btn)
 
-	var b_coop := _make_menu_btn("2P COUCH CO-OP", Color(0.0, 0.96, 1.0), 13)
-	b_coop.name = "CoopStartBtn"
-	b_coop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b_coop.pressed.connect(func() -> void: _start_deluxe(0, false, true))
-	play_row.add_child(b_coop)
+	_coop_btn = _make_menu_btn("2P COUCH CO-OP", Color(0.0, 0.96, 1.0), 13)
+	_coop_btn.name = "CoopStartBtn"
+	_coop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_coop_btn.pressed.connect(func() -> void: _start_deluxe(0, false, true))
+	play_row.add_child(_coop_btn)
 
-	var b_stages := _make_menu_btn("STAGE SELECT (6 ACTS · JUNGLE → SPACE BOSS)", Color(0.0, 0.92, 1.0), 12)
-	b_stages.name = "StageSelectBtn"
-	b_stages.pressed.connect(_open_stage_select)
-	vb.add_child(b_stages)
+	_continue_btn = _make_menu_btn("CONTINUE CAMPAIGN: ACT 2", Color(1.0, 0.92, 0.2), 12)
+	_continue_btn.name = "ContinueCampaignBtn"
+	_continue_btn.visible = false
+	_continue_btn.pressed.connect(_start_deluxe_checkpoint)
+	vb.add_child(_continue_btn)
+
+	_stages_btn = _make_menu_btn("STAGE SELECT (6 ACTS · JUNGLE → SPACE BOSS)", Color(0.0, 0.92, 1.0), 12)
+	_stages_btn.name = "StageSelectBtn"
+	_stages_btn.pressed.connect(_open_stage_select)
+	vb.add_child(_stages_btn)
 
 	var b_endless := _make_menu_btn("ENDLESS BANANALATOR HORDE", Color(1.0, 0.6, 0.1), 12)
 	b_endless.name = "EndlessBtn"
@@ -410,36 +440,42 @@ func _build_menu_ui() -> void:
 	toggles.add_theme_constant_override("separation", 8)
 	vb.add_child(toggles)
 
-	var b_crt := _make_menu_btn("CRT: ON", Color(0.45, 0.55, 0.8), 11)
-	b_crt.pressed.connect(func() -> void:
+	_crt_btn = _make_menu_btn("CRT: ON" if GameData.crt_enabled else "CRT: OFF", Color(0.45, 0.55, 0.8), 11)
+	_crt_btn.name = "CrtToggleBtn"
+	_crt_btn.pressed.connect(func() -> void:
 		GameData.crt_enabled = not GameData.crt_enabled
+		GameData.save_settings()
 		_crt_mat.set_shader_parameter("enabled", GameData.crt_enabled)
-		b_crt.text = "CRT: ON" if GameData.crt_enabled else "CRT: OFF"
+		_crt_btn.text = "CRT: ON" if GameData.crt_enabled else "CRT: OFF"
 	)
-	toggles.add_child(b_crt)
+	toggles.add_child(_crt_btn)
 
-	var b_ost := _make_menu_btn("OST: ON", Color(0.45, 0.55, 0.8), 11)
-	b_ost.pressed.connect(func() -> void:
+	_ost_btn = _make_menu_btn("OST: ON" if AudioEngine.music_enabled else "OST: OFF", Color(0.45, 0.55, 0.8), 11)
+	_ost_btn.name = "OstToggleBtn"
+	_ost_btn.pressed.connect(func() -> void:
 		var on := AudioEngine.toggle_music()
-		b_ost.text = "OST: ON" if on else "OST: OFF"
+		_ost_btn.text = "OST: ON" if on else "OST: OFF"
 	)
-	toggles.add_child(b_ost)
+	toggles.add_child(_ost_btn)
 
-	var b_sfx := _make_menu_btn("SFX: ON", Color(0.45, 0.55, 0.8), 11)
-	b_sfx.pressed.connect(func() -> void:
+	_sfx_btn = _make_menu_btn("SFX: ON" if AudioEngine.sfx_enabled else "SFX: OFF", Color(0.45, 0.55, 0.8), 11)
+	_sfx_btn.name = "SfxToggleBtn"
+	_sfx_btn.pressed.connect(func() -> void:
 		var on := AudioEngine.toggle_sfx()
-		b_sfx.text = "SFX: ON" if on else "SFX: OFF"
+		_sfx_btn.text = "SFX: ON" if on else "SFX: OFF"
 	)
-	toggles.add_child(b_sfx)
+	toggles.add_child(_sfx_btn)
 
 	# Explicit deterministic focus neighbors for keyboard & gamepad navigation
-	_play_btn.focus_neighbor_right = _play_btn.get_path_to(b_coop)
-	_play_btn.focus_neighbor_bottom = _play_btn.get_path_to(b_stages)
-	b_coop.focus_neighbor_left = b_coop.get_path_to(_play_btn)
-	b_coop.focus_neighbor_bottom = b_coop.get_path_to(b_stages)
-	b_stages.focus_neighbor_top = b_stages.get_path_to(_play_btn)
-	b_stages.focus_neighbor_bottom = b_stages.get_path_to(b_endless)
-	b_endless.focus_neighbor_top = b_endless.get_path_to(b_stages)
+	_play_btn.focus_neighbor_right = _play_btn.get_path_to(_coop_btn)
+	_play_btn.focus_neighbor_bottom = _play_btn.get_path_to(_stages_btn)
+	_coop_btn.focus_neighbor_left = _coop_btn.get_path_to(_play_btn)
+	_coop_btn.focus_neighbor_bottom = _coop_btn.get_path_to(_stages_btn)
+	_continue_btn.focus_neighbor_top = _continue_btn.get_path_to(_play_btn)
+	_continue_btn.focus_neighbor_bottom = _continue_btn.get_path_to(_stages_btn)
+	_stages_btn.focus_neighbor_top = _stages_btn.get_path_to(_play_btn)
+	_stages_btn.focus_neighbor_bottom = _stages_btn.get_path_to(b_endless)
+	b_endless.focus_neighbor_top = b_endless.get_path_to(_stages_btn)
 	b_endless.focus_neighbor_bottom = b_endless.get_path_to(b_museum)
 	b_museum.focus_neighbor_top = b_museum.get_path_to(b_endless)
 	b_museum.focus_neighbor_bottom = b_museum.get_path_to(b_set)
@@ -504,8 +540,46 @@ func _show_menu() -> void:
 	var hs := _menu_root.find_child("HighScoreLabel", true, false) as Label
 	if hs != null:
 		hs.text = "HIGH SCORE: %d   |   BEST COMBO: %d" % [GameData.high_score, GameData.best_combo]
+	_refresh_campaign_progress_ui()
+	if _crt_btn != null:
+		_crt_btn.text = "CRT: ON" if GameData.crt_enabled else "CRT: OFF"
+	if _ost_btn != null:
+		_ost_btn.text = "OST: ON" if AudioEngine.music_enabled else "OST: OFF"
+	if _sfx_btn != null:
+		_sfx_btn.text = "SFX: ON" if AudioEngine.sfx_enabled else "SFX: OFF"
 	if _play_btn != null:
 		_play_btn.call_deferred("grab_focus")
+
+
+func _refresh_campaign_progress_ui() -> void:
+	if _progress_lbl != null:
+		var unlocked_idx := clampi(GameData.highest_unlocked_stage, 0, GameData.STAGES.size() - 1)
+		var unlocked_code := str(GameData.STAGES[unlocked_idx]["code"])
+		var cleared_count := GameData.cleared_stages.size()
+		if unlocked_idx > 0 or cleared_count > 0:
+			var act1_tag := " | ACT 1 CLEARED" if GameData.is_stage_cleared_persisted(0) else ""
+			_progress_lbl.text = "CAMPAIGN: %s UNLOCKED%s (%d/%d ACTS)" % [unlocked_code, act1_tag, cleared_count, GameData.STAGES.size()]
+		else:
+			_progress_lbl.text = "CAMPAIGN: ACT 1 READY (NEW RUN)"
+	if _continue_btn != null and _play_btn != null and _coop_btn != null and _stages_btn != null:
+		var can_resume := GameData.has_resumable_checkpoint()
+		_continue_btn.visible = can_resume
+		if can_resume:
+			var cp := GameData.campaign_checkpoint
+			_continue_btn.text = "CONTINUE %s: %s (SCORE %d)" % [
+				str(cp.get("stage_code", "ACT 2")),
+				str(cp.get("stage_name", "")),
+				int(cp.get("score", 0)),
+			]
+			_play_btn.focus_neighbor_bottom = _play_btn.get_path_to(_continue_btn)
+			_coop_btn.focus_neighbor_bottom = _coop_btn.get_path_to(_continue_btn)
+			_continue_btn.focus_neighbor_top = _continue_btn.get_path_to(_play_btn)
+			_continue_btn.focus_neighbor_bottom = _continue_btn.get_path_to(_stages_btn)
+			_stages_btn.focus_neighbor_top = _stages_btn.get_path_to(_continue_btn)
+		else:
+			_play_btn.focus_neighbor_bottom = _play_btn.get_path_to(_stages_btn)
+			_coop_btn.focus_neighbor_bottom = _coop_btn.get_path_to(_stages_btn)
+			_stages_btn.focus_neighbor_top = _stages_btn.get_path_to(_play_btn)
 
 
 func _update_hint_strip(is_gamepad: bool) -> void:
@@ -523,6 +597,19 @@ func _start_deluxe(start_stage: int, is_endless: bool, is_coop: bool = false) ->
 		_active_scene = null
 	_menu_layer.visible = false
 	GameData.reset_run(start_stage, is_endless, is_coop)
+	var game := Node2D.new()
+	game.set_script(_deluxe_script)
+	game.return_to_menu.connect(_show_menu)
+	add_child(game)
+	_active_scene = game
+
+
+func _start_deluxe_checkpoint() -> void:
+	if _active_scene != null and is_instance_valid(_active_scene):
+		_active_scene.queue_free()
+		_active_scene = null
+	_menu_layer.visible = false
+	GameData.resume_campaign_checkpoint()
 	var game := Node2D.new()
 	game.set_script(_deluxe_script)
 	game.return_to_menu.connect(_show_menu)
@@ -562,16 +649,26 @@ func _open_stage_select() -> void:
 	vb.add_child(title)
 
 	var first_btn: Button = null
+	var cp_stage := int(GameData.campaign_checkpoint.get("stage_index", -1)) if GameData.has_resumable_checkpoint() else -1
 	for st in GameData.STAGES:
 		var s_idx: int = st["index"]
-		var btn := _make_menu_btn("%s: %s" % [st["code"], st["name"]], st["accent"], 15)
-		btn.custom_minimum_size = Vector2(460, 44)
+		var badge := ""
+		if GameData.is_stage_cleared_persisted(s_idx):
+			badge = " [CLEARED]"
+		elif s_idx == cp_stage:
+			badge = " [UNLOCKED | CHECKPOINT]"
+		elif s_idx > 0 and GameData.is_stage_unlocked_persisted(s_idx):
+			badge = " [UNLOCKED]"
+		var btn := _make_menu_btn("%s: %s%s" % [st["code"], st["name"], badge], st["accent"], 14)
+		btn.name = "StageSelectActBtn_%d" % s_idx
+		btn.custom_minimum_size = Vector2(540, 42)
 		btn.pressed.connect(func() -> void: _start_deluxe(s_idx, false))
 		vb.add_child(btn)
 		if first_btn == null:
 			first_btn = btn
 
 	var back := _make_menu_btn("← BACK", Color(1.0, 0.35, 0.5))
+	back.name = "StageSelectBackBtn"
 	back.pressed.connect(func() -> void:
 		_sub_panel.visible = false
 		if _play_btn != null:

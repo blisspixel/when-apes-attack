@@ -728,6 +728,8 @@ func _update_objective_text() -> void:
 func _complete_stage() -> void:
 	_paused = false
 	get_tree().paused = true
+	if not GameData.endless_mode:
+		GameData.mark_stage_cleared(GameData.stage_index)
 	AudioEngine.play_synth("unlock", 1.0, 1.15, -2.0)
 	_hud.open_shop()
 	SeatInput.clear_all_states()
@@ -736,6 +738,8 @@ func _complete_stage() -> void:
 
 func _on_boss_defeated(_pos: Vector2) -> void:
 	_stage_cleared = true
+	if not GameData.endless_mode:
+		GameData.mark_stage_cleared(GameData.stage_index)
 	_hud.update_boss_bar(0.0, 1.0, 3)
 	await get_tree().create_timer(1.4).timeout
 	_game_over = true

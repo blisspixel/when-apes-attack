@@ -23,4 +23,4 @@ if [ ! -s "$PCK_PATH" ]; then
     exit 2
 fi
 
-exec "$BIN_PATH" --main-pack "$PCK_PATH" "$@"
+exec "$BIN_PATH" "$@"

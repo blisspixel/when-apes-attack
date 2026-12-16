@@ -1,26 +1,49 @@
-# Packaged First-Chapter Release Rehearsal (Issue #7)
+# Desktop release rehearsal
 
-This document defines the reproducible desktop packaging and isolated rehearsal workflow for **When Apes Attack (2026+ Edition)** before any public store upload (such as itch.io).
+The [Linux](https://github.com/blisspixel/when-apes-attack/issues/7), [Windows and macOS](https://github.com/blisspixel/when-apes-attack/issues/8) rehearsals exercise the exported game from a fresh unpack outside the checkout. The CI workflow has read-only repository access. Tags trigger verification and staging only. Publishing a release, attaching assets and uploading to a store remain separate decisions.
 
-The goal is to qualify an actual exported candidate archive from a clean unpack outside the git checkout, rather than relying only on repo-checkout test fixtures.
+## Download and play a candidate
 
----
+In GitHub Actions, choose a successful **CI** run for the intended commit and download **desktop-candidates**. Extract the outer artifact to get three archives and `SHA256SUMS`. Verify your archive before opening it. Stop if a checksum differs or if you cannot establish where the file came from.
 
-## 1. Claimed Target and Export Configuration
+| System and preset | Archive | Start after extracting the complete archive |
+| --- | --- | --- |
+| Windows x86_64, `Windows Desktop` | `when-apes-attack-windows-x86_64.zip` | Run `play-windows.bat` in the extracted folder. Keep the EXE and PCK together. |
+| Intel or Apple silicon, `macOS` | `when-apes-attack-macos-universal.zip` | Open `When Apes Attack.app`. The terminal launcher is `play-macos.command`. |
+| Linux x86_64, `Linux Desktop` | `when-apes-attack-linux-x86_64.tar.gz` | Run `./play-linux.sh` in the extracted folder. |
 
-- **Target:** Linux Desktop (`linux-x86_64`)
-- **Engine Version:** Official Godot `4.7.2-stable` (`Godot_v4.7.2-stable_linux.x86_64.zip`) + official export templates (`Godot_v4.7.2-stable_export_templates.tpz`), both verified against official SHA-512 checksums from `godotengine/godot` `4.7.2-stable/SHA512-SUMS.txt`.
-- **No External Images or Delivery Tools:** Reuses the existing GitHub Actions `ubuntu-latest` runner and official Godot binaries directly. No third-party `godot-ci` Docker image, no itch.io Butler, no store tokens, and no uploads are run by this workflow.
-- **Export Preset:** `Linux Desktop` in `game/export_presets.cfg`, configured with `binary_format/embed_pck=false` so the release exports an executable (`when-apes-attack.x86_64`) alongside an external resource pack (`when-apes-attack.pck`).
-- **Packaged Archive Layout (`when-apes-attack-linux-x86_64.tar.gz`):**
-  - `when-apes-attack-linux-x86_64/play-linux.sh` (from `scripts/packaged-linux-launcher.sh`)
-  - `when-apes-attack-linux-x86_64/when-apes-attack.x86_64`
-  - `when-apes-attack-linux-x86_64/when-apes-attack.pck`
-  - `when-apes-attack-linux-x86_64/README-PACKAGED.txt`
+**Windows PowerShell** checks the ZIP against the matching entry in the manifest.
 
----
+```powershell
+$zip = 'when-apes-attack-windows-x86_64.zip'
+$hash = (Get-FileHash -Algorithm SHA256 $zip).Hash
+if ((Get-Content SHA256SUMS) -notcontains "$hash  $zip") { throw 'Checksum mismatch' }
+Expand-Archive $zip -DestinationPath .
+```
 
-## 2. What the Rehearsal Proves
+**macOS** uses `shasum -a 256 -c SHA256SUMS` followed by `ditto -x -k when-apes-attack-macos-universal.zip .` after all checks pass. **Linux** uses `sha256sum -c SHA256SUMS` followed by `tar -xzf when-apes-attack-linux-x86_64.tar.gz` after all checks pass.
+
+Windows builds are unsigned and [SmartScreen may warn](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). macOS builds have an ad hoc signature without Developer ID or notarization. [Gatekeeper can block downloaded apps](https://support.apple.com/en-us/102445). Leave system protections enabled. A checksum confirms the archive matches its manifest and cannot establish the publisher's identity.
+
+## Native Windows and macOS rehearsals
+
+Run from the repository root on the target OS with Python 3.11 or newer and curl. On macOS install the Command Line Tools for `lipo`. Choose an empty output directory each time. The optional download cache avoids refetching the large templates.
+
+```powershell
+python scripts/rehearse_packaged_desktop.py --cache-dir "$env:TEMP/waa-downloads" --out-dir builds/windows-rehearsal
+```
+
+```bash
+python3 scripts/rehearse_packaged_desktop.py --cache-dir "$HOME/Library/Caches/waa-downloads" --out-dir builds/macos-rehearsal
+```
+
+The script verifies the editor and template archives against pinned [Godot 4.7.2 SHA-512 values](https://github.com/godotengine/godot/releases/download/4.7.2-stable/SHA512-SUMS.txt), including cache hits. It imports a temporary copy of the game, exports a release, packages the launcher and game, then compares the unpacked executable and data pack with the originals. On macOS it verifies both `arm64` and `x86_64` slices in the [universal app](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html).
+
+The launchers check for missing data before a native dialog can block a headless run. Removing the PCK must produce exit code 2, the pack name and instructions to re-extract. After restoring the PCK the script runs the smoke test, chapter, reopen and co-op verifiers. Only chapter and reopen share a save. The output directory contains the ZIP, `SHA256SUMS`, logs, chapter replay and JSON receipts. Check `rehearsal_receipt.json` for the final result.
+
+The `native-desktop` jobs run on `windows-latest` and `macos-latest` for tags, manual dispatch, and changes to `game/`, `scripts/` or the CI workflow on main and pull requests targeting main. The Linux jobs also run on unrelated changes. Each platform keeps its own `packaged-<platform>-rehearsal` artifact. The final job checks all three manifests and the combined manifest before uploading `desktop-candidates` to Actions.
+
+## Linux rehearsal and shared gameplay checks
 
 Running `scripts/rehearse_packaged_linux.sh` executes the full qualification pipeline:
 
@@ -39,14 +62,14 @@ Running `scripts/rehearse_packaged_linux.sh` executes the full qualification pip
 
 ---
 
-## 3. Evidence Classes (Kept Strictly Separate)
+## Evidence classes
 
 Automated rehearsal receipts explicitly separate evidence classes so no signal is overstated:
 
 | Evidence Class | Meaning | Status in CI Rehearsal |
 | :--- | :--- | :--- |
-| `repo_fixture` | Verification suites executed directly against the repository checkout (`validate-game` CI job). | Passed in `validate-game` |
-| `packaged_synthetic_input` | Verification suites executed from a freshly unpacked `when-apes-attack-linux-x86_64.tar.gz` in isolated `HOME`/`XDG` directories using synthetic keyboard/joypad `InputEvent` injection. | Passed in `packaged-rehearsal` |
+| `repo_fixture` | Verification suites executed directly against the repository checkout. | See `validate-game` |
+| `packaged_synthetic_input` | Verification from a fresh unpack with synthetic keyboard and joypad events and isolated saves. | See the target platform's receipt |
 | `real_controller` | Manual playtest using physical Xbox / PlayStation / Steam Deck / DualSense controllers on target desktop hardware. | `not_run` (tracked separately) |
 | `human_fun_verdict` | Subjective human playtest evaluation of feel, pacing, audio, and readability. | `not_run` (never replaced by automation) |
 | `historical_provenance_gate` | Legal/provenance verification of historical July 2000 binaries (`archive-2000/Frodo.exe`) and bundled assets. | `separate_gate` (`Frodo.exe` excluded from candidate) |
@@ -54,16 +77,16 @@ Automated rehearsal receipts explicitly separate evidence classes so no signal i
 
 ---
 
-## 4. Historical Binary and Asset Provenance Gate
+## Historical binary and asset provenance
 
 - The repository retains untouched July 2000 DigiPen camp materials under `archive-2000/` for historical preservation.
-- The desktop export preset (`game/export_presets.cfg`) and staging script (`scripts/rehearse_packaged_linux.sh`) explicitly exclude `archive-2000/` and assert that `Frodo.exe` is absent from both the staging directory and the packaged `.tar.gz` listing.
+- The export presets exclude historical files. Packaging rejects `archive-2000/` entries and executables such as `Frodo.exe`. Windows includes only the exported game EXE.
 - The in-game **2000 OG Museum Mode** runs natively in Godot and is verified across both Process 1 (`--verify-chapter`) and reopened Process 2 (`--verify-reopen`) to never mutate 2026+ campaign saves.
 - Provenance review for bundled art/audio assets and any future historical archive distribution remains an independent pre-release gate.
 
 ---
 
-## 5. Local Reproduction
+## Local Linux reproduction
 
 On Linux or WSL2 (`x86_64`):
 
@@ -77,4 +100,4 @@ Inspect the generated outputs in `/tmp/packaged-rehearsal/`:
 - `rehearsal_receipt.json`
 - `rehearsal_receipt.md`
 
-On CI, the `packaged-rehearsal` job runs this exact script and uploads `/tmp/packaged-rehearsal` as the private workflow artifact `packaged-linux-rehearsal`. Publishing to itch.io or any external storefront remains a separate, explicitly approved, credential-scoped step.
+The `packaged-rehearsal` job runs this script and uploads `/tmp/packaged-rehearsal` as the Actions artifact `packaged-linux-rehearsal`.

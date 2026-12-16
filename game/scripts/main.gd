@@ -17,6 +17,7 @@ var _play_btn: Button
 var _coop_btn: Button
 var _continue_btn: Button
 var _stages_btn: Button
+var _modes_btn: Button
 var _progress_lbl: Label
 var _crt_btn: Button
 var _ost_btn: Button
@@ -49,6 +50,8 @@ func _ready() -> void:
 		call_deferred("_run_chapter_verifier")
 	elif "--verify-reopen" in OS.get_cmdline_user_args():
 		call_deferred("_run_reopen_verifier")
+	elif "--verify-delivery" in OS.get_cmdline_user_args():
+		call_deferred("_run_delivery_verifier")
 	elif "--capture-screenshots" in OS.get_cmdline_user_args():
 		call_deferred("_run_screenshot_capture")
 
@@ -70,6 +73,13 @@ func _run_chapter_verifier() -> void:
 func _run_reopen_verifier() -> void:
 	var verifier := Node.new()
 	verifier.set_script(load("res://scripts/tests/reopen_verifier.gd"))
+	add_child(verifier)
+	verifier.call("run", self)
+
+
+func _run_delivery_verifier() -> void:
+	var verifier := Node.new()
+	verifier.set_script(load("res://scripts/tests/special_delivery_verifier.gd"))
 	add_child(verifier)
 	verifier.call("run", self)
 
@@ -150,7 +160,7 @@ func _run_screenshot_capture() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_dir.path_join("06-coop-midboss.png"))
 
-	# 6. 100% Faithful July 2000 OG Mode (Win98 Frame!)
+	# 6. July 2000 Original Mode
 	_show_menu()
 	_start_museum()
 	var m := _active_scene
@@ -196,10 +206,21 @@ func _run_smoke_test() -> void:
 	get_tree().quit(0)
 
 
+func _input(event: InputEvent) -> void:
+	if not _menu_layer.visible or not _sub_panel.visible:
+		return
+	var back: bool = event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B
+	if back or event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_close_sub_panel()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
 			_toggle_fullscreen()
+			return
+		if _active_scene != null and _active_scene.get_script() != _deluxe_script:
 			return
 		if event.unicode >= 97 and event.unicode <= 122:
 			_typed_secret += char(event.unicode)
@@ -353,7 +374,7 @@ func _build_menu_ui() -> void:
 	_coop_btn = _make_menu_btn("2P COUCH CO-OP", Color(0.0, 0.96, 1.0), 13)
 	_coop_btn.name = "CoopStartBtn"
 	_coop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_coop_btn.pressed.connect(func() -> void: _start_deluxe(0, false, true))
+	_coop_btn.pressed.connect(_choose_coop_seat.bind(_start_deluxe.bind(0, false, true)))
 	play_row.add_child(_coop_btn)
 
 	_continue_btn = _make_menu_btn("CONTINUE CAMPAIGN: ACT 2", Color(1.0, 0.92, 0.2), 12)
@@ -367,10 +388,10 @@ func _build_menu_ui() -> void:
 	_stages_btn.pressed.connect(_open_stage_select)
 	vb.add_child(_stages_btn)
 
-	var b_endless := _make_menu_btn("ENDLESS BANANALATOR HORDE", Color(1.0, 0.6, 0.1), 12)
-	b_endless.name = "EndlessBtn"
-	b_endless.pressed.connect(func() -> void: _start_deluxe(3, true, false))
-	vb.add_child(b_endless)
+	_modes_btn = _make_menu_btn("ARCADE · SPECIAL DELIVERY + ENDLESS HORDE", Color(1.0, 0.68, 0.1), 12)
+	_modes_btn.name = "ModeSelectBtn"
+	_modes_btn.pressed.connect(_open_arcade)
+	vb.add_child(_modes_btn)
 
 	# --- Section 2: JULY 2000 HISTORICAL ORIGINAL ARCHIVE (ISOLATED) ---
 	var archive_box := PanelContainer.new()
@@ -405,14 +426,14 @@ func _build_menu_ui() -> void:
 	archive_lbl.add_theme_color_override("font_color", Color(0.88, 0.72, 1.0))
 	avb.add_child(archive_lbl)
 
-	var b_museum := _make_menu_btn("2000 OG MUSEUM MODE — JULY 28, 2000 FRODO.EXE", Color(0.75, 0.55, 1.0), 11)
+	var b_museum := _make_menu_btn("2000 OG MUSEUM MODE · JULY 28, 2000", Color(0.75, 0.55, 1.0), 11)
 	b_museum.name = "MuseumStartBtn"
 	b_museum.pressed.connect(_start_museum)
 	avb.add_child(b_museum)
 
 	var archive_help := Label.new()
 	archive_help.name = "ArchiveHelperLabel"
-	archive_help.text = "Preserves original July 2000 build · Never alters 2026+ campaign progress."
+	archive_help.text = "Godot recreation of Frodo.exe · Separate from the 2026+ campaign."
 	archive_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	archive_help.autowrap_mode = TextServer.AUTOWRAP_WORD
 	archive_help.add_theme_font_size_override("font_size", 10)
@@ -474,10 +495,10 @@ func _build_menu_ui() -> void:
 	_continue_btn.focus_neighbor_top = _continue_btn.get_path_to(_play_btn)
 	_continue_btn.focus_neighbor_bottom = _continue_btn.get_path_to(_stages_btn)
 	_stages_btn.focus_neighbor_top = _stages_btn.get_path_to(_play_btn)
-	_stages_btn.focus_neighbor_bottom = _stages_btn.get_path_to(b_endless)
-	b_endless.focus_neighbor_top = b_endless.get_path_to(_stages_btn)
-	b_endless.focus_neighbor_bottom = b_endless.get_path_to(b_museum)
-	b_museum.focus_neighbor_top = b_museum.get_path_to(b_endless)
+	_stages_btn.focus_neighbor_bottom = _stages_btn.get_path_to(_modes_btn)
+	_modes_btn.focus_neighbor_top = _modes_btn.get_path_to(_stages_btn)
+	_modes_btn.focus_neighbor_bottom = _modes_btn.get_path_to(b_museum)
+	b_museum.focus_neighbor_top = b_museum.get_path_to(_modes_btn)
 	b_museum.focus_neighbor_bottom = b_museum.get_path_to(b_set)
 	b_set.focus_neighbor_top = b_set.get_path_to(b_museum)
 	b_set.focus_neighbor_right = b_set.get_path_to(b_info)
@@ -487,7 +508,7 @@ func _build_menu_ui() -> void:
 	# Sub-overlay container for Stage Select & Credits/Controls
 	_sub_panel = ColorRect.new()
 	_sub_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_sub_panel.color = Color(0.02, 0.03, 0.07, 0.94)
+	_sub_panel.color = Color(0.035, 0.045, 0.10)
 	_sub_panel.visible = false
 	_menu_root.add_child(_sub_panel)
 
@@ -529,6 +550,10 @@ func _build_global_fx_layer() -> void:
 
 
 func _show_menu() -> void:
+	# A lone controller always returns to P1 for solo play and the camp menu.
+	if SeatInput.get_seat_device(0) < 0 and SeatInput.get_seat_device(1) >= 0:
+		SeatInput.assign_seat_device(0, SeatInput.get_seat_device(1), true)
+	_andrew_badge.visible = GameData.andrew_mode
 	if _active_scene != null:
 		_active_scene.queue_free()
 		_active_scene = null
@@ -617,16 +642,170 @@ func _start_deluxe_checkpoint() -> void:
 	_active_scene = game
 
 
-func _start_museum() -> void:
+func _start_isolated_mode(scene: Node2D) -> void:
+	_typed_secret = ""
+	_andrew_badge.hide()
+	_andrew_overlay.hide()
 	if _active_scene != null and is_instance_valid(_active_scene):
 		_active_scene.queue_free()
-		_active_scene = null
 	_menu_layer.visible = false
+	_sub_panel.visible = false
+	SeatInput.clear_all_states()
+	_active_scene = scene
+	add_child(scene)
+
+
+func _start_museum() -> void:
 	var museum := Node2D.new()
 	museum.set_script(_museum_script)
 	museum.exit_museum.connect(_show_menu)
-	add_child(museum)
-	_active_scene = museum
+	_start_isolated_mode(museum)
+
+
+func _start_special_delivery(is_coop: bool) -> void:
+	var delivery := Node2D.new()
+	delivery.set_script(load("res://scripts/modes/special_delivery.gd"))
+	delivery.set("coop_mode", is_coop)
+	delivery.return_to_menu.connect(_show_menu)
+	_start_isolated_mode(delivery)
+
+
+func _close_sub_panel() -> void:
+	if _sub_panel.has_node("ArcadeSeats"):
+		_open_arcade()
+		return
+	var arcade := _sub_panel.has_node("Arcade")
+	_sub_panel.hide()
+	var target := _modes_btn if arcade else _play_btn
+	if _sub_panel.has_node("CampaignSeats"):
+		target = _coop_btn
+	target.call_deferred("grab_focus")
+
+
+func _choose_coop_seat(start: Callable) -> void:
+	var p1 := SeatInput.get_seat_device(0)
+	var p2 := SeatInput.get_seat_device(1)
+	if (p1 < 0) == (p2 < 0):
+		start.call()
+		return
+	var from_arcade := _sub_panel.visible
+	_clear_sub_panel()
+	_sub_panel.show()
+	var center := CenterContainer.new()
+	center.name = "ArcadeSeats" if from_arcade else "CampaignSeats"
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sub_panel.add_child(center)
+	var buttons := VBoxContainer.new()
+	buttons.custom_minimum_size.x = 438
+	buttons.add_theme_constant_override("separation", 14)
+	center.add_child(buttons)
+	var gold := Color(1.0, 0.84, 0.17)
+	_arcade_label(buttons, "Who has the controller?", 26, gold)
+	_arcade_label(buttons, "Both players can also use the shared keyboard.", 15, Color.WHITE)
+	var choices: Array[Button] = []
+	for seat in 2:
+		var keys := "P2 on J / L, I, O, U" if seat == 0 else "P1 on A / D, Space, Shift, mouse"
+		var btn := _make_menu_btn("P%d on controller   ·   %s" % [seat + 1, keys], gold)
+		btn.name = "PadSeat%d" % seat
+		buttons.add_child(btn)
+		btn.pressed.connect(_launch_coop.bind(start, seat))
+		choices.append(btn)
+	var back := _make_menu_btn("BACK", Color(0.68, 0.69, 0.82), 12)
+	back.pressed.connect(_close_sub_panel)
+	buttons.add_child(back)
+	choices.append(back)
+	_focus_column(choices)
+
+
+func _launch_coop(start: Callable, seat: int) -> void:
+	# Re-read devices in case a pad was connected or unplugged at this prompt.
+	var p1 := SeatInput.get_seat_device(0)
+	var p2 := SeatInput.get_seat_device(1)
+	if (p1 < 0) != (p2 < 0):
+		SeatInput.assign_seat_device(seat, maxi(p1, p2), true)
+	start.call()
+
+
+func _arcade_label(parent: Control, copy: String, size_px: int, color: Color) -> void:
+	var label := Label.new()
+	label.text = copy
+	label.add_theme_font_size_override("font_size", size_px)
+	label.add_theme_color_override("font_color", color)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(label)
+
+
+func _open_arcade() -> void:
+	_clear_sub_panel()
+	_sub_panel.show()
+	var row := HBoxContainer.new()
+	row.name = "Arcade"
+	row.position = Vector2(44, 56)
+	row.size = Vector2(872, 428)
+	row.add_theme_constant_override("separation", 36)
+	_sub_panel.add_child(row)
+
+	var poster := TextureRect.new()
+	poster.texture = load("res://assets/arcade/special_delivery.png")
+	poster.custom_minimum_size = Vector2(428, 428)
+	poster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	poster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	poster.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	row.add_child(poster)
+
+	var seal := TextureRect.new()
+	seal.texture = load("res://assets/arcade/crown_banana.png")
+	seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	seal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	seal.size = Vector2(74, 74)
+	seal.position = Vector2(361, 370)
+	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	poster.add_child(seal)
+
+	var options := VBoxContainer.new()
+	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options.alignment = BoxContainer.ALIGNMENT_CENTER
+	options.add_theme_constant_override("separation", 10)
+	row.add_child(options)
+	var gold := Color(1.0, 0.84, 0.17)
+	var ice := Color(0.2, 0.94, 1.0)
+	_arcade_label(options, "ARCADE  /  BANANA PLANT 336", 13, ice)
+	_arcade_label(options, "Special Delivery", 32, gold)
+	_arcade_label(options, "Deliver three parcels. Shoot a flying banana to power the belt or hover over the spill below.", 15, Color.WHITE)
+	var solo := _make_menu_btn("1P  ·  SPECIAL DELIVERY", gold)
+	solo.name = "DeliverySoloBtn"
+	solo.pressed.connect(_start_special_delivery.bind(false))
+	options.add_child(solo)
+	var team := _make_menu_btn("2P  ·  SPECIAL DELIVERY", gold)
+	team.name = "DeliveryCoopBtn"
+	team.pressed.connect(_choose_coop_seat.bind(_start_special_delivery.bind(true)))
+	options.add_child(team)
+	options.add_child(HSeparator.new())
+	_arcade_label(options, "Endless Horde", 23, ice)
+	_arcade_label(options, "Hold the factory floor for as long as you can.", 15, Color.WHITE)
+	var horde := _make_menu_btn("1P  ·  ENDLESS HORDE", ice)
+	horde.name = "EndlessBtn"
+	horde.pressed.connect(_start_deluxe.bind(3, true, false))
+	options.add_child(horde)
+	var duo := _make_menu_btn("2P  ·  ENDLESS HORDE", ice)
+	duo.name = "EndlessCoopBtn"
+	duo.pressed.connect(_choose_coop_seat.bind(_start_deluxe.bind(3, true, true)))
+	options.add_child(duo)
+	var back := _make_menu_btn("BACK", Color(0.68, 0.69, 0.82), 12)
+	back.pressed.connect(_close_sub_panel)
+	options.add_child(back)
+	_focus_column([solo, team, horde, duo, back])
+
+
+func _focus_column(buttons: Array[Button]) -> void:
+	for i in buttons.size():
+		var button: Button = buttons[i]
+		button.focus_neighbor_top = button.get_path_to(buttons[i - 1])
+		button.focus_neighbor_bottom = button.get_path_to(buttons[(i + 1) % buttons.size()])
+		button.focus_neighbor_left = button.get_path_to(button)
+		button.focus_neighbor_right = button.get_path_to(button)
+	buttons[0].call_deferred("grab_focus")
 
 
 func _open_stage_select() -> void:
@@ -833,6 +1012,7 @@ func _on_andrew_mode() -> void:
 
 func _clear_sub_panel() -> void:
 	for c in _sub_panel.get_children():
+		_sub_panel.remove_child(c)
 		c.queue_free()
 
 

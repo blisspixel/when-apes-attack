@@ -418,12 +418,19 @@ func run(main_node: Node) -> void:
 		await _tap_key(KEY_ENTER)
 		await _step_process(3)
 		m_mode_after_start = int(museum.call("get_museum_mode"))
-		# Play live 2000 OG frames (~0.8s with normal movement & fire)
+		# Stay past the first ape spawn on tick 25. The modern secret must be inert.
 		_set_key(KEY_D, true, 100)
 		_set_key(KEY_RIGHT, true)
-		await _step_physics(45)
+		await _step_physics(90)
 		_set_key(KEY_D, false, 100)
 		_set_key(KEY_RIGHT, false)
+		for letter in [KEY_A, KEY_N, KEY_D, KEY_R, KEY_E, KEY_W]:
+			await _tap_key(letter, letter + 32)
+		_record(
+			"pass3_museum_ignores_modern_secret",
+			not GameData.andrew_mode and GameData.bananas == pre_museum_snapshot["bananas"],
+			"andrew=%s bananas=%d" % [str(GameData.andrew_mode), GameData.bananas]
+		)
 		m_steps = int(museum.call("get_steps_executed"))
 		await _maybe_capture_visual("05-museum-isolated.png")
 
@@ -452,7 +459,7 @@ func run(main_node: Node) -> void:
 	_record(
 		"pass3_museum_gameplay_exit_and_progress_isolation",
 		m_mode_after_start == 2
-		and m_steps >= 10
+		and m_steps >= 25
 		and back_on_title_after_museum
 		and snapshot_identical
 		and save_file_identical,

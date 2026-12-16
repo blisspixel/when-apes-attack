@@ -522,7 +522,56 @@ func run(main_node: Node) -> void:
 		"actor='%s' seats='%s' resumed=%s" % [rep_actor, rep_seats, str(not get_tree().paused)]
 	)
 
+	await _check_single_pad_arcade(main_node)
 	await _finish(main_node, receipt_path)
+
+
+func _check_single_pad_arcade(main_node: Node) -> void:
+	main_node.call("_show_menu")
+	await _step_process(3)
+	SeatInput.unassign_seat(1)
+	var campaign := GameData.snapshot_persisted_campaign_state()
+	for i in 6:
+		if _focused("ModeSelectBtn"):
+			break
+		_tap_joy_button(PAD_P1, JOY_BUTTON_DPAD_DOWN)
+		await _step_process(2)
+	_tap_joy_button(PAD_P1, JOY_BUTTON_A)
+	await _step_process(3)
+	_tap_joy_button(PAD_P1, JOY_BUTTON_B)
+	await _step_process(2)
+	_record("arcade_back_restores_focus", _focused("ModeSelectBtn"), "B returns to Arcade")
+	_tap_joy_button(PAD_P1, JOY_BUTTON_A)
+	await _step_process(3)
+	# Go up twice from Special Delivery through Back to the two-player Horde.
+	for i in 2:
+		_tap_joy_button(PAD_P1, JOY_BUTTON_DPAD_UP)
+		await _step_process(2)
+	_tap_joy_button(PAD_P1, JOY_BUTTON_A)
+	await _step_process(3)
+	_record("one_pad_prompts_seat", _focused("PadSeat0"), "one controller connected")
+	if not _focused("PadSeat0"):
+		return
+	_tap_joy_button(PAD_P1, JOY_BUTTON_DPAD_DOWN)
+	await _step_process(2)
+	_tap_joy_button(PAD_P1, JOY_BUTTON_A)
+	await _step_process(5)
+	var game: Node = main_node.get("_active_scene")
+	_record(
+		"keyboard_p1_controller_p2_horde",
+		game != null and game.get("_player2") != null and GameData.coop_mode and GameData.endless_mode
+		and SeatInput.get_seat_device(0) == -1 and SeatInput.get_seat_device(1) == PAD_P1
+		and campaign == GameData.snapshot_persisted_campaign_state(),
+		SeatInput.get_ownership_summary()
+	)
+	main_node.call("_show_menu")
+	await _step_process(3)
+	_record("solo_reclaims_only_pad", SeatInput.get_device_seat(PAD_P1) == 0, "P1 restored")
+
+
+func _focused(button_name: String) -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	return focus != null and focus.name == button_name
 
 
 func _finish(main_node: Node, receipt_path: String) -> void:

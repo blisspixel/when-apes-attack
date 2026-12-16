@@ -1,0 +1,225 @@
+extends Node
+
+## Play the relay through keyboard actions and routed joypad events.
+
+const Relay = preload("res://scripts/modes/special_delivery.gd")
+const PAD_ONE := 4
+const PAD_TWO := 7
+
+var _checks: Array[Dictionary] = []
+var _passed := 0
+var _room: Relay
+
+
+func run(main: Node) -> void:
+	GameData.score = 9841
+	GameData.owned_upgrades["twin_jet"] = true
+	GameData.grant_weapon("shotgun", 21)
+	GameData.select_weapon("shotgun")
+	var before := GameData.snapshot_persisted_campaign_state()
+	var progress := GameData.snapshot_modern_campaign_progress()
+	SeatInput.assign_seat_device(0, PAD_ONE, true)
+	SeatInput.assign_seat_device(1, PAD_TWO, true)
+	await _launch_with_pad(main)
+	if _room:
+		await _conveyor_route()
+		await _lower_route()
+		_tap(PAD_ONE, JOY_BUTTON_START)
+		_tap(PAD_ONE, JOY_BUTTON_DPAD_LEFT)
+		_tap(PAD_ONE, JOY_BUTTON_A)
+		await _steps(4)
+		_check("return to menu", main.get("_active_scene") == null and not SeatInput.gameplay_active)
+		if main.get("_active_scene") != null:
+			main.call("_show_menu")
+			await _steps(3)
+		await _coop_route(main)
+		main.call("_show_menu")
+		await _steps(3)
+		_check("campaign untouched", GameData.snapshot_persisted_campaign_state() == before
+			and GameData.snapshot_modern_campaign_progress() == progress)
+	_finish()
+
+
+func _launch_with_pad(main: Node) -> void:
+	await _steps(5)
+	for i in 3:
+		if get_viewport().gui_get_focus_owner() == main.get("_modes_btn"):
+			break
+		_tap(PAD_ONE, JOY_BUTTON_DPAD_DOWN)
+		await _steps(2)
+	_check("arcade menu reachable", get_viewport().gui_get_focus_owner() == main.get("_modes_btn"))
+	_tap(PAD_ONE, JOY_BUTTON_A)
+	await _steps(4)
+	var focused := get_viewport().gui_get_focus_owner()
+	_check("solo focused", focused != null and focused.name == "DeliverySoloBtn")
+	_tap(PAD_ONE, JOY_BUTTON_A)
+	await _steps(2)
+	_room = main.get("_active_scene")
+	_check("pad launches relay", _room != null)
+
+
+func _conveyor_route() -> void:
+	await _steps(32)
+	_check("solo ready", _room.riders.size() == 1 and _room.riders[0].is_on_floor())
+	_check("fixed loadout", GameData.active_weapon == "pistol" and GameData.owned_upgrades.is_empty())
+	var first := _room.battery.get_instance_id()
+	_axis(PAD_TWO, JOY_AXIS_LEFT_X, 1)
+	_tap(PAD_TWO, JOY_BUTTON_START)
+	await _steps(112)
+	_check("unoccupied seat ignored", _room.state == Relay.State.RUNNING and _room.elapsed == 0)
+	_check("missed toss replaced", _room.battery.get_instance_id() != first)
+	for leg in Relay.LOADS:
+		var side := "left" if leg == 1 else "right"
+		Input.action_press("shoot_" + side)
+		for i in 180:
+			if _room.powered:
+				break
+			await _steps(1)
+		Input.action_release("shoot_" + side)
+		_check("charge %d" % (leg + 1), _room.powered and _room.charges == leg + 1)
+		Input.action_press("move_" + side)
+		for i in 210:
+			if _room.delivered > leg:
+				break
+			await _steps(1)
+		Input.action_release("move_" + side)
+		_check("dispatch %d" % (leg + 1), _room.delivered == leg + 1 and _room.spills == 0)
+		if _room.delivered <= leg:
+			print("Rider position ", _room.riders[0].position, " parcel ", _room.parcel)
+			break
+	_check("score recorded", _room.state == Relay.State.DELIVERED and _room.best_score >= 3750)
+	_tap(PAD_ONE, JOY_BUTTON_A)
+	await _steps(6)
+	_check("retry resets relay", _room.delivered == 0 and _room.elapsed == 0 and _room.best_score > 0)
+
+
+func _coop_route(main: Node) -> void:
+	main.call("_start_special_delivery", true)
+	_room = main.get("_active_scene")
+	await _steps(8)
+	_check("two riders", _room.riders.size() == 2 and GameData.coop_mode)
+	_axis(PAD_TWO, JOY_AXIS_LEFT_X, 1)
+	await _steps(17)
+	_axis(PAD_TWO, JOY_AXIS_LEFT_X, 0)
+	_check("second seat pickup", _room.carrier == _room.riders[1])
+	_tap(PAD_TWO, JOY_BUTTON_START)
+	var then := _room.elapsed
+	var here := _room.riders[1].position
+	await _steps(12)
+	_check("second seat pause", _room.elapsed == then and _room.riders[1].position == here)
+	_tap(PAD_ONE, JOY_BUTTON_START)
+	_check("first seat resume", _room.state == Relay.State.RUNNING)
+	_axis(PAD_TWO, JOY_AXIS_LEFT_X, 1)
+	await _steps(65)
+	_check("spill saves parcel", _room.spills == 1 and _room.carrier == _room.riders[1])
+	_axis(PAD_TWO, JOY_AXIS_LEFT_X, 0)
+	Input.joy_connection_changed.emit(PAD_TWO, false)
+	_check("disconnect freezes relay", SeatInput.reassign_mode and _room.state == Relay.State.PAUSED)
+	_tap(PAD_ONE, JOY_BUTTON_A)
+	_check("partner cannot steal seat", SeatInput.reassign_mode)
+	_tap(11, JOY_BUTTON_A)
+	var restored := SeatInput.get_seat_device(1) == 11 and _room.state == Relay.State.RUNNING
+	_check("new pad resumes relay", restored)
+	_axis(11, JOY_AXIS_RIGHT_X, 1)
+	for i in 150:
+		if _room.powered:
+			break
+		await _steps(1)
+	_axis(11, JOY_AXIS_RIGHT_X, 0)
+	_check("P2 parry after reconnect", _room.powered and _room.charges == 1)
+	_axis(11, JOY_AXIS_LEFT_X, 1)
+	for i in 180:
+		if _room.delivered == 1:
+			break
+		await _steps(1)
+	_axis(11, JOY_AXIS_LEFT_X, 0)
+	_check("P2 dispatch", _room.delivered == 1 and not _room.powered)
+
+
+func _lower_route() -> void:
+	var rider := _room.riders[0]
+	# Let a toss sail past the rider, then hit it away from the socket.
+	for i in 130:
+		if is_instance_valid(_room.battery) and _room.battery.position.x <= 58:
+			break
+		await _steps(1)
+	Input.action_press("shoot_left")
+	await _steps(4)
+	Input.action_release("shoot_left")
+	_check("wrong-way return", is_instance_valid(_room.battery) and _room.battery.parried
+		and _room.battery.velocity.x < 0 and not _room.powered)
+	Input.action_press("move_right")
+	for i in 120:
+		if rider.position.y > 350:
+			break
+		await _steps(1)
+	Input.action_press("dash")
+	await _steps(2)
+	Input.action_release("dash")
+	_check("wheelie under shutter", rider.is_dashing and _room.carrier == rider)
+	for i in 90:
+		if rider.is_on_floor() and rider.position.x >= 665:
+			break
+		await _steps(1)
+	_check("cross spill", _room.spills == 0 and rider.position.x >= 665)
+	Input.action_press("jump")
+	for i in 120:
+		if _room.delivered == 1:
+			break
+		await _steps(1)
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	_check("hover to dock with no power", _room.delivered == 1 and _room.charges == 0)
+
+
+func _steps(count: int) -> void:
+	for i in count:
+		await get_tree().physics_frame
+
+
+func _axis(device: int, axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = device
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _tap(device: int, button: JoyButton) -> void:
+	for pressed in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.device = device
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+
+
+func _check(label: String, ok: bool) -> void:
+	_checks.append({"name": label, "passed": ok})
+	_passed += int(ok)
+	print("[DELIVERY-VERIFY] ", "PASS " if ok else "FAIL ", label)
+
+
+func _finish() -> void:
+	var ok := _passed == _checks.size()
+	var report := {
+		"suite": "special_delivery_verifier",
+		"passed": ok,
+		"checks_passed": _passed,
+		"checks_total": _checks.size(),
+		"checks": _checks
+	}
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--receipt-out="):
+			var output := arg.trim_prefix("--receipt-out=")
+			DirAccess.make_dir_recursive_absolute(output.get_base_dir())
+			var file := FileAccess.open(output, FileAccess.WRITE)
+			if file:
+				file.store_string(JSON.stringify(report, "\t") + "\n")
+			else:
+				ok = false
+	var result := "ALL CHECKS PASSED" if ok else "FAILED"
+	print("[DELIVERY-VERIFY] ", result, " ", _passed, "/", _checks.size())
+	get_tree().quit(0 if ok else 1)

@@ -1,4 +1,6 @@
-# WHEN APES ATTACK — Planet Simia-9 Lore & World Bible
+# Planet Simia-9 | Current campaign lore
+
+The camp archive documents a jungle game and cut drawings. The pilot's backstory, planet name, potassium economy, missions, boss names and orbital elevator are modern interpretations. The [courier adventure](GAME_DESIGN_2026.md) proposes the next version. The three-parcel relay is playable now.
 
 > **High Concept:** You crash-land on an alien monkey planet in a jetpack-powered wheelchair, armed with four escalating firearms, and must fight your way through the jungle, deep forest, neon ape metropolis, the dreaded Banana Plant, and the Orbital Banana Elevator to overthrow **King Bananalator** and steal a starship home.
 
@@ -16,13 +18,13 @@
 From orbit, Simia-9 looks like a lush green-and-yellow marble. On the surface, it is an absurd civilization run entirely by hyper-intelligent, extraordinarily hostile extraterrestrial apes whose entire economy revolves around **bio-engineered high-energy bananas**.
 
 ### Alien Biology (Explaining the 2000 Sprite Art!)
-- **Why Neon-Green Brains? (`mdeath.bmp`):** Simian-9 apes don't run on blood — their skulls are pressurized with **Radioactive Potassium Plasma** (bright MS-Paint neon green). When shot, the cranial pressure pops out the back of their heads with a dramatic tongue-out grimace.
+- **Why Neon-Green Brains? (`mdeath.bmp`):** Simia-9 apes don't run on blood — their skulls are pressurized with **Radioactive Potassium Plasma** (bright MS-Paint neon green). When shot, the cranial pressure pops out the back of their heads with a dramatic tongue-out grimace.
 - **Why Ghostly Blue Flames? (`mdeath.bmp`):** Upon defeat, an ape's molecular beacon triggers an instant **blue plasma cremation**, leaving behind only Golden Bananas and scorched air.
 
 ---
 
 ## 3. The 6-Act Journey Across Planet Simia-9
-Every act is canonically anchored to the original and cut July 2000 backgrounds saved in `archive-2000/`, expanded with a bonus orbital ascent leading into the final showdown:
+The campaign uses the original and cut art. The table describes story intent. Act 5 currently scrolls sideways and the escape currently plays as a cutscene.
 
 | Act | Biome | Source 2000 Art | Lore & Setpieces |
 | :--- | :--- | :--- | :--- |
@@ -45,5 +47,5 @@ Every act is canonically anchored to the original and cut July 2000 backgrounds 
 
 ## 5. Meta-Lore & Secrets (The July 2000 DigiPen Crew)
 - **The Founding Architects (July 21–28, 2000):** Andrew Piper (Lead Programmer), Brennen Jones (Programmer), Nick Seal (Menu Art & Weapons Designer), Raj Foro (Frodo & Backgrounds), Russ Malloy (Monkey Art), and Alistar L. B. Patrick (Game Tester).
-- **The Legend of `"ANDREW DID NOTHING"`:** Found hidden as an alternate `background.bmp` in the root folder of the 2000 backup — a glorious starfield graffiti roast of the guy whose name is literally on every compiled `.cpp` file. Typing `andrew` anywhere in the 2026+ game invokes the prank screen and grants **Andrew Mode** (full arsenal + max ammo + bonus bananas).
+- **The Legend of `"ANDREW DID NOTHING"`:** Found hidden as an alternate `background.bmp` in the root folder of the 2000 backup — a glorious starfield graffiti roast of the guy whose name is literally on every compiled `.cpp` file. Typing `andrew` on the modern title or in the campaign invokes the prank screen and grants **Andrew Mode** (full arsenal + max ammo + bonus bananas).
 - **The Lost `healthup.wav`:** Recorded in July 2000 and loaded into memory in `init.cpp`, yet never triggered once in the shipped camp executable. Restored in 2026+ whenever Frodo grabs a Medkit or repairs his wheelchair in the Scrap Shop!

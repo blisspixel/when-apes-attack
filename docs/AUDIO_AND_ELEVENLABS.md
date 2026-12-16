@@ -4,7 +4,7 @@
 *When Apes Attack* supports **two distinct soundscapes** so both nostalgia and 2026+ arcade punch shine:
 
 1. **2000 Camp Museum Mode (Strictly Authentic):**
-   - **ONLY** uses the 4 original July 2000 mic-recorded 22kHz 8-bit WAVs (`monkeydie.wav`, `pistolshot.wav`, `herohit.wav`, `healthup.wav`), zero music, dry playback — 100% faithful to `Frodo.exe`.
+   - The archive contains four WAV files. Original Mode plays `monkeydie.wav`, `pistolshot.wav` and `herohit.wav` without music or pitch variation. The 2000 program loaded `healthup.wav` but never triggered it. The modern game uses it for healing.
 2. **2026+ Deluxe Mode (Switchable in Settings → Audio Pack):**
    - **`2026+ DELUXE` (Default):** Automatically uses high-impact custom SFX from `game/assets/sfx_deluxe/*.mp3` (generated via ElevenLabs Sound Generation API!) whenever present, falling back seamlessly to our layered procedural synth + original WAVs.
    - **`2000 CLASSIC MIC`:** Plays the iconic July 2000 teenage mic screams (*"AAAH!"*, *"OWW!"*) and desk-mic gunshots right inside the 2026+ Deluxe campaign!
@@ -14,8 +14,7 @@
 ## 2. Generating High-Impact SFX with Your ElevenLabs Quota
 We included a zero-dependency Python generator script at `scripts/generate_elevenlabs_sfx.py` that calls `POST https://api.elevenlabs.io/v1/sound-generation` (`model_id: eleven_text_to_sound_v2`) to generate **13 bespoke arcade SFX** into `game/assets/sfx_deluxe/`.
 
-### Estimated Cost
-- ~13 short sound effects (0.5s–1.6s each) uses only a tiny fraction (~$0.50–$1.50) of a $100 quota!
+Generation is optional and uses paid quota. Audition the timing and mix first. See [the roadmap](ROADMAP.md) and [issue #1](https://github.com/blisspixel/when-apes-attack/issues/1).
 
 ### How to Run
 ```powershell

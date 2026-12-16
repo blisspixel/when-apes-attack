@@ -1,0 +1,71 @@
+# When Apes Attack | Roadmap
+
+**Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
+
+The baseline is [v0.4.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.4.0). Wave 1 is a development build. Later waves are proposals. The first creative decision is whether players would rather take one more run through the Banana Plant than stop after delivering the third parcel.
+
+[Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## What the review changed
+
+The camp game had one jungle, escalating waves and no ending. Its unused drawings suggest an entire trip to space. The modern prototype already has six acts, controller routing, co-op, a shop and a 3-phase finale. The gap is the quality of the decisions inside each room.
+
+| Evidence at v0.4.0 | Production decision |
+| --- | --- |
+| The [stage data](../game/scripts/autoload/game_data.gd) require 16, 24, 30, 26 and 22 defeats in the first five acts. The [stage controller](../game/scripts/modes/deluxe_game.gd) spawns around P1 and checks the right edge for the exit. | Put survival quotas in Horde. Build campaign objectives that travel, change the scenery and give the player a reason to move. |
+| Five named [mid-bosses](../game/scripts/entities/mini_boss.gd) share a monkey sprite and two main movement patterns. The factory boss is another ape with a conveyor reversal. | Give each boss its own outline, rule and recovery pose. Let the factory itself fight back. |
+| The elevator reuses Future City with less gravity. The camera tracks horizontally. Escape is a [cutscene](../game/scripts/ui/cutscene_overlay.gd). | Prototype a real ascent and a playable getaway before commissioning the rest of the art. |
+| The old chapter check could finish its Museum visit before tick 25, when the first ape spawns. The global secret could change the modern inventory there. | Test an entire original run and isolate input. Keep exactness claims tied to what we can compare. |
+| [#2](https://github.com/blisspixel/when-apes-attack/issues/2), [#3](https://github.com/blisspixel/when-apes-attack/issues/3) and [#4](https://github.com/blisspixel/when-apes-attack/issues/4) introduced bosses, story and 2P. [#5](https://github.com/blisspixel/when-apes-attack/issues/5), [#6](https://github.com/blisspixel/when-apes-attack/issues/6) and [#7](https://github.com/blisspixel/when-apes-attack/issues/7) added input and packaging tests. | Keep those checks. Add evidence for full runs, real devices, readability, laughter and deliberate retries. |
+
+## Wave 1 | The camp game and one new room
+
+| Work | In this build | Before closing |
+| --- | --- | --- |
+| [#9 Original Mode](https://github.com/blisspixel/when-apes-attack/issues/9) | Accurate recreation labels, modern secret isolation and a full-loop input test. | Verify capture timing, source differences, sound and physical controls against the [preservation checklist](ARCHIVE_2000_ANALYSIS.md). |
+| [#10 Special Delivery](https://github.com/blisspixel/when-apes-attack/issues/10) | Arcade menu, new art, solo or two-player three-parcel relay, two paths, score, instant retry and 2P Horde. | Run the comparison below. Save playtest notes before scaling up. |
+| [#8 Desktop builds](https://github.com/blisspixel/when-apes-attack/issues/8) | Linux, Windows and macOS export paths, packaged checks, checksums and candidate staging. | Qualify each actual OS, inspect signing and distribution, then attach approved archives to a release. An export alone proves little about the first ten minutes. |
+| [#11 Couch play](https://github.com/blisspixel/when-apes-attack/issues/11) | One-pad seat choice and return to P1. Two pads retain their separate seats. | Physical devices, rebindings, assist options, per-player HUD and co-op Continue are still open. |
+
+### The first playtest
+
+Recruit five first-time solo players and three pairs, including different levels of controller experience. Invite wheelchair users to review the chair motion, controls and portrayal early, with paid participation budgeted. Make it possible to decline or stop. Use local notes with permission. No background telemetry.
+
+1. Hand over the controller at Title. Say only “Deliver three packages.” Record where someone first looks, which way they go, the first miss, first intentional return, and when they can explain the shutter. Don't coach.
+2. Compare the relay to a prototype with the belt always on. Alternate order. Hide points for this comparison. A charge is worth 250 points, the same as 2.5 seconds of speed bonus while that bonus remains. Scoring could otherwise decide the result.
+3. On the third crossing, watch whether players change their route or time their launch. After a finish, leave Retry and Menu equally accessible. Note voluntary rematches, both players' contributions and any moments of waiting.
+4. Ask “What were you trying to do when you missed?” and “What would you try on one more run?” Record concrete answers and a short clip if agreed.
+
+**Decision rule for this small group.** Aim for four of five solo players to finish uncoached and explain the shortcut, three to choose another run, and two of three pairs to deliberately divide jobs and switch once. Any unrecoverable state blocks expansion. If the open belt is equally appealing, keep the fast ride and change the switch. If aiming overwhelms steering, try a wider return window and a wheelie deflection. If one person does everything, try passing the parcel. Change one variable per round.
+
+## Wave 2 | Prove a whole chapter
+
+[The crash-site heist, #12](https://github.com/blisspixel/when-apes-attack/issues/12) follows the relay test. Target a 6 to 9 minute first clear, with a shorter line for experienced players. Ship one chapter privately for feedback before replacing the remaining acts.
+
+1. Extract a reusable room objective with start, changed, complete and retry states. Keep player movement in one controller. Separate run state, per-seat equipment and profile settings. Use authored spawn points and allow room-specific camera boundaries.
+2. Protect Continue before adding checkpoints. Stage Select currently starts a normal game and can replace the checkpoint. A resumed game currently starts solo. Add versioned save migration, safe replacement, separate practice state and solo or together resume. Test v0.4 saves, interrupted writes and a failed migration.
+3. Build the jungle chase, two approaches, Silverback and moving exit described in the [campaign plan](GAME_DESIGN_2026.md). Use ordinary play for each objective. Test a missed catch, a blocked exit and a full restart. Save before the boss, restore quickly, and keep the existing chapter test until its replacement proves the entire new path.
+4. Finish [#11](https://github.com/blisspixel/when-apes-attack/issues/11). During the first two-player climb, both riders must remain readable. One person can fall, recover and rejoin while the other keeps moving.
+
+**Move on when** strangers can explain the goal with dialogue skipped, complete it solo and together, and choose different routes on replay. Check that no upgrade or second controller is required.
+
+## Wave 3 | Build the trip to orbit
+
+[Campaign, #13](https://github.com/blisspixel/when-apes-attack/issues/13) pairs Forest and City first. Test moving loads and changing routes with temporary shapes. Then build the Plant, vertical lift and King together, starting with the highest risk, a two-player vertical camera. Budget one new world rule, one signature silhouette and one spectacular payoff per act. Cut a repeated boss or room before diluting those moments.
+
+- Review a short playable room, three poses, foreground contrast and a sound sketch before producing each act. Reuse existing art as a reference library. Keep archival pixels in the original.
+- [Audio, #1](https://github.com/blisspixel/when-apes-attack/issues/1) follows cue timing. Decide by listening in a busy room, with music, with sound off and on small speakers. No paid pack is required to play or develop.
+- Test the entire campaign from a clean profile through the playable escape. Include recovery from a missed objective in every act, a saved restart after each boss, two-player revives and a credits return. Add a short input recording for each gate.
+
+## Wave 4 | Earn repeat visits
+
+[Replay and multiplayer experiments, #14](https://github.com/blisspixel/when-apes-attack/issues/14) start with a local ghost race and a two-chair ball game. Build one of each with the same movement before making maps, tournaments or unlocks. Keep the one people request again. Test a private networked relay separately before committing the campaign to online play.
+
+For online tests, isolate a host-owned session with versioned input, parcel ownership, belt state and score. Predict local steering, reconcile to the host and make deliveries idempotent. Try a late packet during handoff, a simultaneous claim, a reconnect, a departed host and incompatible versions. Verify a clean return to solo and untouched guest progress. Use [Godot's multiplayer API](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html) for a LAN experiment. Internet invitations need their own connectivity, privacy, moderation and cost decisions.
+
+## Release checks across waves
+
+- Test Windows x86_64, Intel and Apple silicon Macs, and Linux x86_64. On Linux include a handheld and both Wayland and X11 where available. Record hardware, OS, build digest and device. Try cold launch, window and fullscreen changes, sleep, audio handoff and save reopening.
+- Start with a 60 Hz target on declared test hardware. Capture frame times in the busiest two-player room, including first-use effects. Investigate missed 16.7 ms frames and input stalls. Test 60, 120 and 144 Hz displays for consistent timing. Keep the Original Mode simulation at 20 Hz.
+- Follow [Godot controller guidance](https://docs.godotengine.org/en/stable/tutorials/inputs/controllers_gamepads_joysticks.html). Try Xbox-style, DualSense and generic pads, wired and Bluetooth. Test drift, prompts, reconnect, wrong-seat input and every overlay with the mouse untouched. Include keyboard rollover in the shared layout test.
+- Require passing syntax, input and packaging checks. Target 80% or higher coverage for new testable logic. Report coverage separately from assertion counts. Review bundled artwork and audio provenance, keep the old executables out of downloads, and get explicit sign-off before publishing.

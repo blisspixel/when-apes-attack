@@ -10,6 +10,9 @@ extends CharacterBody2D
 signal mid_boss_hp_changed(boss_name: String, hp: float, max_hp: float)
 signal mid_boss_defeated(pos: Vector2)
 
+const RING_WINDOW := 1.5
+const THROW_WARNING := 0.55
+
 const CONFIGS: Dictionary = {
 	"palm_gorilla": {
 		"name": "PALM-CANNON SILVERBACK",
@@ -76,6 +79,8 @@ var ground_y: float = 420.0
 var boss_name: String = "MID-BOSS"
 var max_hp: float = 260.0
 var hp: float = 260.0
+var ring_time_left := 0.0
+var ring_stolen := false
 var _cfg: Dictionary = {}
 var _facing_right: bool = false
 var _anim_frame: int = 0
@@ -120,6 +125,7 @@ func _ready() -> void:
 	_sprite.region_enabled = true
 	_sprite.region_rect = Rect2(0, 0, 81, 92)
 	_sprite.scale = Vector2(sc, sc)
+	_sprite.show_behind_parent = boss_id == "palm_gorilla"
 	_shader_mat = ShaderMaterial.new()
 	_shader_mat.shader = load("res://assets/shaders/hit_flash.gdshader")
 	_shader_mat.set_shader_parameter("tint_color", _cfg["tint"])
@@ -141,14 +147,28 @@ func _ready() -> void:
 	AudioEngine.play_synth("boss_roar", 0.95, 1.15, -2.0)
 	Juice.add_shake(0.45)
 	Juice.spawn_shockwave(get_parent(), global_position, 160.0, _cfg["glow"])
-	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -90), "WARNING: %s!" % boss_name, _cfg["glow"], 22)
+	Juice.spawn_floating_text(
+		get_parent(), global_position + Vector2(0, -90), "WARNING: %s!" % boss_name, _cfg["glow"], 22
+	)
 	mid_boss_hp_changed.emit(boss_name, hp, max_hp)
 
 
 func _physics_process(delta: float) -> void:
+	if hp <= 0.0:
+		return
 	_flash_timer = maxf(0.0, _flash_timer - delta)
 	_hover_bob += delta * 4.0
 	_shader_mat.set_shader_parameter("flash_amount", 1.0 if _flash_timer > 0.0 else 0.0)
+
+	# Let a staggered Silverback land. Neither contact nor another salvo can
+	# punish the rider who rolls in to grab the exposed ignition ring.
+	if ring_time_left > 0.0:
+		ring_time_left = maxf(0.0, ring_time_left - delta)
+		velocity.x = 0.0
+		velocity.y = maxf(0.0, velocity.y) + 1100.0 * gravity_scale * delta
+		move_and_slide()
+		queue_redraw()
+		return
 
 	var target := _find_nearest_player()
 	var spd := float(_cfg["speed"])
@@ -159,9 +179,13 @@ func _physics_process(delta: float) -> void:
 		_facing_right = dx >= 0.0
 		if is_hover:
 			var desired_x: float = target.global_position.x + (-220.0 if dx > 0.0 else 220.0)
-			velocity.x = lerpf(velocity.x, clampf((desired_x - global_position.x) * 2.2, -spd, spd), delta * 4.5)
+			var approach := clampf((desired_x - global_position.x) * 2.2, -spd, spd)
+			velocity.x = lerpf(velocity.x, approach, delta * 4.5)
 			var desired_y := 185.0 + sin(_hover_bob) * 42.0
 			velocity.y = lerpf(velocity.y, (desired_y - global_position.y) * 4.0, delta * 5.0)
+		elif boss_id == "palm_gorilla" and _attack_timer <= THROW_WARNING:
+			# Plant the feet so the return shot can reach the fruit first.
+			velocity.x = 0.0
 		else:
 			velocity.x = lerpf(velocity.x, signf(dx) * spd, delta * 5.5)
 			_leap_timer -= delta
@@ -205,6 +229,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if boss_id == "palm_gorilla":
+		_draw_mailbag()
 	# Cyber Hover-Tank levitation thruster platform beneath feet!
 	if bool(_cfg.get("hover", false)):
 		var col: Color = _cfg["glow"]
@@ -212,6 +238,34 @@ func _draw() -> void:
 		draw_rect(Rect2(-46, 54, 92, 14), col, false, 3.0)
 		draw_circle(Vector2(-24, 72), 9.0 + sin(_hover_bob * 3.0) * 3.0, Color(col.r, col.g, col.b, 0.7))
 		draw_circle(Vector2(24, 72), 9.0 + sin(_hover_bob * 3.0) * 3.0, Color(col.r, col.g, col.b, 0.7))
+
+
+func _draw_mailbag() -> void:
+	var bag := Vector2(43 if _facing_right else -43, 15)
+	var ink := Color("171124")
+	var gold := Color("ffdb4d")
+	var opened := ring_time_left > 0.0
+	draw_rect(Rect2(bag - Vector2(20, 14), Vector2(40, 30)), ink)
+	draw_rect(Rect2(bag - Vector2(17, 11), Vector2(34, 24)), gold)
+	if opened:
+		var center := bag - Vector2(0, 39 + 4 * sin(ring_time_left * 13))
+		draw_circle(center, 19, ink)
+		draw_arc(center, 13, 0, TAU, 36, Color.WHITE, 10, true)
+		draw_arc(center, 13, 0, TAU, 36, Color("ff243d"), 6, true)
+	else:
+		draw_polyline([bag + Vector2(-18, -10), bag, bag + Vector2(18, -10)], ink, 3)
+		if _attack_timer > THROW_WARNING:
+			return
+
+	var label := "WHEELIE FOR RING" if opened else "PARRY BANANA"
+	var x := clampf(global_position.x, 96, stage_width - 96) - global_position.x
+	var frame := Rect2(x - 87, -113, 174, 32)
+	draw_rect(frame, ink)
+	draw_rect(frame, gold, false, 2)
+	draw_string(ThemeDB.fallback_font, Vector2(frame.position.x, -93), label,
+		HORIZONTAL_ALIGNMENT_CENTER, frame.size.x, 15, Color.WHITE)
+	if opened:
+		draw_rect(Rect2(x - 82, -89, 164 * ring_time_left / RING_WINDOW, 5), gold)
 
 
 func _find_nearest_player() -> Node2D:
@@ -235,17 +289,34 @@ func _fire_salvo(target_pos: Vector2) -> void:
 		var b := Area2D.new()
 		b.set_script(_banana_script)
 		b.global_position = global_position + Vector2(0, -18)
+		if boss_id == "palm_gorilla":
+			b.global_position.x += 52.0 if _facing_right else -52.0
 		b.set("velocity", dir * 350.0 + Vector2(0, -90.0))
 		b.set("fall_gravity", 260.0)
 		get_parent().add_child(b)
 	AudioEngine.play_synth("dash", 1.2, 1.4, -7.0)
 
 
-func take_damage(amount: float, knock: Vector2 = Vector2.ZERO, _weapon_id: String = "") -> void:
+func take_damage(amount: float, knock: Vector2 = Vector2.ZERO, weapon_id: String = "") -> void:
+	# Several overlapping hits can arrive before queue_free takes effect.
+	if hp <= 0.0:
+		return
+	if boss_id == "palm_gorilla":
+		if weapon_id == "banana_parry" and hp > amount and ring_time_left <= 0.0:
+			ring_time_left = RING_WINDOW
+			AudioEngine.play_synth("unlock")
+			queue_redraw()
+		elif weapon_id == "dash" and ring_time_left > 0.0:
+			ring_stolen = true
+			amount = hp
 	hp = maxf(0.0, hp - amount)
 	_flash_timer = 0.09
 	velocity += knock * 0.22
-	Juice.spawn_floating_text(get_parent(), global_position + Vector2(_rng.randf_range(-20, 20), -65), "%d" % int(amount), Color(1.0, 0.92, 0.2), 15)
+	if not ring_stolen:
+		var offset := Vector2(_rng.randf_range(-20, 20), -15 if ring_time_left > 0.0 else -65)
+		Juice.spawn_floating_text(
+			get_parent(), global_position + offset, "%d" % int(amount), Color(1.0, 0.92, 0.2), 15
+		)
 	mid_boss_hp_changed.emit(boss_name, hp, max_hp)
 
 	if hp <= 0.0:
@@ -269,7 +340,8 @@ func _die() -> void:
 
 	Juice.spawn_brain_splatter(p, global_position)
 	Juice.spawn_shockwave(p, global_position, 240.0, _cfg["glow"])
-	Juice.spawn_floating_text(p, global_position + Vector2(0, -85), "%s DESTROYED!" % boss_name, Color(0.25, 1.0, 0.3), 24)
+	var message := "RING STOLEN!" if ring_stolen else "%s DESTROYED!" % boss_name
+	Juice.spawn_floating_text(p, global_position + Vector2(0, -85), message, Color(0.25, 1.0, 0.3), 24)
 	GameData.add_kill(int(_cfg["score"]))
 
 	# Jackpot loot drop!

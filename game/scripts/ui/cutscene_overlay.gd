@@ -11,49 +11,77 @@ signal cutscene_finished
 const SCRIPTS: Dictionary = {
 	"intro_crash": [
 		{
-			"title": "PLANET SIMIA-9 · ORBITAL ENTRY",
+			"title": "SIMIA-9    /    ROYAL POST",
 			"bg": "res://assets/bg/boss_arena.png",
-			"speaker": "SHIP COMPUTER",
-			"text": "WARNING: Hull breach! Escape pod jettisoned onto uncharted Primate World SIMIA-9. Wheelchair jetpack thrusters: 100%.",
+			"speaker": "KING BANANALATOR",
+			"text": "Every parcel delivered before it even leaves the factory. I sign for them myself.",
+			"stamp": "100% DELIVERED",
+			"accent": Color(1.0, 0.84, 0.17),
+		},
+		{
+			"title": "MONKEY JUNGLE    /    UNSCHEDULED STOP",
+			"bg": "res://assets/bg/jungle.png",
+			"speaker": "SALVAGE MACHINE",
+			"text": "One escape pod. Destination, Royal Salvage.",
+			"stamp": "ITEM 01",
 			"accent": Color(0.0, 0.95, 1.0),
 		},
 		{
-			"title": "CRASH SITE: MONKEY JUNGLE",
-			"bg": "res://assets/bg/jungle.png",
+			"title": "MONKEY JUNGLE    /    SHIPPING CORRECTION",
+			"bg": "res://assets/arcade/crash.png",
 			"speaker": "FRODO",
-			"text": "Great. Alien monkeys everywhere, my pod is toast, and all I've got is Nick's 101-round pistol and a wheelchair with rockets. Let's roll.",
-			"accent": Color(0.25, 1.0, 0.35),
+			"text": "Hey, I'm still in it!",
+			"coop_text": "Hey, we're still in it!",
+			"stamp": "2 ITEMS",
+			"coop_stamp": "3 ITEMS",
+			"accent": Color(1.0, 0.53, 0.2),
 		},
 	],
 	"pre_banana_plant": [
 		{
-			"title": "THE BANANA PLANT PERIMETER",
+			"title": "THE BANANA PLANT    /    INCOMING MAIL",
 			"bg": "res://assets/bg/outside_bp.png",
-			"speaker": "FRODO",
-			"text": "'DOG POOP MAKES ME CRY'... What kind of alien industrial security budget is this?! Wait — that's the Bananalator 336 reactor ahead.",
+			"speaker": "FIG    /    LAST TREE, MOON",
+			"text": "Dear Royal Post, the bench still hasn't arrived. Please "
+				+ "stop sending me photos of the King sitting on it.",
+			"stamp": "7TH REQUEST",
 			"accent": Color(1.0, 0.88, 0.15),
 		},
 		{
-			"title": "MISSION: SABOTAGE BANANALATOR 336",
+			"title": "BANANALATOR 336    /    RETURNS",
 			"bg": "res://assets/bg/inside_bp.png",
 			"speaker": "FRODO",
-			"text": "Blow the 3 glowing reactor cores, survive the overdrive lockdown, and smash straight through that BOSS door!",
+			"text": "Three cores keep that stamp running. I'll take them out. "
+				+ "Then I'm taking the bench through that BOSS door.",
+			"coop_speaker": "TURBO",
+			"coop_text": "Three cores run that stamp. I'll take the far one. "
+				+ "You get the other two. We both carry the bench.",
 			"accent": Color(1.0, 0.4, 0.2),
 		},
 	],
 	"victory_escape": [
 		{
-			"title": "KING BANANALATOR OVERTHROWN!",
+			"title": "LAST TREE    /    ONE REAL DELIVERY",
 			"bg": "res://assets/bg/boss_arena.png",
-			"speaker": "FRODO",
-			"text": "King Bananalator is green plasma dust! Grabbing the keys to that yellow pyramid starship and heading back to Earth — in style.",
-			"accent": Color(0.25, 1.0, 0.35),
+			"speaker": "FIG",
+			"text": "A bench! Now all three of you can sit down.",
+			"stamp": "SIGNED BY FIG",
+			"accent": Color(0.45, 1.0, 0.35),
 		},
 		{
-			"title": "26 YEARS IN THE MAKING (2000 → 2026+)",
+			"title": "FIRST BREAK SINCE JULY 2000",
+			"bg": "res://assets/bg/pause.png",
+			"speaker": "PIP",
+			"text": "Give us a hand with this sign before you fly home. The "
+				+ "one in the middle's been asleep for sixteen years.",
+			"accent": Color(0.25, 1.0, 0.88),
+		},
+		{
+			"title": "THE FLIGHT HOME    /    JULY 2000 TO TODAY",
 			"bg": "res://assets/bg/credits.png",
-			"speaker": "DIGIPEN CAMP CREW",
-			"text": "Thanks for playing WHEN APES ATTACK! Built from the July 2000 DigiPen camp archive by Andrew, Brennen, Nick, Raj, Russ & Alistar.",
+			"speaker": "DIGIPEN SUMMER COMPUTER CAMP",
+			"text": "One week in July. Six friends and a jungle. Thanks to "
+				+ "Andrew, Brennen, Nick, Raj, Russ and Alistar for getting us here.",
 			"accent": Color(1.0, 0.9, 0.2),
 		},
 	],
@@ -69,6 +97,7 @@ var _img_rect: TextureRect
 var _speaker_lbl: Label
 var _text_lbl: Label
 var _frame_style: StyleBoxFlat
+var _stamp: Label
 
 
 func _ready() -> void:
@@ -124,6 +153,21 @@ func _build_ui() -> void:
 	_img_rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_img_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frame.add_child(_img_rect)
+
+	_stamp = Label.new()
+	_stamp.position = Vector2(347, 219)
+	_stamp.rotation = -0.10
+	_stamp.size = Vector2(282, 46)
+	_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stamp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_stamp.add_theme_font_size_override("font_size", 24)
+	_stamp.add_theme_color_override("font_color", Color("#ffdf66"))
+	var ink := StyleBoxFlat.new()
+	ink.bg_color = Color("#271945")
+	ink.border_color = Color("#ffdf66")
+	ink.set_border_width_all(3)
+	_stamp.add_theme_stylebox_override("normal", ink)
+	_img_rect.add_child(_stamp)
 
 	# Dialogue speech box
 	var box := PanelContainer.new()
@@ -191,8 +235,14 @@ func _show_panel() -> void:
 	_title_lbl.add_theme_color_override("font_color", acc)
 	_frame_style.border_color = acc
 	_img_rect.texture = load(str(p["bg"]))
-	_speaker_lbl.text = "%s (%d/%d):" % [str(p["speaker"]), _idx + 1, _panels.size()]
-	_text_lbl.text = str(p["text"])
+	var speaker: String = p.get("coop_speaker", p.speaker) if GameData.coop_mode else p.speaker
+	_speaker_lbl.text = "%s    /    %d of %d" % [speaker, _idx + 1, _panels.size()]
+	_text_lbl.text = p.get("coop_text", p.text) if GameData.coop_mode else p.text
+	_stamp.text = p.get("coop_stamp", p.get("stamp", "")) if GameData.coop_mode else p.get("stamp", "")
+	_stamp.visible = not _stamp.text.is_empty()
+	_img_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED \
+		if p.bg.ends_with("credits.png") or p.bg.ends_with("pause.png") \
+		else TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	AudioEngine.play_synth("banana", 1.1, 1.25, -10.0)
 
 

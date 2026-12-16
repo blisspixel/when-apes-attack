@@ -3,23 +3,47 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['*']
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   validate-game:
     name: Godot 4.7 Headless Verification & Asset Checks
     runs-on: ubuntu-latest
+    outputs:
+      desktop: ${{ steps.changes.outputs.desktop }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select native desktop rehearsals
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          desktop=true
+          if [[ "$GITHUB_REF_TYPE" != tag && "$GITHUB_EVENT_NAME" != workflow_dispatch ]] &&
+             git diff --quiet "$BASE" HEAD -- game/ scripts/ .github/workflows/ci.yml; then
+            desktop=false
+          fi
+          echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
 
       - name: Verify Python and shell script syntax
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/generate_elevenlabs_sfx.py
-          bash -n scripts/packaged-linux-launcher.sh scripts/rehearse_packaged_linux.sh
+          python3 -m py_compile scripts/*.py
+          python3 -m unittest scripts.test_playthrough
+          for script in scripts/*.sh; do bash -n "$script"; done
 
       - name: Verify required archive, assets, presets, scripts, and docs
         run: |
@@ -37,6 +61,9 @@ jobs:
             game/scripts/tests/reopen_verifier.gd \
             scripts/packaged-linux-launcher.sh \
             scripts/rehearse_packaged_linux.sh \
+            scripts/packaged-windows-launcher.bat \
+            scripts/packaged-macos-launcher.sh \
+            scripts/rehearse_packaged_desktop.py \
             game/assets/sprites/frodo.png \
             game/assets/sprites/monkey.png \
             game/assets/sprites/mdeath.png \
@@ -75,6 +102,26 @@ jobs:
         run: |
           ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
             --headless --audio-driver Dummy --path game --import
+
+      - name: Protect the live profile when verification has no scratch path
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          godot=~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64
+          for mode in chapter reopen; do
+            rc=0
+            "$godot" --headless --path game -- "--verify-$mode" > "$XDG_DATA_HOME/$mode.log" 2>&1 || rc=$?
+            test "$rc" = 2
+            grep -Fq 'Supply a scratch --save-path' "$XDG_DATA_HOME/$mode.log"
+          done
+          test -z "$(find "$XDG_DATA_HOME" -name when_apes_attack_save.cfg -print -quit)"
+
+      - name: Run isolated automated playthroughs and record outcomes
+        run: |
+          set -euo pipefail
+          python3 scripts/playthrough.py \
+            --godot ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+            --out /tmp/ci-receipts/playthrough
 
       - name: Run 6-Act + Boss + 2P Co-Op + Andrew Mode + 2000 OG Boot Smoke Check
         run: |
@@ -151,6 +198,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Cache Godot 4.7.2 Linux binary
         uses: actions/cache@v6
@@ -197,3 +246,78 @@ jobs:
           name: packaged-linux-rehearsal
           path: /tmp/packaged-rehearsal
           if-no-files-found: warn
+
+  native-desktop:
+    name: ${{ matrix.platform }} packaged first chapter
+    needs: validate-game
+    if: needs.validate-game.outputs.desktop == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-latest
+          - platform: macos
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Cache official engine and template archives
+        uses: actions/cache@v6
+        with:
+          path: .godot-downloads
+          key: godot-4.7.2-stable-${{ matrix.platform }}-downloads-v1
+      - name: Verify downloads, export, unpack and run isolated checks
+        run: python scripts/rehearse_packaged_desktop.py --cache-dir .godot-downloads --out-dir rehearsal
+      - name: Upload candidate and receipts
+        uses: actions/upload-artifact@v7
+        with:
+          name: packaged-${{ matrix.platform }}-rehearsal
+          path: rehearsal
+          compression-level: 0
+          if-no-files-found: error
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}-diagnostics
+          path: |
+            rehearsal/**/*.log
+            rehearsal/**/*.json
+
+  desktop-candidates:
+    name: Verify desktop archives and combined SHA256SUMS
+    needs: [packaged-rehearsal, native-desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packaged-*-rehearsal
+          path: candidates
+      - name: Collect all three verified archives
+        run: |
+          set -euo pipefail
+          mkdir desktop
+          for os in linux windows macos; do
+            dir="candidates/packaged-$os-rehearsal"
+            (cd "$dir" && sha256sum -c SHA256SUMS)
+            cp "$dir"/when-apes-attack-* desktop/
+            cat "$dir"/SHA256SUMS >> desktop/SHA256SUMS
+          done
+          cd desktop
+          test -s when-apes-attack-linux-x86_64.tar.gz
+          test -s when-apes-attack-windows-x86_64.zip
+          test -s when-apes-attack-macos-universal.zip
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-candidates
+          path: desktop
+          compression-level: 0
+          if-no-files-found: error

@@ -1,82 +1,132 @@
-# WHEN APES ATTACK (2026+ Edition) — Game Design & Feel Bible
+# When Apes Attack | Game direction
 
-This document captures the design principles turning a rough 1-week July 2000 camp wave shooter into a tight, replayable, genuinely exhilarating 2026+ 2D action platformer & run-and-gun.
+**You are a courier in a jet-powered wheelchair on a planet where every banana is a battery. You need a ride home. The apes have a shipping department.**
 
----
+The [camp game](ARCHIVE_2000_ANALYSIS.md) and the existing six-act campaign are both playable. The scenes, Silverback counter and Arcade games below are in 0.5.0. The longer heist is a proposed rebuild. See the [studio review](STUDIO_REVIEW.md) for the decisions and the [roadmap](ROADMAP.md) for production order.
 
-## 1. Core Design Pillars
+![Frodo takes a wheelie through the Banana Plant as the King watches his power supply fly past](../game/assets/arcade/special_delivery.png)
 
-### Pillar 1: "Wheelchair-Fu" — Make the Absurd Premise the Best Mechanic
-Rather than treating Frodo's wheelchair as a static sprite box, every movement verb celebrates being **a rocket-powered maniac on wheels**:
-- **Momentum + Brake (`S` / `B`):** Rolling carries smooth inertia; holding Brake on the floor anchors your tires against weapon recoil.
-- **Coyote Time (120ms) & Jump Buffering (120ms):** Platforming feels snappy and forgiving (inspired by *Celeste*).
-- **Jetpack Hover + Aerial Kill-Refuel (`Hold Space` / `A`):** Jetpack fuel drains steadily in the air, recharges rapidly on the ground, and **every mid-air kill immediately refunds 30% fuel** — creating an addictive *Ultrakill / Downwell* sky-juggling flow state.
-- **Wheelie Dash (`Shift` / `LB` / `LT`):** Grants brief invulnerability frames (i-frames), pops Frodo into a tilted wheelie with cyan afterimages, and **rams monkeys for 36 damage + heavy launch** (healing +10 HP with *Vampiric Spokes*).
-- **Recoil as Mobility:** Downward Shotgun blasts rocket-jump Frodo higher; Minigun recoil skates him backward while mowing down pursuing swarms.
+## The moment worth building around
 
-### Pillar 2: High-Feedback Arcade Juice (Without Visual Mud)
-Inspired by *Metal Slug*, *Broforce*, *Pizza Tower*, and *Nuclear Throne*:
-- **Hitstop (30–90ms micro-freeze):** Triggered on Wheelie Rams, Banana Parries, Bananalator Core blasts, and Boss phase breaks — never on weak chips so combat never feels sluggish.
-- **Damped Trauma Camera Shake:** Squared trauma falloff (`trauma² * 18px`) scaled by the user's **Screen Shake Intensity** QoL slider (0%–100%).
-- **Readable MS-Paint-Punk Silhouettes:** Original hand-drawn thick black outlines are preserved in `hit_flash.gdshader`, so even palette-tinted Cyber Apes and Bomber Apes pop cleanly against busy 2000 backgrounds.
-- **Banana Parrying:** Shooting an enemy's thrown spinning banana mid-air reverses it into a cyan high-speed projectile that blasts apes for 45 damage and awards `+75 BANANA PARRY!`.
+An ape winds up. You're on the wrong side of a gap. You can dodge downstairs, knock its banana back at it or put that banana in the crown socket overhead. You choose the socket. A pulse runs along a cable. The conveyor kicks, your front wheels lift and you sail through a closing stamp press. A recipient at the far end signs for the box without looking up.
 
-### Pillar 3: Risk-Reward Escalation & Replayability
-- **Style & Combo Meter (`D → C → B → A → S → APE-SHIT!`):** Decays after 3.6s without a kill; ramps score multiplier up to `4.0×` and subtly boosts music tempo at `10+` combo.
-- **Bananalator Scrap Shop (Light Roguelite Progression):** Enemies drop Golden Bananas; between acts Frodo spends them on 8 distinct wheelchair/weapon mutations (*Twin Jet-Boosters, Explosive Green Brains, Ricochet Rounds, Turbo Wheelchair Tires, Vampiric Spokes, Overclocked Arsenal, Titanium Chassis, Orbital Wheel-Slam*).
-- **Two Distinct, Clearly Separated Ways to Play:**
-  - **2026+ Modern Remake (Deluxe Mode):** Full 6-act campaign (Acts 1–5 + Final Act 6 Boss), 1P & 2P Couch Co-Op, Stage Select, Endless Horde, Scrap Shop Upgrades, Twin-Stick/Mouse 360° aiming, Per-Seat Haptics, Comic Cutscenes, Lore Terminals, and Deluxe Audio.
-  - **July 2000 Historical Original Archive (2000 Camp Museum Mode):** Isolated 100% faithful 640×480 / 20 FPS Windows 98 recreation of `Frodo.exe` — crash-proofed, controller-playable, strictly locked to the original July 2000 WAVs, and never mutating 2026+ campaign progress or checkpoints.
+Your friend was already halfway through the gap when you turned on the floor.
 
----
+That last second is the game. Make it easy to do something clever, clear enough for someone else to see what happened and quick enough to try again.
 
-## 2. Modern 2026+ Controller & Ergonomics Spec
+## The first room
 
-| Action | Keyboard + Mouse | Modern Gamepad (Xbox / PS / Steam Deck) |
-| :--- | :--- | :--- |
-| **Move** | `A` / `D` | Left Stick or D-Pad |
-| **Jump / Hold Jetpack** | `Space` or `W` | `A` (Cross) |
-| **Wheelie Dash / Ram** | `Shift` | `LB` (L1) or `LT` (L2) |
-| **Brake / Air-Slam** | `S` | `B` (Circle) |
-| **Aim** | Mouse Cursor (360°) or Arrow Keys (8-way) | Right Stick (360°) |
-| **Fire** | Left Mouse or Arrow Keys | `RT` (R2) or Right Stick Tilt |
-| **Switch Weapons** | `1`–`4`, `Q` / `E`, or Mouse Wheel | `RB` (R1) / `Y` (Next), `X` (Prev) · Team Arsenal |
-| **Pause** | `P` or `Esc` | `Start` (Menu/Options · Either Seat) |
-| **Fullscreen** | `F11` or `Alt+Enter` | Settings Menu |
+**Playable now in Arcade, Special Delivery.** One screen, three parcels, one or two players. The lit dock changes ends after each delivery. On a miss the machine throws again. The lower passage stays open. Carrying a box leaves the chair's controls intact.
 
-### Controller Polish & Per-Seat Couch Co-Op Ownership
-- **Per-Seat Controller Ownership (`SeatInput`):** Seat 0 (P1) and Seat 1 (P2) bind explicitly to arbitrary Godot joypad device IDs (not hardcoded to `0` and `1`), enforcing strict wrong-seat isolation across gameplay movement, shooting, weapon cycling, cutscenes, and pause/modal overlays while keeping P2 shared keyboard (`I/J/K/L + U/O`) intact.
-- **Either-Seat Pause & Disconnect/Reassign Flow:** Either active seat can pause via `Start`, displaying which seat paused alongside the current seat ownership summary (`P1: PAD #X · P2: PAD #Y`). If an assigned pad disconnects mid-run, the game automatically pauses and opens a disconnect/reassign prompt where pressing any button on an unassigned controller reclaims the seat (blocking theft by the other seat's controller) or lets players continue on keyboard.
-- **Per-Seat Haptic Rumble (`Input.start_joy_vibration`):** Tuned weak/strong motor pulses routed to each player's assigned controller per weapon, dash ram, damage taken, and Boss ground slams (toggleable in Settings).
-- **Gentle Aim Assist (Optional QoL):** When aiming with Right Stick or 8-way Arrows, softly bends shots within ±12° toward nearby enemies or destructible targets so gamepad play feels just as lethal as mouse aim.
-- **Deterministic Focus Navigation:** Every menu, Stage Select, Scrap Shop card, Settings row, and Pause overlay defines explicit focus neighbors and auto-focuses for seamless zero-mouse navigation.
+| Try this | What happens | What to watch |
+| --- | --- | --- |
+| Return a crowned banana toward the socket | The shutter lifts and the express belt carries the rider. | Can a new player predict the second throw? |
+| Drop down and wheelie or hover across the spill | Take a longer line without waiting for a throw. A spill costs two seconds and returns the rider with the parcel. | Does an experienced player ever choose this line on purpose? |
+| Split the job | One rider takes the package while the other opens the shortcut. Either can collect the next load. | Does the second player feel responsible for the save? |
 
----
+Each delivery earns 1,000 points, each charge earns 250, and the speed bonus starts at 2,000 and falls by 100 per second to zero. No time limit. The two-player receipt credits each courier who powered the line or delivered a parcel. Retry keeps the session best. Leaving the mode clears it. There are no campaign upgrades or rewards here.
 
-## 3. Quality-of-Life (QoL), Act 1 Onboarding & Verification Architecture
-- **Recoverable Act 1 Hover & Wheelie Teaching Encounter (`act1_encounter.gd`):** Placed directly along Act 1's opening ground clearing (`x = 280..860`), pairing a cycling *Crash-Site Plasma Vent* (teaches Jetpack Hover) with a *Banana-Shock Barrier* (teaches Wheelie Dash i-frame breaches). Both draw live physics-derived preview arcs/lanes computed directly from `player.gd` constants and deliver non-lethal, zero-softlock solid-ground knockback on mis-timed attempts.
-- **Persistent Settings & Stats (`user://when_apes_attack_save.cfg`):** High score, best combo, campaign checkpoint, discovered lore, master/SFX/music volumes, screen shake slider (0–100%), hitstop toggle, rumble toggle, aim assist toggle, CRT scanline toggle, audio pack selector (`2026+ Deluxe` vs `2000 Original Mic`), and fullscreen toggle. Supports `--save-path=` and `--seed=` CLI overrides for isolated reproducible runs.
-- **Dynamic Control Hints:** Automatically switches on-screen hints between Keyboard/Mouse and Gamepad based on the last active seat input device.
-- **Crash-Free 2000 OG Preservation:** Keeps every beloved July 2000 quirk (20 FPS tick, constant muzzle flash, first-jump height bug, supersonic level-up monkeys, strict bullet boxes, one-sided hurtbox) while eliminating the `Bullets[3]` out-of-bounds crash and making Controls/Credits screens skippable on click or button press.
-- **Verification Receipts & Scope Separation:** Automated checks intentionally separate five distinct layers of evidence:
-  1. **Boot Smoke Probe (`--smoke-test`):** Fast headless load check across all 6 Acts, 2P Co-Op, Andrew Mode, and 2000 Museum Mode (does not claim playable completion).
-  2. **Co-Op Ownership Oracle (`--verify-coop`):** Real input-pipeline verification of synthetic non-0/1 per-seat ownership, wrong-seat isolation, either-seat pause, and disconnect/reassign flow; emits `coop_receipt.json` (physical hardware testing remains tracked separately).
-  3. **Playable Chapter Receipt (`--verify-chapter`):** Deterministic 1.0x real-input playthrough verifying the Negative Twin (cannot skip Act 1 locked exit gate), Act 1 Hover/Wheelie teaching beats + recovery/repeat, Act 1 objective + mid-boss + Scrap Shop -> Act 2 progression, and isolated July 2000 Museum entry/return; emits `chapter_receipt.json`, `chapter_receipt.md`, and `chapter_replay.json`.
-  4. **Cross-Process Save-and-Reopen + Packaged Rehearsal (`--verify-reopen` + `scripts/rehearse_packaged_linux.sh`):** Boots a fresh process from Title against the saved checkpoint, verifies persisted Act 2 unlock / Act 1 clear / Continue Campaign / zero Museum save contamination / corrupt-save recovery, and qualifies an exported Linux Desktop (`x86_64`) candidate archive from a fresh isolated unpack including missing-PCK failure proof (`docs/RELEASE_REHEARSAL.md`).
-  5. **Human Fun Verdict & Historical Fidelity:** Automated receipts never substitute for human playtest fun judgment or physical controller testing, and July 2000 historical fidelity and asset provenance remain separate gates.
+**Try next, in order.** Give the belt an always-on comparison. Then let one charge power only one of two machines. Starting the lift stops the launch belt, so a good rider leaves the belt a split second before their partner steals its power. Only then try passing packages between riders. Keep the lower path usable in every version.
 
----
+## Two other ways to use the chair today
 
-## 4. Roadmap Status
+**The Last Tree Cup.** Read the shadow on the striped court. Rolling beneath the seed lobs it. A wheelie drives it deep. Meet it in the air for a short drop. In solo each stripe calls for a different shot. In local versus a point plants a single-use spring in your rival's garden. Can you get them to waste it?
 
-### Shipped (v0.1 – v0.3)
-- **Full 6-Act Campaign + Bonus Biome:** Acts 1–4 restored from July 2000 backgrounds, Act 5 *Orbital Banana Elevator*, and Final Act 6 *Space Banana Citadel* vs. 3-phase *KING BANANALATOR*.
-- **Local 2-Player Couch Co-Op:** *TURBO-CHAIR P2* with per-seat controller ownership, either-seat pause, disconnect/reassign prompt, shared keyboard fallback, dynamic midpoint/zoom camera, and Proximity Team Revives.
-- **Act Mid-Bosses & Bananalator 336 Overdrive:** Unique mid-bosses across Acts 1–5 (*Palm-Cannon Silverback*, *Vine-Stalker Mecha-Chimp*, *Cyber-Ape Hover-Tank*, *Bananalator 336 Overdrive*, *Orbital Elevator Warden*).
-- **Comic Cutscenes, Lore Terminals & Act 1 Teaching Encounter:** Skippable MS-Paint-Punk story beats, 5 hidden Simia-9 Lore Terminals, and the recoverable Act 1 Hover/Wheelie teaching clearing.
-- **Automated Verification Receipts & Packaged Linux Rehearsal in CI:** Headless boot smoke probe, Co-Op ownership/pause oracle, deterministic 1.0x playable chapter receipts + replay traces, cross-process save-and-reopen verification (`--verify-reopen`), and full Linux Desktop (`x86_64`) packaged first-chapter rehearsal (`game/export_presets.cfg`, `scripts/rehearse_packaged_linux.sh`, `docs/RELEASE_REHEARSAL.md`) archived on every CI run.
+**Re-Entry.** Switch to a rear view for a downhill run from orbit. The chair stays under the camera. Gold rings reward consecutive catches, blue launch strips need ground contact and red cargo costs speed. There is a clear lane around every obstacle. A steady driver gets home. A fast one makes the express post. Challenge a friend to beat the session best by passing the pad.
 
-### Post-v0.3 Roadmap
-- **ElevenLabs Deluxe SFX Pack (`#1`):** Generate, audition, and ship the 13 bespoke `game/assets/sfx_deluxe/*.mp3` cues (keeping 2000 Museum Mode strictly locked to the original July 2000 WAVs).
-- **Destructible Cover & Environmental Traps:** Collapsing palm bridges, Future City laser gates, and Banana Vat acid spills.
-- **Additional Export Presets & Explicitly Approved Store Publish:** Windows `.exe` / Steam Deck / HTML5 web export presets, physical controller playtest sign-off, provenance sign-off, and a separate explicitly approved itch.io publish step.
+![Returning to Simia-9 on the orbital highway](screenshots/11-reentry.png)
+
+## How the chair should feel
+
+Start with the current [player controller](../game/scripts/entities/player.gd). The rear wheels carry momentum. The small front wheels tell you when you're committed. A sharp stop, a clean landing and a deliberately late wheelie should each be fun in an empty room.
+
+| Action | Safe use | Skilled use | Feedback |
+| --- | --- | --- | --- |
+| Roll and brake | Settle on a small landing. | Brake on a moving belt, aim, then release into its speed. | Spokes track speed, tires chirp and the rider leans forward. |
+| Jump and hold to hover | Clear a spill and recover from a short jump. | Tap the jets to preserve an arc, refuel in the air and skip a landing. | Jets sputter before empty. A short meter sits by each chair. |
+| Wheelie | Cross a brief hazard. | Catch the lip of a ramp, ram an ape and land already rolling. | Front casters lift before the burst. Show cooldown on the rim. |
+| Return a banana | Knock away a threat with the same fire input. | Pick an enemy, a power socket or a partner to receive it. | Prongs match the socket. The arc changes shape and a two-note reply confirms a return. |
+
+Keep the current 120 ms jump buffer and grace after leaving a ledge as starting values. A stock wheelie travels about 155 pixels at 740 px/s for 0.21 seconds. Put easy crossings comfortably inside that distance. Test at different frame rates. Make a wheelie deflection an assist option if aiming and steering compete. Never require an exact input on the same frame from two people.
+
+**The camp arsenal becomes a movement kit.** Keep Nick's names and the 101, 50, 300 and 999 numbers as markings on the equipment. The always-available 101 makes precise returns. The Ape-Shredder adds a short vertical boost. The Bananagun lets you skate backwards on a conveyor. The 999-Volt Rail links aligned machines. Show each in a room where the new move saves time. Ensure depleted ammo always leaves a way home.
+
+**Ape behavior should invite a response.** A runner plants its knuckles, looks down a lane and commits. A bomber holds up the fruit for a beat, inviting a return. A cyber ape wears a broad mailbag shield, turns slowly and exposes a plug on its back. Let a player ride the opening created by a mistake. Keep danger visible before it can deal damage. Reserve the loudest feedback for reversals and near misses.
+
+**The first campaign reversal is playable.** The Silverback plants his feet before he throws. Return the banana while he has enough health to survive it. A red ring and a countdown appear. Either player can steal it with a wheelie in 1.5 seconds. A missed chance returns the boss to his usual pattern.
+
+## The cast and the joke
+
+Frodo is good at his job, impatient with paperwork and delighted by speed. The chair belongs to him and he knows exactly how to make it sing. Show him tuning a wheel in the shop, picking a line and acknowledging a perfect landing. Ask wheelchair users to critique motion and staging. Keep the humor on the bureaucracy of an alien banana empire.
+
+Turbo, the second courier, used to run dispatch. Give them equal movement and their own silhouette, a square yellow pack, cyan tires and a route map that keeps unfolding. In solo, a dispatch stamp can carry Turbo's dry commentary. In co-op, let the second player make decisions and finish the scene.
+
+King Bananalator runs the only shipping company on Simia-9. His face is on every sack and safety film. He takes credit for every successful delivery. Three shift workers from the original pause screen have been holding up that sign since 2000. One of them quietly starts throwing batteries to the couriers.
+
+> **Machine**  ONE ESCAPE POD. DESTINATION, ROYAL SALVAGE.
+>
+> **Frodo**  I'm still in it.
+>
+> **Machine**  TWO ITEMS.
+
+Use two or three hand-drawn poses, then give control back. Let players skip every line. The crate, its red ring and the distant pyramid tell the story even with the sound off.
+
+## Six acts, six different things to do
+
+First-clear target for the complete adventure is roughly an hour, with a satisfying ten-minute session at each stop. Treat this as a pacing hypothesis. Cut dead time when players master the route.
+
+### 1. Crash site | Catch the truck
+
+Open with the original cyan sky, orange ground and crooked palms. A claw peels a red ignition ring off Frodo's pod, stamps it with a grinning banana and drops it on a truck. Give the player control as the truck pulls away. It stops at each depot so a beginner can always catch up.
+
+Keep the recoverable vent and barrier. Let the player roll underneath the first loading platform or take the canopy by returning a slow toss. The Palm-Cannon Silverback shakes a tree before it launches a cluster. Slip beneath it or power the loading arm to scoop the Silverback into its own truck. The moving truck is the exit. No quota.
+
+### 2. Deep forest | Save the falling cargo
+
+Follow the crooked tree trunks into three heights of sorting line. Falling parcels open like parachutes. Save one to continue, save all three for a page from the camp sketchbook. The easy route deposits missed boxes in a net below. Skilled players bounce between gondolas without touching ground. The Vine-Stalker cuts one line at a time, showing which branch will bow before it lets go. Use its own swing to reach the freight station.
+
+### 3. Future City | Steal the address
+
+The angular archways and painted road stripes become a routing puzzle. Chase a mail tram across the skyline. Redirect a switch to send the tram under you, then drop onto the roof. The Hover-Tank patrols the front. Its shield follows the loudest rider, so a solo player can bait a turn using a returned banana and a pair can split up. The shipping label points straight to the Plant.
+
+### 4. Banana Plant | Run the line backwards
+
+![The cut factory panorama with a banana on a sack, a small labeled machine and a BOSS door](../game/assets/bg/inside_bp.png)
+
+Give the crooked “DOG POOP MAKES ME CRY” sign one silent beat outside. Leave it unexplained. Inside, break the panorama into working stations. The sack swells, the press stamps, the cyan pipe coughs and the BOSS door inches open.
+
+Bananalator 336 **is** the boss. Move one charge between the intake, press and dispatch. Reverse the intake to spit out the ring, pin the press in the up position and launch the box from dispatch. A failed cycle drops it into a return chute with a shorter path back. Ride the parcel through BOSS. Behind the door is a tiny freight elevator playing hold music.
+
+### 5. Orbital elevator | Keep the lift together
+
+Start in an absurdly small, quiet car. The wall falls away to reveal an orbital shaft. Track vertical progress by floor numbers and the city shrinking underneath. The Warden unbolts one marked platform at a time. Hover to a safe ledge, then return power to the lift or ride a counterweight. Catch falling players on a trailing service platform. Move the camera only when both players have somewhere to land. Restore the last floor after a wipe.
+
+### 6. Space Citadel | Play the title screen
+
+![The original striped orbital deck, lone tree and yellow pyramid](../game/assets/bg/boss_arena.png)
+
+The red ring fits the little red oval on the pyramid. The King insists on a signature. He flexes like the camp title, then holds up **ATTACK** in those same impossible letters.
+
+1. Dodge his poses on the striped deck. The tree bends before each low-gravity gust. A returned banana knocks the first letter loose.
+2. Read the shadows and ride the falling letters. The crossbar of the A catches a rider. The C rocks like a half-pipe. A missed landing puts you back on the deck.
+3. Power the hangar with the ring. The three shift workers lower the rest of the sign into a ramp. Race onto the ship yourself. A wipe restarts at the ramp.
+
+At home a parcel arrives. Inside is a single bruised banana, stamped **RETURN TO SENDER**. Cut to the original crew credits. The next time you open the modern title, three tired apes are trying to put the letters back.
+
+## Progression, company and replay
+
+- **Campaign.** Use short room checkpoints, fast retries and a clear Continue choice. Keep the shop between acts. Offer two visible alternatives and a free repair. First try longer airtime versus a quicker wheelie recharge. Every purchase changes a route or a decision. Let players test and undo before leaving. Move limited lives into an optional arcade ruleset.
+- **Two players.** Share the route, upgrades and rescues. Test independent tool selection against today's shared arsenal. A player drawing the boss away, opening the belt or saving a box deserves visible credit. Offer separate fuel indicators and a shared-camera catch-up ride. If one person disconnects, freeze the action and preserve the parcel.
+- **Stage practice.** Start from any cleared room with fixed equipment. Keep the best clean delivery and fastest line separately. Let a player race their own ghost and see time gained at the split. Keep practice out of Continue.
+- **Arcade.** Preserve Horde as the pure survival outlet. Try alternating short rushes and quiet reward beats, with an optional wager to crank the next wave. Compare the current [Last Tree Cup](DESIGN_RESEARCH.md) and Re-Entry with an optional recorded ghost. Test one mode at a time.
+- **Secrets.** Optional terminals show a camp drawing beside the finished scene. Give the lost health recording its moment in the shop. Keep the Andrew prank away from Original Mode and competitive records.
+
+## Art, sound and readability
+
+Keep the jagged typography, skinny limbs, saturated skies, bizarre scale and unapologetically uneven perspective. Use the new [comic key art and crowned banana](ART_DIRECTION.md) as references for gesture and expression. The player's silhouette, the next landing and the most urgent moving object should read at handheld size.
+
+Use quieter backgrounds during play. Make the road or track clearly meet the wheels. Show a moving belt with chevrons and rollers. Draw a power socket as a crown over two slots. Draw spendable currency as a stamped token and mark deliverable boxes with a band. Test silhouettes in grayscale, with scanlines off and with both riders overlapping. Keep explanatory text inside the screen. Let menus breathe and retain the original poster.
+
+Give the courier a rolling rhythm and the King a pompous three-note fanfare. Fold the factory stamp into the beat, cut the music in the elevator and bring the jungle melody back on the final ramp. Keep throw, return, power and delivery distinguishable over the music. Pair each with motion, captions where needed and optional rumble. Let players reduce flashes, camera motion and hitstop independently.
+
+The [roadmap](ROADMAP.md) sets test priorities and the order of production. The [lore reference](LORE_AND_WORLD.md) records what came from camp and what the current remake already imagines.

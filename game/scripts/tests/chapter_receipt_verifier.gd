@@ -67,6 +67,9 @@ func run(main_node: Node) -> void:
 	await _step_process(5)
 	await _maybe_capture_visual("01-title-remake-vs-archive.png")
 
+	if get_viewport().gui_get_focus_owner() == main_node.get("_continue_btn"):
+		await _tap_key(KEY_UP)
+		await _step_process(2)
 	var focus_p1 := get_viewport().gui_get_focus_owner()
 	_record(
 		"pass1_title_initial_focus",
@@ -89,7 +92,7 @@ func run(main_node: Node) -> void:
 		await _finish(main_node, negative_twin_data, encounter_data, progression_data, museum_data)
 		return
 
-	# Advance past 2-panel Act 1 comic cutscene via normal Space presses
+	# Advance past Act 1 comic cutscene via normal Space presses
 	await _advance_cutscene_with_space(c1)
 
 	var p1_pass1 := g1.get("_player") as CharacterBody2D
@@ -364,10 +367,11 @@ func run(main_node: Node) -> void:
 	var archive_help := menu_root.find_child("ArchiveHelperLabel", true, false) as Label
 	var museum_btn := menu_root.find_child("MuseumStartBtn", true, false) as Button
 	var labels_ok := (
-		remake_lbl != null and remake_lbl.text.contains("2026+ MODERN REMAKE")
-		and archive_lbl != null and archive_lbl.text.contains("JULY 2000 HISTORICAL ORIGINAL ARCHIVE")
-		and museum_btn != null and museum_btn.text.contains("2000 OG MUSEUM MODE")
-		and archive_help != null and archive_help.text.contains("2026+")
+		remake_lbl != null and remake_lbl.text.contains("MODERN CAMPAIGN")
+		and archive_lbl != null and archive_lbl.text.contains("DIGIPEN SUMMER CAMP    /    JULY 28, 2000")
+		and museum_btn != null and museum_btn.text.contains("PLAY ORIGINAL")
+		and archive_help != null and archive_help.text.contains("Separate from Campaign")
+		and museum_btn.is_visible_in_tree()
 	)
 	_record(
 		"pass3_title_menu_remake_vs_archive_labeling",
@@ -391,6 +395,13 @@ func run(main_node: Node) -> void:
 	if not reached_museum_btn:
 		var cur_f2 := get_viewport().gui_get_focus_owner()
 		reached_museum_btn = cur_f2 != null and cur_f2.name == "MuseumStartBtn"
+
+	var cover := menu_root.find_child("TitlePoster", true, false) as TextureRect
+	_record(
+		"pass3_original_poster_visible",
+		reached_museum_btn and cover != null and cover.texture == preload("res://assets/bg/title.png"),
+		"Choosing Original previews the camp title"
+	)
 
 	await _tap_key(KEY_ENTER)
 	await _step_process(4)
@@ -418,12 +429,19 @@ func run(main_node: Node) -> void:
 		await _tap_key(KEY_ENTER)
 		await _step_process(3)
 		m_mode_after_start = int(museum.call("get_museum_mode"))
-		# Play live 2000 OG frames (~0.8s with normal movement & fire)
+		# Stay past the first ape spawn on tick 25. The modern secret must be inert.
 		_set_key(KEY_D, true, 100)
 		_set_key(KEY_RIGHT, true)
-		await _step_physics(45)
+		await _step_physics(90)
 		_set_key(KEY_D, false, 100)
 		_set_key(KEY_RIGHT, false)
+		for letter in [KEY_A, KEY_N, KEY_D, KEY_R, KEY_E, KEY_W]:
+			await _tap_key(letter, letter + 32)
+		_record(
+			"pass3_museum_ignores_modern_secret",
+			not GameData.andrew_mode and GameData.bananas == pre_museum_snapshot["bananas"],
+			"andrew=%s bananas=%d" % [str(GameData.andrew_mode), GameData.bananas]
+		)
 		m_steps = int(museum.call("get_steps_executed"))
 		await _maybe_capture_visual("05-museum-isolated.png")
 
@@ -452,7 +470,7 @@ func run(main_node: Node) -> void:
 	_record(
 		"pass3_museum_gameplay_exit_and_progress_isolation",
 		m_mode_after_start == 2
-		and m_steps >= 10
+		and m_steps >= 25
 		and back_on_title_after_museum
 		and snapshot_identical
 		and save_file_identical,

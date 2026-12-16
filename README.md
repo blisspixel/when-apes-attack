@@ -1,118 +1,91 @@
-# When Apes Attack (2026+ Edition) — Project Frodo
+# When Apes Attack
 
 [![CI](https://github.com/blisspixel/when-apes-attack/actions/workflows/ci.yml/badge.svg)](https://github.com/blisspixel/when-apes-attack/actions/workflows/ci.yml)
 
-A **Godot 4.7** passion-project revival of **When Apes Attack** (*Project Frodo*) — originally built in one frantic week at **DigiPen Summer Computer Camp in July 2000** — expanded into a full **6-Act 1P / 2P Local Co-Op** run-and-gun action game with Act Mid-Bosses, comic-panel cutscenes, hidden Lore Terminals, and a crash-safe Windows 98 Museum Mode preserving the exact July 28, 2000 build.
+In July 2000, a team at DigiPen Summer Computer Camp made a game in a week. A grinning guy in a wheelchair, five very fast monkeys and a strip of orange ground made it into the build. A banana factory, a city, an orbital hangar and a plan for four weapons survived in the folder.
 
-> **Canon Lore:** Your escape pod crash-landed on **Planet Simia-9** (the Alien Monkey Planet). You're in a jetpack-powered wheelchair. The locals bleed neon-green Radioactive Potassium Plasma and evaporate in ghostly blue flames. Fight across all 6 Planet Simia-9 acts — from the Crash-Site Jungle through **Inside the Banana Plant (*Bananalator 336*)** and up the **Orbital Banana Elevator** into the low-gravity **Space Banana Citadel** — to overthrow **KING BANANALATOR** and steal a starship home.
+**Original Mode** keeps the game they finished. **Campaign and Arcade** explore the game those drawings suggest.
 
-![Main Title Menu](docs/screenshots/01-title-menu.png)
+[Roadmap and GitHub issues](docs/ROADMAP.md) · [Game direction](docs/GAME_DESIGN_2026.md) · [Research and playtests](docs/DESIGN_RESEARCH.md) · [Camp archive](docs/ARCHIVE_2000_ANALYSIS.md) · [Studio review and next levels](docs/STUDIO_REVIEW.md)
 
----
+![Current title menu with the July 2000 poster and separate campaign, arcade and museum choices](docs/screenshots/01-title-menu.png)
 
-## Screenshots
+## Play
 
-| Act 1: Crash Site — Monkey Jungle | Act 4: Inside the Banana Plant (*Bananalator 336*) |
-| :---: | :---: |
-| ![Act 1 Jungle](docs/screenshots/02-act1-jungle.png) | ![Act 4 Banana Plant](docs/screenshots/03-act4-banana-plant.png) |
+**[Download the latest release](https://github.com/blisspixel/when-apes-attack/releases/latest)**. Version 0.5.0 adds the relay, court, downhill time trial, a new opening comic and the Silverback reversal. Choose the archive for your system. The Windows build is unsigned and the Mac build uses an ad hoc signature without notarization. See [verification and launch guidance](docs/RELEASE_REHEARSAL.md) before opening a download.
 
-| Act 6 (Final Act): Space Citadel vs. KING BANANALATOR | Local 2P Couch Co-Op vs. Cyber-Ape Hover-Tank |
-| :---: | :---: |
-| ![Act 6 Boss](docs/screenshots/04-act5-boss.png) | ![2P Co-Op Mid-Boss](docs/screenshots/06-coop-midboss.png) |
+| System | From an extracted candidate | From source with Godot 4.7.2 |
+| --- | --- | --- |
+| Windows x86_64 | Open `play-windows.bat` with the EXE and PCK together | Double-click `play.bat` or `open-editor.bat` |
+| macOS, Apple silicon or Intel | Open `When Apes Attack.app` or use `play-macos.command` | Open `game/project.godot` in Godot and press F5 |
+| Linux x86_64 | Run `./play-linux.sh` in the extracted directory | Run `godot --path game` from the repository root |
 
-| 100% Faithful July 2000 OG Mode (`Frodo.exe`) |
-| :---: |
-| ![OG 2000 Mode](docs/screenshots/05-og-2000-mode.png) |
+For a new source checkout, run `godot --headless --path game --import` first or let the editor import resources. Godot is unnecessary for an exported build.
 
----
+## Choose a game
 
-## Highlights (2000 Archive → 2026+ Edition)
+| Mode | Players | What to try |
+| --- | --- | --- |
+| **Play Original** | 1 | Survive the original jungle. Ten kills gets you to level two. The monkeys get faster. |
+| **Campaign** | 1 or 2 local | Roll from the crash site through six acts of Simia-9. Parry thrown bananas, find five logs, buy chair upgrades and face King Bananalator in low gravity. |
+| **Arcade / Special Delivery** | 1 or 2 local | Get three boxes to the lit docks. Shoot a crowned banana back to power the express belt. Missed it? Drop down, wheelie or hover over the spill, then jump back up. |
+| **Arcade / The Last Tree Cup** | 1 or 2 local rivals | Lob on contact, wheelie to drive deep or hover to drop short. Aim for three marked stripes solo. In versus, each point plants a springy sapling on the other side. First to three wins. |
+| **Arcade / Re-Entry** | 1 | Steer down 1,800 metres of orbital highway in under 42 seconds. Chain rings, ride the blue strips, brake or hop over cargo. |
+| **Arcade / Endless Horde** | 1 or 2 local | Hold the Banana Plant floor for as long as you can. No exit objective. |
 
-- **Wheelchair-Fu Movement + Act 1 Teaching Encounter:** Momentum roll, **Wheelie Dash (`Shift` / `LB` / `LT`)** with i-frames and ape-ramming, **Jetpack Hover (`Hold Space` / `A`)** with mid-air kill-refuel, Shotgun downward rocket-jumps, Minigun reverse-kite recoil, and **Banana Parrying** (shoot enemy thrown bananas mid-air to blast them back!). Act 1's opening clearing features a recoverable, non-lethal *Crash-Site Plasma Vent & Banana-Shock Barrier* encounter with physics-derived preview cues that teaches Hover and Wheelie Dash along the main path.
-- **Nick Seal's 4 Cut Weapons (`archive-2000/weapons.cpp`):** `[1]` Pistol '101', `[2]` Ape-Shredder Shotgun, `[3]` 300-Round Bananagun Minigun, `[4]` 999-Volt Piercing Rail Lasergun.
-- **6-Act Campaign + Act Mid-Bosses:** Act 1 Crash-Site Jungle (*Palm-Cannon Silverback*) → Act 2 Deep Alien Forest (*Vine-Stalker Mecha-Chimp*) → Act 3 Neo-Simian Future City (*Cyber-Ape Hover-Tank*) → Act 4 Outside (*"DOG POOP MAKES ME CRY"* sign) & Inside the Banana Plant (conveyor belts + 3 Power Cores + *Bananalator 336 Overdrive*) → Act 5 Bonus Biome: **Orbital Banana Elevator** (*Orbital Elevator Warden*) → Act 6 (Final Act) Low-Gravity **Space Banana Citadel** vs. 3-phase **KING BANANALATOR**.
-- **Local 2-Player Couch Co-Op (Per-Seat Controller Ownership):** Drop straight into 2P Co-Op from the title menu! Player 2 joins as neon-cyan **TURBO-CHAIR P2** on their own assigned gamepad or shared keyboard (`I/J/K/L + U/O`), backed by explicit per-seat device ownership (arbitrary non-0/1 pad IDs with strict wrong-seat isolation across gameplay, cutscenes, and overlays), **either-seat `Start` pause** with actor attribution, a graceful **controller disconnect & reassign prompt** (press any button on a replacement pad or continue on keyboard), dynamic midpoint/zoom camera, scaled enemy waves, and **Proximity Team Revives**.
-- **MS-Paint-Punk Comic Cutscenes & Hidden Lore Terminals:** Skippable comic-strip story beats (*Crash Landing*, *Banana Plant Perimeter*, *Starship Escape*) plus 5 hidden **Simia-9 Lore Terminals** perched on high platforms across Acts 1–5.
-- **Bananalator Scrap Shop:** Spend Golden Bananas between acts on 8 wheelchair/weapon upgrades (*Twin Jet-Boosters, Explosive Green Brains, Ricochet Rounds, Turbo Wheelchair Tires, Vampiric Spokes, Overclocked Arsenal, Titanium Chassis, Orbital Wheel-Slam*).
-- **Full Modern Controller & QoL Support:** Twin-stick 360° aiming, per-seat haptic rumble, optional ±12° aim assist, deterministic focus-navigable menus, screen shake slider, hitstop toggle, CRT scanline shader toggle, and `F11` fullscreen.
-- **Separated 2026+ Modern Remake vs. July 2000 Historical Original Archive:** The title menu cleanly separates the **2026+ Modern Remake** from the isolated **July 2000 Historical Original Archive** (`2000 OG Museum Mode`) — an exact 640×480 / 20 FPS Windows 98 recreation of July 28, 2000 `Frodo.exe` down to its quirks and strictly original July 2000 mic-recorded WAVs (fixing the `Bullets[3]` overflow crash, adding gamepad & skippable-screen support, and never altering 2026+ campaign progress or checkpoints).
-- **Dual Audio Packs + Optional ElevenLabs SFX:** Plays the original 4 July 2000 WAVs (finally giving the unused `healthup.wav` a home!) layered with a 4-track procedural Chiptune-Punk OST — plus a ready-to-run ElevenLabs SFX generator for 13 bespoke 2026+ audio cues.
-- **Secret Easter Egg:** Try typing `andrew` anywhere in-game.
+A fresh profile highlights Campaign. Continue gets focus when there is an Act 2 or later checkpoint. Highlight **Play Original** to see the July 2000 poster, then select it to open the camp game. Both games are on the main menu.
 
----
+In Campaign, send a banana back at the Palm-Cannon Silverback. When the red ring pops out, either rider has 1.5 seconds to wheelie in and steal it. Ordinary damage still works. The new comics advance with Space, A or click. Esc or B skips them.
 
-## Controls
+Special Delivery, the Cup and Re-Entry leave campaign progress alone. Relay scores and downhill times last until you exit that mode. Continue resumes solo. **Stage Select can replace the campaign checkpoint.** Online play and a full rebuild of the six acts are [future work](docs/ROADMAP.md).
 
-| Action | P1 Keyboard + Mouse | P1 / P2 Gamepad (Per-Seat) | P2 Shared Keyboard |
-| :--- | :--- | :--- | :--- |
-| **Move** | `A` / `D` | Left Stick or D-Pad | `J` / `L` |
-| **Jump / Hold Jetpack** | `Space` or `W` | `A` (Cross) | `I` |
-| **Wheelie Dash / Ram** | `Shift` | `LB` (L1) or `LT` (L2) | `O` |
-| **Brake / Air-Slam** | `S` | `B` (Circle) | `K` |
-| **Aim & Shoot** | Mouse Cursor + Left Click *or* Arrow Keys | Right Stick (360°) + `RT` (R2) | `U` |
-| **Switch Weapons** | `1`–`4`, `Q` / `E`, or Mouse Wheel | `RB` (R1) / `Y` (Next), `X` (Prev) · Team Arsenal | Shared Team Arsenal |
-| **Pause / Fullscreen** | `P` / `Esc` · `F11` / `Alt+Enter` | `Start` (Either Seat) | `P` / `Esc` |
+| Arcade selection | Special Delivery |
+| --- | --- |
+| ![Arcade menu and the new illustration](docs/screenshots/07-arcade.png) | ![Powered belt carrying Frodo and his parcel across the factory](docs/screenshots/08-special-delivery.png) |
+| **Downhill from orbit** | **The Last Tree Cup** |
+| ![Re-Entry descending toward the planet from behind the chair](docs/screenshots/11-reentry.png) | ![Two rivals and the lunar garden](docs/screenshots/09-last-tree-cup.png) |
+| **The new opening comic** | **The July 2000 menu poster** |
+| ![A delivery error](docs/screenshots/10-crash-site.png) | ![Choosing Play Original restores the camp poster](docs/screenshots/12-play-original.png) |
+| **July 2000 recreation** | **Modern campaign** |
+| ![Frodo and two apes on the original jungle screen](docs/screenshots/05-og-2000-mode.png) | ![Six-act campaign in the jungle](docs/screenshots/02-act1-jungle.png) |
+| **Bananalator 336** | **Space Banana Citadel** |
+| ![Factory power cores](docs/screenshots/03-act4-banana-plant.png) | ![King Bananalator in the orbital arena](docs/screenshots/04-act5-boss.png) |
 
----
+### Original Mode controls
 
-## Quick Start
+The Museum runs a Godot recreation at 640 × 480 with 20 simulation ticks per second. The July 28 build, project, sources, drawings and recordings remain in [archive-2000](archive-2000/). The old executable stays out of the desktop packages.
 
-Requires **Godot 4.7+** (`godot` in PATH):
+Select Start using the mouse, Left/Right and Enter, or D-pad and A. Use **A / D** to move, **Space** to jump, **arrow keys** to shoot, **P** to pause and **Esc** to leave. With a controller, move with the left stick or D-pad, jump with A, fire with the right stick, pause with Start and exit with Back. The first jump is higher on purpose. See [preserved quirks and compatibility changes](docs/ARCHIVE_2000_ANALYSIS.md).
 
-```powershell
-# Launch immediately
-godot --path game
-# (Or double-click play.bat on Windows)
+### Campaign and Arcade controls
 
-# Open in the Godot 4 Editor
-godot -e --path game
-# (Or double-click open-editor.bat on Windows)
+With one controller, choose its player when starting a two-player game. Two connected controllers have separate assignments. You can also share a keyboard.
+
+| Action | P1 keyboard and mouse | Gamepad | P2 keyboard |
+| --- | --- | --- | --- |
+| Move | A / D | Left stick or D-pad | J / L |
+| Jump and hold to hover | Space or W | A | I |
+| Wheelie | Shift | LB or LT | O |
+| Brake or drop | S | B | K |
+| Aim and fire | Mouse and left click or arrows | Right stick or RT | U facing forward |
+| Cycle team gear in Campaign or Horde | 1 to 4, Q / E or mouse wheel | RB / Y or X | Shared |
+| Pause | P or Esc | Start on either assigned pad | P or Esc |
+
+Press F11 or Alt+Enter for fullscreen. Settings include aim assist, vibration, screen shake, hitstop, CRT and audio. Try typing `andrew` on the main title. Original Mode, Special Delivery, the Cup and Re-Entry ignore it. In the Cup use Right Arrow or RT to serve. In Re-Entry press Space or A to start.
+
+## Verify from source
+
+Run the [automated playthroughs](docs/PLAYTESTING.md) with Python 3.11 or newer and Godot 4.7.2. Use the console executable on Windows.
+
+```sh
+python scripts/playthrough.py --godot godot
+python -m unittest scripts.test_playthrough
 ```
 
-### Automated Headless Verification Suites
-Every CI run executes all four independent verification suites against the repository checkout (`validate-game`) plus a full packaged Linux Desktop export and isolated first-chapter rehearsal (`packaged-rehearsal`), uploading all JSON/Markdown receipts, replay trace, and candidate archive as workflow artifacts:
+The first command imports a disposable copy, boots all six acts and exercises the original game, the Silverback, a real first chapter and checkpoint reopen, co-op and the three new arcade games. It writes a JSON summary, logs and receipts under `builds/playthrough-*`. The controls are simulated. The later campaign acts have smoke coverage. The [playtest plan](docs/DESIGN_RESEARCH.md#playtest-field-notes) covers human feedback.
 
-```powershell
-# 1. Boot Smoke Probe across all 6 Acts + 2P Co-Op + Andrew Mode + 2000 OG Mode
-godot --headless --audio-driver Dummy --path game -- --smoke-test
+More detail is in the [world reference](docs/LORE_AND_WORLD.md), [new artwork](docs/ART_DIRECTION.md), [optional sound pack](docs/AUDIO_AND_ELEVENLABS.md) and [release rehearsal](docs/RELEASE_REHEARSAL.md).
 
-# 2. Couch Co-Op Per-Seat Ownership, Wrong-Seat Isolation, Either-Seat Pause & Disconnect/Reassign Oracle
-godot --headless --audio-driver Dummy --path game -- --verify-coop --receipt-out=receipts/coop_receipt.json
+## Original July 2000 DigiPen crew
 
-# 3. 1.0x Playable Chapter Receipt + Negative-Twin Locked Gate + Act 1 Hover/Wheelie Encounter + Isolated Museum Mode
-godot --headless --audio-driver Dummy --path game -- --verify-chapter --seed=20000728 --receipt-dir=receipts/chapter --save-path=receipts/test_save.cfg
-
-# 4. Cross-Process Save-and-Reopen Verifier (reads save from step 3, checks Title/Stage Select unlocks, Museum isolation, Continue -> Act 2 & corrupt-save recovery)
-godot --headless --audio-driver Dummy --path game -- --verify-reopen --save-path=receipts/test_save.cfg --reopen-out=receipts/reopen_receipt.json
-```
-
-### Packaged Linux Desktop First-Chapter Rehearsal (Issue #7)
-To reproduce the full Linux x86_64 export (`game/export_presets.cfg`), missing-PCK failure check, fresh isolated unpack, cross-process save/reopen, and receipt generation locally on Linux or WSL2:
-
-```bash
-bash scripts/rehearse_packaged_linux.sh --out-dir /tmp/packaged-rehearsal
-```
-
-See [docs/RELEASE_REHEARSAL.md](docs/RELEASE_REHEARSAL.md) for evidence class separation (`repo_fixture` vs `packaged_synthetic_input` vs `real_controller`), provenance separation, and release gating rules.
-
-### Optional: Generate Custom 2026+ Deluxe SFX via ElevenLabs
-OG 2000 Mode stays locked to the authentic July 2000 WAVs; 2026+ Deluxe Mode auto-loads any generated `.mp3` cues in `game/assets/sfx_deluxe/`:
-
-```powershell
-$env:ELEVENLABS_API_KEY = "sk_your_key_here"
-python scripts/generate_elevenlabs_sfx.py
-godot --headless --path game --import
-```
-
----
-
-## Documentation & Archive
-- [docs/LORE_AND_WORLD.md](docs/LORE_AND_WORLD.md) — Canon Planet Simia-9 Lore & World Bible
-- [docs/GAME_DESIGN_2026.md](docs/GAME_DESIGN_2026.md) — 2026+ Mechanics, Game-Feel, Controller & Roadmap Spec
-- [docs/ARCHIVE_2000_ANALYSIS.md](docs/ARCHIVE_2000_ANALYSIS.md) — Forensic Analysis of the July 28, 2000 DigiPen Build
-- [docs/AUDIO_AND_ELEVENLABS.md](docs/AUDIO_AND_ELEVENLABS.md) — Dual Audio Architecture & ElevenLabs Cue Sheet
-- [docs/RELEASE_REHEARSAL.md](docs/RELEASE_REHEARSAL.md) - Packaged Linux First-Chapter Rehearsal & Release Qualification Spec
-- `archive-2000/` — Complete untouched July 2000 DigiPen camp source, VC++ 6.0 project, `Frodo.exe`, BMPs, cut 3200px levels, `weapons.cpp`, and WAVs
-
-## Original July 2000 DigiPen Crew
-**Andrew Piper** (Lead Programmer) · **Brennen Jones** (Programmer) · **Nick Seal** (Menu Screen Art & `weapons.cpp`) · **Raj Foro** (Frodo & Background Art) · **Russ Malloy** (Monkey Art) · **Alistar L. B. Patrick** (Game Tester)
+Andrew Piper (lead programmer), Brennen Jones (programmer), Nick Seal (menu art and `weapons.cpp`), Raj Foro (Frodo and backgrounds), Russ Malloy (monkeys) and Alistar L. B. Patrick (game tester).

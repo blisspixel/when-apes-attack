@@ -354,19 +354,19 @@ const LORE_LOGS: Dictionary = {
 	},
 	"lore_forest": {
 		"title": "LOG 02 · NICK'S WEAPONS MANIFEST",
-		"text": "Found a crate stamped 'weapons.cpp — Programmer: Nick Seal'. Contains a 101-round Pistol blueprint and a heavily modified Shotgun.",
+		"text": "Nick Seal's weapons.cpp, packed with three boxes of orange slats. One of the labels says Last Tree. The other two just say UP.",
 	},
 	"lore_future": {
 		"title": "LOG 03 · NEO-SIMIAN ARCHITECTURE",
-		"text": "Who gave alien monkeys MS Paint 98 and a civil engineering budget? Every skyscraper is neon yellow and aggressively angular.",
+		"text": "All these doors have the shape of a tree back in the forest. Found an orange bench exactly like the one on Fig's shipping label.",
 	},
 	"lore_plant": {
 		"title": "LOG 04 · BANANALATOR 336 MANUAL",
-		"text": "WARNING: Do not vandalize the 'DOG POOP MAKES ME CRY' sign outside. Also, rumor says Andrew Piper did nothing (unverified).",
+		"text": "The roller signs for everything. Mail, freight, the night shift. Dot says the King once signed for his own reflection.",
 	},
 	"lore_elevator": {
 		"title": "LOG 05 · ORBITAL SHAFT DISPATCH",
-		"text": "King Bananalator is flexing in low orbit above the pyramid hangar. Jetpack fuel refills on mid-air kills — use it!",
+		"text": "Knock twice at the last tree. If you hear one knock back, Fig is home. If you hear cheering, the Cup has already started.",
 	},
 }
 
@@ -832,11 +832,19 @@ func _is_valid_upgrade_id(uid: String) -> bool:
 	return false
 
 
+func is_player_save() -> bool:
+	var live := ProjectSettings.globalize_path(SAVE_PATH).simplify_path()
+	var path := ProjectSettings.globalize_path(save_path).simplify_path()
+	return save_path.begins_with("user://") or path.nocasecmp_to(live) == 0
+
+
 func _should_skip_disk_save() -> bool:
-	if save_path != SAVE_PATH:
+	if not is_player_save():
 		return false
-	var args := OS.get_cmdline_user_args()
-	return ("--smoke-test" in args) or ("--verify-coop" in args) or ("--verify-reopen" in args)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--verify-") or arg in ["--smoke-test", "--capture-screenshots"]:
+			return true
+	return false
 
 
 func parse_save_from_path(path: String) -> Dictionary:

@@ -124,8 +124,9 @@ func run(main_node: Node) -> void:
 		and prog_text.contains("ACT 1 CLEARED")
 		and cont_vis
 		and cont_text.contains("ACT 2")
-		and remake_lbl != null and remake_lbl.text.contains("2026+ MODERN REMAKE")
-		and archive_lbl != null and archive_lbl.text.contains("JULY 2000 HISTORICAL ORIGINAL ARCHIVE")
+		and remake_lbl != null and remake_lbl.text.contains("MODERN CAMPAIGN")
+		and archive_lbl != null and archive_lbl.text.contains("DIGIPEN SUMMER CAMP    /    JULY 28, 2000")
+		and get_viewport().gui_get_focus_owner() == cont_btn
 	)
 	var title_ui_summary := {
 		"high_score_label": hs_text,

@@ -270,6 +270,8 @@ func _load_stage(idx: int) -> void:
 			_cutscene.play_cutscene("intro_crash")
 		elif idx == 3:
 			_cutscene.play_cutscene("pre_banana_plant")
+	elif GameData.endless_mode:
+		_hud.hide_stage_intro()
 	else:
 		_hud.show_stage_intro(_stage)
 	SeatInput.clear_all_states()
@@ -355,7 +357,7 @@ func _load_stage(idx: int) -> void:
 		sign_prop.set("prop_kind", "sign")
 		add_child(sign_prop)
 
-	if _stage["has_bananalator"]:
+	if _stage["has_bananalator"] and not GameData.endless_mode:
 		_cores_remaining = 3
 		for core_pos in [Vector2(1140, 260), Vector2(1300, 388), Vector2(1460, 260)]:
 			var core := Area2D.new()
@@ -367,7 +369,7 @@ func _load_stage(idx: int) -> void:
 
 	# Hidden Simia-9 Lore Terminal perched on an upper platform!
 	var lid: String = str(_stage.get("lore_id", ""))
-	if lid != "" and _platforms.size() >= 2:
+	if lid != "" and _platforms.size() >= 2 and not GameData.endless_mode:
 		var plat: Rect2 = _platforms[1]
 		var term := Area2D.new()
 		term.set_script(_prop_script)

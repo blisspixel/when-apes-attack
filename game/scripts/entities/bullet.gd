@@ -97,5 +97,7 @@ func _on_area_entered(area: Area2D) -> void:
 		Juice.spawn_burst(get_parent(), global_position, bullet_color, 8, 180.0, 200.0, 4.0)
 		queue_free()
 	elif area.has_method("deflect_by_player"):
+		if owner_player_id >= 0 and area.has_method("set_last_attacker"):
+			area.set_last_attacker(owner_player_id)
 		area.deflect_by_player(direction)
 		queue_free()

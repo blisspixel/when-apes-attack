@@ -1,16 +1,13 @@
 extends Node2D
 
-## 100% Faithful July 28, 2000 OG Mode ("Frodo.exe" — DigiPen Summer Camp)
-## Faithfully reproduces main.cpp, init.cpp, hero.cpp, enemies.cpp, and collision.cpp
-## down to exact pixel bounds, 20 FPS cadence, original quirks, and STRICTLY original
-## July 2000 mic-recorded WAVs — while fixing the Bullets[3] overflow crash, making
-## Controls/Credits skippable, and adding full Keyboard + Gamepad usability!
+## Godot recreation of the July 28, 2000 DigiPen camp game.
+## See docs/ARCHIVE_2000_ANALYSIS.md for source behavior and compatibility changes.
 
 signal exit_museum
 
 const OFFSET := Vector2(160, 30) # Centers 640x480 inside our 960x540 viewport with room for archive plaque below
 const TICK_TIME := 0.05 # Authentic Wait(50) -> 20 FPS!
-const ARCHIVE_PLAQUE_TEXT := "HISTORICAL ORIGINAL ARCHIVE · JULY 28, 2000 FRODO.EXE · ISOLATED FROM 2026+ CAMPAIGN"
+const ARCHIVE_PLAQUE_TEXT := "HISTORICAL ORIGINAL ARCHIVE · JULY 28, 2000 RECREATION · ISOLATED FROM 2026+ CAMPAIGN"
 
 var _tick_acc: float = 0.0
 var _steps_executed: int = 0
@@ -424,7 +421,7 @@ func _draw() -> void:
 	draw_rect(Rect2(OFFSET - Vector2(4, 28), Vector2(648, 512)), Color(0.75, 0.75, 0.75))
 	draw_rect(Rect2(OFFSET - Vector2(2, 26), Vector2(644, 24)), Color(0.0, 0.0, 0.52))
 	var fnt := ThemeDB.fallback_font
-	draw_string(fnt, OFFSET + Vector2(6, -9), "DP Game Workshop — Frodo.exe (July 28, 2000 · 100% OG Logic · 20 FPS)  [ESC/BACK = Exit]", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
+	draw_string(fnt, OFFSET + Vector2(6, -9), "DP Game Workshop · Frodo.exe recreation (July 28, 2000 · 20 Hz)  [ESC/BACK = Exit]", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
 
 	var screen_rect := Rect2(OFFSET, Vector2(640, 480))
 	match _mode:

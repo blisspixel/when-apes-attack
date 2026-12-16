@@ -25,6 +25,8 @@ var battery: Battery
 var dispatch := EAST
 var parcel := Vector2(223, DECK - 28)
 var powered := false
+var powered_by := -1
+var credits: Array[Dictionary] = []
 var delivered := 0
 var charges := 0
 var spills := 0
@@ -76,6 +78,7 @@ func _restart() -> void:
 		_world.free()
 		riders.clear()
 	delivered = 0
+	credits.clear()
 	charges = 0
 	spills = 0
 	elapsed = 0
@@ -118,6 +121,7 @@ func _platform(bounds: Rect2, one_way := false) -> StaticBody2D:
 
 func _reset_machine() -> void:
 	powered = false
+	powered_by = -1
 	_belt.collision_layer = 0
 	_next_toss = clock + 0.25
 	if is_instance_valid(battery):
@@ -128,8 +132,9 @@ func shutter_closed() -> bool:
 	return _gate.collision_layer != 0
 
 
-func _power_belt() -> void:
+func _power_belt(player_id: int) -> void:
 	powered = true
+	powered_by = player_id
 	charges += 1
 	_gate.collision_layer = 0
 	_belt.collision_layer = 1
@@ -193,6 +198,8 @@ func _rescue(rider: Rider) -> void:
 
 
 func _deliver() -> void:
+	# A pickup or a spill is still in transit. Only dispatch commits the pair.
+	credits.append({"power": powered_by, "delivery": carrier.player_id})
 	delivered += 1
 	Juice.spawn_burst(_world, dispatch, Plant.GOLD, 24)
 	Juice.rumble_all(0.22, 0.35, 0.16)

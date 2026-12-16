@@ -1,0 +1,241 @@
+"""Run the headless gameplay checks in a disposable Godot project and profile."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+SEED = 20000728
+SUITES = {
+    "chapter": "chapter_receipt_verifier",
+    "reopen": "reopen_verifier",
+    "coop": "coop_ownership_verifier",
+    "delivery": "special_delivery_verifier",
+    "cup": "tree_cup_verifier",
+    "reentry": "reentry_verifier",
+}
+SCRIPTS = {"original": "ORIGINAL-VERIFY", "silverback": "SILVERBACK"}
+ERRORS = (
+    "ERROR:",
+    "Parse Error:",
+    "Failed to load script",
+    "ObjectDB instances were leaked",
+)
+
+
+def command(name, godot, work, out):
+    args = [
+        godot,
+        "--headless",
+        "--audio-driver",
+        "Dummy",
+        "--path",
+        str(work / "game"),
+    ]
+    if name == "import":
+        return [*args, "--import"]
+    args.extend(["--fixed-fps", "60"])
+    if name in SCRIPTS:
+        args.extend(["--script", f"../scripts/verify_{name}.gd"])
+    save = "campaign" if name in ("chapter", "reopen") else name
+    args.extend(["--", f"--seed={SEED}", f"--save-path={work.as_posix()}/{save}.cfg"])
+    if name == "smoke":
+        args.append("--smoke-test")
+    elif name in SUITES:
+        args.append(f"--verify-{name}")
+        if name == "chapter":
+            args.append(f"--receipt-dir={out.as_posix()}/chapter")
+        else:
+            flag = "reopen-out" if name == "reopen" else "receipt-out"
+            args.append(f"--{flag}={out.as_posix()}/{name}_receipt.json")
+    return args
+
+
+def receipt_summary(name, work, out):
+    folder = out / "chapter" if name == "chapter" else out
+    path = folder / f"{name}_receipt.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    total = data["checks_total"]
+    if (
+        data["suite"] != SUITES[name]
+        or data["passed"] is not True
+        or type(total) is not int
+        or type(data["checks_passed"]) is not int
+        or total <= 0
+        or total != data["checks_passed"]
+        or total != len(data["checks"])
+        or any(check["passed"] is not True for check in data["checks"])
+    ):
+        raise ValueError(f"Inconsistent or failed checks in {path.name}")
+    summary = {"checks": total, "receipt": path.relative_to(out).as_posix()}
+    if name == "chapter":
+        replay = json.loads(
+            (folder / "chapter_replay.json").read_text(encoding="utf-8")
+        )
+        if (
+            not (work / "campaign.cfg").stat().st_size
+            or not replay["input_transitions"]
+        ):
+            raise ValueError("Empty checkpoint or chapter replay")
+        summary.update(
+            progression=data["chapter_progression"],
+            locked_gate_blocks=data["negative_twin"]["locked_gate_blocks"],
+            museum_save_unchanged=data["museum_isolation"]["checkpoint_file_identical"],
+            input_transitions=len(replay["input_transitions"]),
+            physics_frames=replay["total_physics_frames"],
+        )
+    elif name == "reopen":
+        summary["resumed"] = data["continue_campaign"]
+    elif name == "coop":
+        summary["synthetic_devices"] = data["devices"]
+    else:
+        summary["actions"] = [check["name"] for check in data["checks"]]
+    return summary
+
+
+def summarize(name, log, work, out):
+    for line in log.splitlines():
+        if any(error in line for error in ERRORS):
+            raise ValueError(line)
+    if name == "import":
+        engine = re.search(r"Godot Engine v(\S+)", log)
+        if not engine:
+            raise ValueError("Missing Godot engine banner")
+        return {"engine": engine.group(1)}
+    tag = SCRIPTS.get(name, f"{name.upper()}-VERIFY")
+    marker = (
+        "[SMOKE] ALL SYSTEMS GREEN!"
+        if name == "smoke"
+        else f"[{tag}] ALL CHECKS PASSED"
+    )
+    if marker not in log:
+        raise ValueError(f"Missing {marker}")
+    if name == "smoke":
+        stages = re.findall(r"\[SMOKE\] Stage (\d+) OK: (.+)", log)
+        if [index for index, _ in stages] != list("123456"):
+            raise ValueError("Expected six stage boots")
+        return {"stages_booted": [title for _, title in stages]}
+    if name in SCRIPTS:
+        prefix = f"[{tag}] PASS "
+        actions = [
+            line[len(prefix) :] for line in log.splitlines() if line.startswith(prefix)
+        ]
+        if not actions or f"[{tag}] FAIL " in log:
+            raise ValueError(f"Missing or failed {name} checks")
+        return {"checks": len(actions), "actions": actions}
+    return receipt_summary(name, work, out)
+
+
+def play(godot, work, out):
+    shutil.copytree(
+        ROOT / "game", work / "game", ignore=shutil.ignore_patterns(".godot", "builds")
+    )
+    (work / "scripts").mkdir()
+    for name in SCRIPTS:
+        shutil.copyfile(
+            ROOT / f"scripts/verify_{name}.gd", work / f"scripts/verify_{name}.gd"
+        )
+    profile = work / "profile"
+    profile.mkdir()
+    env = os.environ.copy()
+    for key in (
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "XDG_CACHE_HOME",
+        "XDG_STATE_HOME",
+    ):
+        env[key] = str(profile)
+    (out / "chapter").mkdir()
+    results = {}
+    for name in ("import", "smoke", *SCRIPTS, *SUITES):
+        if name == "reopen" and not results["chapter"]["passed"]:
+            results[name] = {"passed": False, "skipped": "Chapter failed"}
+            continue
+        log = out / f"{name}.log"
+        result = results[name] = {"passed": False, "log": log.name}
+        start = time.monotonic()
+        try:
+            with log.open("wb") as stream:
+                subprocess.run(
+                    command(name, godot, work, out),
+                    cwd=work,
+                    env=env,
+                    stdout=stream,
+                    stderr=subprocess.STDOUT,
+                    check=True,
+                    timeout=180,
+                )
+            result.update(
+                summarize(
+                    name, log.read_text(encoding="utf-8", errors="replace"), work, out
+                )
+            )
+            result["passed"] = True
+        except (
+            OSError,
+            subprocess.SubprocessError,
+            ValueError,
+            KeyError,
+            TypeError,
+        ) as exc:
+            result["error"] = str(exc)
+        result["machine_seconds"] = round(time.monotonic() - start, 3)
+        print(
+            name,
+            "PASS" if result["passed"] else "FAIL",
+            result.get("error", ""),
+            flush=True,
+        )
+        if name == "import" and not result["passed"]:
+            break
+    return results
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--godot", required=True, help="Godot 4.7.2 executable or command on PATH"
+    )
+    parser.add_argument(
+        "--out", type=Path, help="Empty output directory (default builds/playthrough-*)"
+    )
+    args = parser.parse_args(argv)
+    if args.out:
+        out = args.out.resolve()
+        out.mkdir(parents=True, exist_ok=True)
+        if any(out.iterdir()):
+            parser.error("--out must be empty")
+    else:
+        (ROOT / "builds").mkdir(exist_ok=True)
+        out = Path(tempfile.mkdtemp(prefix="playthrough-", dir=ROOT / "builds"))
+    godot = shutil.which(args.godot) or args.godot
+    with tempfile.TemporaryDirectory(prefix="waa-play-") as temp:
+        results = play(str(Path(godot).resolve()), Path(temp).resolve(), out)
+    report = {
+        "passed": all(r["passed"] for r in results.values()),
+        "scope": "Headless source project with synthetic input at 60 fixed FPS",
+        "seed": SEED,
+        "timing": "Machine runtime only. Player pacing and enjoyment require human playtests.",
+        "physical_controllers": "not_tested",
+        "checks_passed": sum(r.get("checks", 0) for r in results.values()),
+        "results": results,
+    }
+    path = out / "report.json"
+    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(path)
+    return 0 if report["passed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

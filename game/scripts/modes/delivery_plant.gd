@@ -142,7 +142,10 @@ func _machine() -> void:
 			return
 		_belt(300, game.DECK, 360, MINT, true)
 		draw_rect(Rect2(415, 143, 130, 25), INK)
-		_label(480, 161, "BELT ONLINE", 15, MINT)
+		var status := "BELT ONLINE"
+		if game.coop_mode and game.powered_by >= 0:
+			status = "P%d POWER" % (game.powered_by + 1)
+		_label(480, 161, status, 15, MINT)
 		for x in range(352, 650, 50):
 			_arrow(x, 232, MINT)
 		return
@@ -235,29 +238,58 @@ func _draw_overlay() -> void:
 		_results()
 
 
+func _team_credits() -> void:
+	_hud.draw_rect(Rect2(230, 235, 500, 91), Color("142644"))
+	_label(303, 258, "PARCEL", 14, MILK, _hud)
+	_label(303, 286, "POWERED", 14, MILK, _hud)
+	_label(303, 314, "DELIVERED", 14, MILK, _hud)
+	for leg in game.LOADS:
+		var x: int = 425 + leg * 120
+		_label(x, 258, "%02d" % (leg + 1), 15, MILK, _hud)
+		if leg < game.credits.size():
+			var record: Dictionary = game.credits[leg]
+			_credit(x, 286, record.power, "BYPASS")
+			_credit(x, 314, record.delivery, "-")
+		elif leg == game.delivered:
+			_credit(x, 286, game.powered_by, "-")
+			var status := "IN TRANSIT" if game.carrier else "WAITING"
+			_label(x, 314, status, 13, MILK, _hud)
+
+
+func _credit(x: int, y: int, seat: int, fallback: String) -> void:
+	if seat < 0:
+		_label(x, y, fallback, 14, MILK, _hud)
+	else:
+		_label(x, y, "P%d" % (seat + 1), 17, GOLD if seat == 0 else MINT, _hud)
+
+
 func _results() -> void:
 	_hud.draw_rect(Rect2(0, 0, 960, 540), Color("080f24be"))
-	_hud.draw_rect(Rect2(185, 148, 590, 244), INK)
-	_hud.draw_rect(Rect2(185, 148, 590, 244), GOLD, false, 3)
+	var extra := 56 if game.coop_mode and not SeatInput.reassign_mode else 0
+	var panel := Rect2(185, 148 - extra, 590, 244 + extra * 2)
+	_hud.draw_rect(panel, INK)
+	_hud.draw_rect(panel, GOLD, false, 3)
 	if SeatInput.reassign_mode:
 		_label(480, 234, "P%d PAD DISCONNECTED" % (SeatInput.disconnected_seat + 1), 25, GOLD, _hud)
 		_label(480, 293, "Press A on a new pad or Enter for keyboard.", 18, MILK, _hud)
 		return
 	var done: bool = game.state == game.State.DELIVERED
 	var title := "ALL THREE DELIVERED" if done else "DELIVERY PAUSED"
-	_label(480, 201, title, 27, GOLD, _hud)
+	_label(480, 201 - extra, title, 27, GOLD, _hud)
 	var status := "%05.2f s     /     %d charges     /     %d spills" % [
 		game.elapsed, game.charges, game.spills
 	]
-	_label(480, 238, status, 19, MILK, _hud)
+	_label(480, 238 - extra, status, 19, MILK, _hud)
 	var info := "Roll into the parcel, then reach the lit dock."
 	if done:
 		info = "%d POINTS      /      BEST  %d" % [game.score(), game.best_score]
-	_label(480, 277, info, 21, MINT, _hud)
+	_label(480, 277 - extra, info, 21, MINT, _hud)
+	if game.coop_mode:
+		_team_credits()
 	var choices: Array = game.choices()
 	for i in choices.size():
 		var x: float = 480 + (i - (choices.size() - 1) * 0.5) * 166
 		var active: bool = game.selected == i
-		_hud.draw_rect(Rect2(x - 73, 308, 146, 43), GOLD if active else PIPE)
-		_label(x, 337, choices[i], 18, INK if active else MILK, _hud)
-	_label(480, 378, "Left / Right     Select with A or Enter", 14, MILK, _hud)
+		_hud.draw_rect(Rect2(x - 73, 308 + extra, 146, 43), GOLD if active else PIPE)
+		_label(x, 337 + extra, choices[i], 18, INK if active else MILK, _hud)
+	_label(480, 378 + extra, "Left / Right     Select with A or Enter", 14, MILK, _hud)

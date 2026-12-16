@@ -1,10 +1,16 @@
-# Three games hiding in the camp drawings
+# What would make you play again?
 
 **Back Special Delivery for one room.** Knock a flying banana into a socket
 and ride the belt through the shutter. One shot changes the route for both
 players. That's the strongest reason to put two people on this couch.
 
-These are proposals for the modern game. The July 2000 Museum stays separate.
+**Then give the same wheelie a different job.** In the factory it beats a
+spill. On an orbital court it sends a seed past your friend. On a lift it
+catches the last ledge. Try changing the decision before changing the view.
+
+These are hypotheses for the modern game. The July 2000 Museum stays
+separate. The [field notes](#playtest-field-notes) are a plan for human
+tests. We have no player results to report here.
 
 ## What the current game rewards
 
@@ -14,15 +20,47 @@ The [chair][player] can dash at 740 pixels per second, yet parking in one
 good spot could be a sensible strategy. Give that speed a job.
 
 A [pickup][pickup] pulls toward you. A [thrown banana][banana] hurts you.
-Both are tiny yellow crescents edged in black. Giving fruit a third job
-could confuse anyone coming from the campaign.
+Both are tiny yellow crescents edged in black. The relay's harmless
+[crowned battery][mascot] has plug prongs. Watch a returning player on
+the first toss. Do they reach for it, duck or send it back?
+
+## What studies suggest testing
+
+**Feeling capable and wanting another turn.** In a [platformer study,
+experiment 1][motivation], students who felt capable and free to choose
+reported more enjoyment. Only perceived competence predicted choosing
+the same game over an alternative in that analysis. One assigned game
+and a brief lab session limit the inference. After an accidental return,
+watch for a deliberate repeat. Ask separately whether it felt good.
+
+**Room to learn.** A [study of level ratings and voluntary play][learning]
+found strong ratings for intermediate challenges, with some easy platform
+levels also doing well. Ratings were better when advertised difficulty
+matched observed difficulty. Level votes aggregate different players.
+The controlled tasks involved guessing and exploration. Neither tells us
+the ideal aiming window. Keep the forgiving lower route, then see if a
+player who can already finish tries the belt to improve their line.
+
+**How much variety?** An [analysis of multiplayer action rounds][variety]
+found that time played rose then fell with the number of roles used.
+Vehicle variety showed a different pattern. Longer rounds also give
+players more time to switch, and duration is a weak substitute for fun.
+Try a voluntary swap between carrier and opener. Forcing a swap on every
+parcel could punish a pair that just found a rhythm.
+
+**Try changing the pace.** [Valve's co-op
+design talk][pacing] describes letting an intense encounter wind down
+before a lull. Try a short, quiet ride in the freight car after the stamp
+press. Leave steering live. Watch for players lining up a stunt together,
+or trying every button to get the lift moving. Cut the wait in the latter
+case. This is a production idea, with no proven ideal duration.
 
 ## A. Special Delivery
 
-**A courier heist for one or two.** The King taxes every parcel that goes
-through the [factory's BOSS door][factory]. Frodo has already paid postage.
-An ape on the night shift throws him a live battery while the foreman is
-looking away. Steal back the mail. The last box contains the King's stamp.
+**A courier heist for one or two.** In the [proposed story][story], the
+King has already signed for the three parcels that make up Fig's bench.
+They're still in his [factory][factory]. Dot throws Frodo a battery while
+the foreman is looking away. Steal back the mail.
 
 The [prototype][relay] has three parcel crossings. Take the lower route
 past a spill or [return a harmless toss][battery] to open the express belt.
@@ -38,19 +76,38 @@ the King hoists ATTACK and you ride up the A to your ship.
 ## B. The Last Tree Cup
 
 **A one-screen sport.** The [orbital arena][orbit] already has a striped
-court, a pyramid and one ridiculous tree. Two rival gardeners need to
-replant the moon. Its last seed drops between them.
+court, a pyramid and one ridiculous tree. Fig plants in rows. Pip plants
+wherever the seed lands. Every point plants a tree there. The next low
+shot that reaches it springs back, then that tree is spent.
 
-Roll under the seed to lob it, wheelie through it to drive it, or hover to
-meet it early. Land it on the other half to score. A sapling sprouts there
-and springs the next low shot back, giving the losing player a new angle.
-Play to three on the couch. Alone, return serves from the pyramid and hit
-marked stripes in sequence. Rematches grow different gardens.
+[The court][cup] uses the [chair's familiar moves][rider]. Contact sends
+the seed back. Roll underneath to lob to the middle, wheelie for a long
+drive or meet it in the air to drop it short. First to three wins.
+[The TowerFall design interview][tower] describes how competition revealed
+possibilities for solo play. Here each format asks a different question.
 
-This is the strongest bet for a noisy room. [Maddy Thorson's TowerFall
-interview][tower] describes how versus play revealed what worked after
-early solo experiments. Test one seed and two chairs first. If players
-camp beneath the same branch, make each sapling good for one bounce.
+- **Solo. Can I choose my shot?** Aim for the middle stripe, then the far
+  one, then the short one. The first serve lines up with the chair. Staying
+  still can score. Watch the second and third attempts for an intentional
+  drive or short return. Can the player explain why the wrong stripe earns
+  another serve while a miss on their own side gives the pyramid a point?
+  If they keep lobbing, preview the landing stripe during the windup.
+- **Versus. Can I outthink my friend?** Record the first time a player
+  changes their target to avoid a tree or lets a tree defend their half.
+  Did the opponent anticipate the rebound? Ask each player separately
+  what won the point. Record who initiates a rematch and whether the other
+  player wants it too. A long rally can include automatic rebounds.
+- **Test the tree.** In a separate comparison, alternate the order of the
+  normal court and one with decorative trees. Keep serves, speed and
+  scoring identical. Watch for changed shot choices after a point. If
+  people see the rebound as a scoring error, show the branches bend before
+  contact. If they still prefer the plain court, keep that version.
+
+Run the Cup separately from the relay comparison. After both activities
+are familiar, offer another delivery, another match or stopping. Record
+the choice and why. If the players return on another day, note what they
+pick first before showing them anything new. Keep the relay thresholds
+specific to the relay.
 
 ## C. The Pause Union
 
@@ -67,6 +124,29 @@ solution or a secret curtain call with all five letters still readable.
 This preserves the camp's oddest joke and sacrifices the thrill of driving.
 Try paper cutouts first. If every group finds the same placement sequence,
 use the idea for a single intermission.
+
+## When a new viewpoint earns its place
+
+[Nintendo and Grezzo's designers][perspective] describe using the same
+object in two views. Height is clearer from the side and footprint from
+above. A [camera study in a 3D maze][camera] found that camera settings
+changed which objects were visible, with no simple linear relationship
+between those measures and perceived challenge. The study compared views
+in one maze game. It did not test mid-jump cuts or two riders on a couch.
+
+1. **Try height first.** Run the elevator vertically in side view. Keep
+   left and right, wheelie timing and the service platform familiar. Have
+   one rider miss a landing while the other climbs. Both chairs, the next
+   landing and the recovery route must stay readable.
+2. **Try overhead only for a decision it reveals.** In Future City, show
+   the tram junction from above at a stopped depot. Can players now see
+   which switch sends the tram under them? Compare the same junction
+   with a side-view sign. Keep timing, track layout and inputs fixed.
+3. **Check the return to play.** Keep the lit destination on the same
+   side of the screen. Avoid cuts in the air. Watch each rider's first
+   input, any wrong turn, lost partner, discomfort or missed landing.
+   Ask where they expected to go. If the overhead view adds confusion
+   without a better route choice, keep the sign. Offer a fixed view.
 
 ## What to try in the factory
 
@@ -93,33 +173,64 @@ use the idea for a single intermission.
 - **Make a rematch easy.** [Derek Yu's account of Spelunky][daily] explains
   how a shared seed lets players compare runs. Offer a short route code
   for a fixed sequence of throws and belt directions, with unlimited
-  retries. Compare personal times separately for solo and pairs. Defer
-  online matchmaking until two local players want a fourth delivery.
+  retries. Compare personal times separately for solo and pairs.
 
-## The decision after one playtest
+## Playtest field notes
 
-Recruit six new solo players and four mixed-skill pairs. Compare the usual
-room against the same room with the express belt always open. Half the solos
-and half the pairs play each version first. Hide points in both versions.
-The [prototype score][relay] rewards a charge as much as saving 2.5 seconds
-while the time bonus lasts, which could bias the choice.
+Follow the [roadmap's first playtest][playtest]. Recruit **five first-time
+solo players and three pairs** with varied controller experience. Let
+people stop at any point. Take local notes with permission and ask
+separately before recording clips. Keep background telemetry off.
 
-Use real pads and a shared keyboard. Give the goal once. Leave time for a
-free choice between replaying either version and stopping.
+1. Start at Title. Say only “Deliver three packages.” Let the player
+   choose a route. Record where they look, the first miss, the first
+   deliberate return and the moment they can explain the shutter.
+2. Compare the relay against an always-on belt prototype. Alternate
+   which version comes first within solos and pairs. Keep the device,
+   toss timing and room layout fixed. Hide points and best scores in
+   both. A [charge][relay] pays as much as saving 2.5 seconds while
+   the time bonus lasts.
+3. On the third crossing, record the player's plan if they voice one,
+   their route and launch timing. Watch who carries, who opens, who
+   waits and whether the jobs change. Mark an accidental pickup separately.
+4. Give Retry and Menu equal prominence. The [current result screen][relay]
+   preselects Retry. Check for a stray confirm before counting another run.
+   Count a voluntary replay only after a finish, with no prompt. Keep
+   forced restarts, the assigned comparison run and stopping separate.
+5. After the choice ask “What were you trying to do when you missed?”
+   “Which bit, if any, did you enjoy?” and “What would you try on one
+   more run?” Get each partner's account before discussing it together.
+   [Valve's playtesting notes][method] flag group pressure and the limits
+   of inferring emotion from observation. Keep disagreements in the notes.
 
-1. Can five of six solo players explain what opened the shutter and trigger
-   it again deliberately? If they mistake fruit for cash, fix the silhouette
-   before adjusting the timing.
-2. Do both partners in at least three pairs make a delivery or power the
-   route? If one watches, move the throw across the carrier's route so a
-   partner can intercept it from the far side.
-3. Do at least six of the ten groups voluntarily replay the switch version?
-   Ask what they want to do differently. If the always-open belt wins even
-   after players understand the shot, keep the ride and cut the switch.
+Copy this card per run. A laugh, a clear and a rematch can tell different
+stories. Record what happened before interpreting why.
 
-Log misses, route, who powered the belt and who delivered. Use these small
-samples to choose the next prototype. If all three tests pass, try stealing
-power. If most groups quit after both versions, hand them The Last Tree Cup.
+| Field | Note |
+| --- | --- |
+| Setup | Anonymous ID, build, mode, variant order, device and seats |
+| First obstacle | Intended action, actual outcome and recovery |
+| Relay | Route per parcel, first return, explanation, swap and waits |
+| Cup | Shot chosen, first tree rebound, change of target, final score |
+| View change | First input, next landing and partner visible, discomfort |
+| Free choice | Retry, Menu, stop or unclear. Who initiated? |
+| Enjoyment | Exact words from each player, including anything they disliked |
+| Interpretation | One possible explanation, one change to test |
+
+**Make the next build decision.** Aim for four of five solo players to
+finish uncoached and explain the shortcut, three of five to choose another
+run, and two of three pairs to divide jobs deliberately and switch once.
+Any unrecoverable state blocks expansion. These are local design decisions,
+with too few observations to estimate audience preferences.
+
+- If both versions are equally appealing, keep the ride and change the
+  switch. If aiming interrupts steering, widen the return window, then
+  test a wheelie deflection separately.
+- If a partner watches, test a parcel pass. If both players chose fixed
+  roles and liked them, record that even though the swap target failed.
+- If players enjoy the room and want another route, test stealing power.
+  Change one variable per round. Keep an enjoyable one-off as a campaign
+  beat if nobody wants it on repeat.
 
 [campaign]: ../game/scripts/modes/deluxe_game.gd
 [data]: ../game/scripts/autoload/game_data.gd
@@ -134,6 +245,17 @@ power. If most groups quit after both versions, hand them The Last Tree Cup.
 [title]: ../game/assets/bg/title.png
 [orbit]: ../game/assets/bg/boss_arena.png
 [pause]: ../game/assets/bg/pause.png
+[cup]: ../game/scripts/modes/tree_cup.gd
+[rider]: ../game/scripts/modes/tree_cup_rider.gd
+[story]: LORE_AND_WORLD.md
+[playtest]: ROADMAP.md#the-first-playtest
+[motivation]: https://selfdeterminationtheory.org/wp-content/uploads/2020/10/2006_RyanRigbyPrzybylski_MandE.pdf
+[learning]: https://pmc.ncbi.nlm.nih.gov/articles/PMC12488971/
+[variety]: https://pure.port.ac.uk/ws/files/8060373/COXj_2017_cright_MDE_Variety_in_the_video_game_industry.pdf
+[pacing]: https://cdn.fastly.steamstatic.com/apps/valve/2009/GDC2009_ReplayableCooperativeGameDesign_Left4Dead.pdf
+[method]: https://cdn.fastly.steamstatic.com/apps/valve/2009/GDC2009_ValvesApproachToPlaytesting.pdf
+[perspective]: https://www.nintendo.com/en-gb/News/2024/September/Ask-the-Developer-Vol-13-The-Legend-of-Zelda-Echoes-of-Wisdom-Chapter-1-2659909.html
+[camera]: https://cdn.aaai.org/ojs/12359/12359-52-15887-1-2-20201228.pdf
 [tower]: https://blog.playstation.com/2014/03/14/towerfall-ascension-on-ps4-behind-the-arena/
 [celeste]: https://www.mattmakesgames.com/articles/celeste_and_forgiveness/index.html
 [kitchen]: https://blog.playstation.com/archive/2016/02/29/chaotic-co-op-cooking-game-overcooked-announced-for-ps4/

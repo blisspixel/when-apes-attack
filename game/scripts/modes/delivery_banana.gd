@@ -3,12 +3,13 @@ extends "res://scripts/entities/banana_projectile.gd"
 ## Harmless practice toss. Only a shot back toward the chute powers its socket.
 ## The campaign projectile's score and damage handlers stay out of the relay.
 
-signal charged
+signal charged(player_id: int)
 
 const ART := preload("res://assets/arcade/crown_banana.png")
 
 var socket: Vector2
 var _returning := false
+var _deflector := -1
 
 
 func _ready() -> void:
@@ -20,6 +21,12 @@ func _ready() -> void:
 	velocity = Vector2(signf(socket.x - 480.0) * 245, -46)
 	fall_gravity = 66
 	_life = 1.62
+
+
+func set_last_attacker(player_id: int) -> void:
+	# Simultaneous hits must credit the first shot that redirected this toss.
+	if not parried:
+		_deflector = player_id
 
 
 func deflect_by_player(shot_dir: Vector2) -> void:
@@ -38,7 +45,7 @@ func deflect_by_player(shot_dir: Vector2) -> void:
 
 func _physics_process(delta: float) -> void:
 	if _returning and position.distance_to(socket) <= 12.0 + velocity.length() * delta:
-		charged.emit()
+		charged.emit(_deflector)
 		queue_free()
 		return
 	super(delta)

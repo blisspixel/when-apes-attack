@@ -307,6 +307,19 @@ grep -q "\[COOP-VERIFY\] ALL CHECKS PASSED" "$OUT_DIR/coop_verify.log"
 check_log_clean "$OUT_DIR/coop_verify.log" "packaged co-op verifier"
 test -f "$OUT_DIR/coop_receipt.json" || { echo "ERROR: Missing packaged coop_receipt.json" >&2; exit 1; }
 
+for mode in delivery cup reentry; do
+    (
+        cd "$BUNDLE_DIR"
+        timeout 90s env HOME="$ISO_HOME" XDG_DATA_HOME="$ISO_DATA" XDG_CONFIG_HOME="$ISO_CFG" XDG_CACHE_HOME="$ISO_CACHE" \
+            ./play-linux.sh --headless --audio-driver Dummy --fixed-fps 60 -- \
+            "--verify-$mode" "--receipt-out=$OUT_DIR/${mode}_receipt.json" \
+            "--save-path=$ISO_HOME/$mode.cfg" 2>&1 | tee "$OUT_DIR/${mode}_verify.log"
+    )
+    grep -Fq "[${mode^^}-VERIFY] ALL CHECKS PASSED" "$OUT_DIR/${mode}_verify.log"
+    check_log_clean "$OUT_DIR/${mode}_verify.log" "packaged $mode verifier"
+    test -s "$OUT_DIR/${mode}_receipt.json"
+done
+
 # Emit unified rehearsal_receipt.json and rehearsal_receipt.md
 python3 - "$OUT_DIR" "$ARCHIVE_NAME" "$ARCHIVE_SHA256" "$ARCHIVE_BYTES" "$PCK_SHA256" "$BIN_SHA256" \
     "$PRESET_NAME" "$GODOT_VERSION" "$ENGINE_BANNER" "$TARGET_ID" "$SEED" "$MISSING_PCK_EXIT" <<'PYEOF'
@@ -347,6 +360,14 @@ historical_binary_absent = not any(
     ("frodo.exe" in m.lower() or "archive-2000" in m.lower()) for m in archive_members
 )
 
+arcade = {}
+for name in ("delivery", "cup", "reentry"):
+    with open(os.path.join(out_dir, f"{name}_receipt.json"), encoding="utf-8") as fh:
+        run = json.load(fh)
+    if run["passed"] is not True or not 0 < run["checks_passed"] == run["checks_total"]:
+        raise RuntimeError(f"Invalid arcade receipt for {name}")
+    arcade[name] = run["checks_passed"]
+
 all_passed = bool(
     chapter_receipt.get("passed")
     and reopen_receipt.get("passed")
@@ -359,6 +380,7 @@ receipt = {
     "issue": 7,
     "suite": "packaged_linux_first_chapter_rehearsal",
     "passed": all_passed,
+    "arcade_checks_passed": arcade,
     "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "candidate": {
         "archive_filename": archive_name,

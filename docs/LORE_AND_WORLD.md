@@ -1,51 +1,123 @@
-# Planet Simia-9 | Current campaign lore
+# Simia-9 | The bench at the end of the universe
 
-The camp archive documents a jungle game and cut drawings. The pilot's backstory, planet name, potassium economy, missions, boss names and orbital elevator are modern interpretations. The [courier adventure](GAME_DESIGN_2026.md) proposes the next version. The three-parcel relay is playable now.
+At the far right of the [Future City drawing](../game/assets/bg/future.png), past a skyscraper shaped like a tooth and a door shaped like a tree, somebody put a little orange bench.
 
-> **High Concept:** You crash-land on an alien monkey planet in a jetpack-powered wheelchair, armed with four escalating firearms, and must fight your way through the jungle, deep forest, neon ape metropolis, the dreaded Banana Plant, and the Orbital Banana Elevator to overthrow **King Bananalator** and steal a starship home.
+On the [orbital deck](../game/assets/bg/boss_arena.png), there's a tree all by itself. It could use a bench.
 
----
+That's a delivery worth making.
 
-## 1. The Protagonist: FRODO
-- **Who He Is:** Test pilot & deep-space salvage courier **Frodo** (codename *Project Frodo* — zero relation to any hobbit, though he's tired of people asking).
-- **The Wheelchair (MK-IV "Jumper" Hover-Chair):** After a low-orbit freighter mishap left him needing wheels, Frodo bolted twin micro-thrusters onto the backrest (`pistolfront.bmp`), reinforced the spoked tires with titanium hubs, and mounted a joystick throttle on the armrest.
-- **Why He Can Jump:** The chair's pneumatic shock-pistons launch him off the ground; holding throttle fires the backpack jet-thrusters. Firing heavy recoil weapons downward (like the Shotgun) doubles as an emergency rocket boost.
-- **Signature Expression:** Unhinged wide grin while firing a handgun one-handed at extraterrestrial primates.
+## What came from camp
 
----
+The [July 2000 game](ARCHIVE_2000_ANALYSIS.md) is a fight to survive in one jungle. Frodo has a red shirt, a wheelchair and a tremendous grin. The ape on the [title](../game/assets/bg/title.png) flexes. Three apes on the [pause screen](../game/assets/bg/pause.png) hold up a sign bigger than all three of them. The forest, city, factory and orbital deck survived as unused drawings. Someone actually wrote **Bananalator 336** on that little lavender machine.
 
-## 2. The Setting: PLANET SIMIA-9 (The Alien Monkey Planet)
-From orbit, Simia-9 looks like a lush green-and-yellow marble. On the surface, it is an absurd civilization run entirely by hyper-intelligent, extraordinarily hostile extraterrestrial apes whose entire economy revolves around **bio-engineered high-energy bananas**.
+The [camp credits](../game/assets/bg/credits.png) name Andrew Piper, Brennen Jones, Nick Seal, Raj Foro, Russ Malloy and Alistar L. B. Patrick. Nick's unused equipment list gave the remake its four familiar numbers, 101, 50, 300 and 999. The starfield prank and the unused health recording survived too. Andrew Mode and the restored health cue belong to the modern game. Leave Original Mode in that jungle.
 
-### Alien Biology (Explaining the 2000 Sprite Art!)
-- **Why Neon-Green Brains? (`mdeath.bmp`):** Simia-9 apes don't run on blood — their skulls are pressurized with **Radioactive Potassium Plasma** (bright MS-Paint neon green). When shot, the cranial pressure pops out the back of their heads with a dramatic tongue-out grimace.
-- **Why Ghostly Blue Flames? (`mdeath.bmp`):** Upon defeat, an ape's molecular beacon triggers an instant **blue plasma cremation**, leaving behind only Golden Bananas and scorched air.
+## What the modern campaign already tells us
 
----
+Frodo's escape pod breaks up over Planet Simia-9. His MK-IV Jumper survives. In the remake's backstory he's a test pilot and salvage courier who fitted his chair with twin thrusters after a freighter accident. The first of [five field logs](../game/scripts/autoload/game_data.gd) offers a theory about those green splashes in the camp sprites. The local apes run on pressurized potassium plasma. The old story notes credit the blue flames to a built-in plasma cremation beacon.
 
-## 3. The 6-Act Journey Across Planet Simia-9
-The campaign uses the original and cut art. The table describes story intent. Act 5 currently scrolls sideways and the escape currently plays as a cutscene.
+The Palm-Cannon Silverback guards the crash site. The Vine-Stalker Mecha-Chimp haunts the Deep Alien Forest. The Cyber-Ape Hover-Tank patrols Neo-Simian Future City. At the Banana Plant, Frodo wrecks three reactor cores and survives Bananalator 336 Overdrive. He gets past the Orbital Elevator Warden and defeats King Bananalator in the Space Banana Citadel. The elevator stage scrolls sideways. A [closing comic](../game/scripts/ui/cutscene_overlay.gd) sends Frodo back to Earth in the King's yellow pyramid ship.
 
-| Act | Biome | Source 2000 Art | Lore & Setpieces |
-| :--- | :--- | :--- | :--- |
-| **Act 1** | **Crash Site: Monkey Jungle** | `frodo/data/BackRounds/background.bmp` | Frodo's escape pod slams into the turquoise-sky jungle beside a banana waterfall. After clearing the opening Crash-Site Plasma Vent and Banana-Shock Barrier, Runner Apes, Banana Bombers, and the **Palm-Cannon Silverback** mid-boss swarm immediately. |
-| **Act 2** | **The Deep Alien Forest** | `GAME BACKROUND/Sent/Forest bkrnd.bmp` (`3200×480`) | Towering alien timber canopy where Frodo tracks down a supply drop containing **Nick's Ape-Shredder Shotgun**. Cyber Ape scouts and the **Vine-Stalker Mecha-Chimp** guard the canopy. |
-| **Act 3** | **Neo-Simian Future City** | `GAME BACKROUND/Sent/FutureBackround.bmp` (`3200×480`) | Turns out the apes built a lurid primary-color sci-fi metropolis! Armored Cyber Apes and the **Cyber-Ape Hover-Tank** patrol geometric domes and zigzag spires while Frodo hijacks the **300-Round Bananagun Minigun**. |
-| **Act 4** | **Outside & Inside the Banana Plant** | `Bannaplant OutsideBOSS.bmp` + `InsideBP.bmp` (`3200×480`) | At the perimeter sits a mysterious, crooked hand-painted warning sign: **"DOG POOP MAKES ME CRY"** (nobody knows which ape painted it; shooting it triggers a hidden bounty). Inside the factory, conveyor belts haul radioactive potassium into the **Bananalator 336** bio-reactor. Frodo claims the **999-Volt Rail Lasergun**, blows the Bananalator's 3 Power Cores, survives **Bananalator 336 Overdrive**, and breaches the **BOSS** door. |
-| **Act 5** | **Orbital Banana Elevator** | `GAME BACKROUND/Sent/FutureBackround.bmp` (Bonus Low-Gravity Ascent) | Stepping past the Banana Plant's **BOSS** door launches Frodo into a reduced-gravity (`0.72×`) vertical neon orbital shaft linking the factory floor to orbit. Opposing conveyors, high catwalks, and the **Orbital Elevator Warden** mid-boss test jetpack-hover mastery before the orbital airlock opens. |
-| **Act 6 (Final Act)** | **Space Banana Citadel** | `GAME BACKROUND/Sent/BossBkrnd.bmp` (`1280×480`) | Beyond the orbital airlock lies an asteroid deck with **low gravity (`0.62×`)**, a lone ceremonial space-tree, a yellow pyramid hangar, and red-and-blue caution decking. Here waits 3-phase **KING BANANALATOR** (`title.bmp` / `pause.bmp` flexing & roaring ape). Defeating him clears the hangar so Frodo can steal a starship home. |
+[Special Delivery](../game/scripts/modes/special_delivery.gd) already lets one or two couriers move three parcels across the factory. **The story below is a proposal for the [next campaign](GAME_DESIGN_2026.md).** It gives those boxes a destination and changes how the King loses his crown.
 
----
+## The royal guarantee
 
-## 4. The Arsenal (Canonized from Nick Seal's July 2000 `weapons.cpp`)
-1. **`[1]` PISTOL "THE 101"** — *Original stats: Attack 5, Ammo 101.* Frodo's trusty sidearm. Infinite reserve, surgical accuracy, capable of parrying thrown explosive bananas straight back into ape faces.
-2. **`[2]` APE-SHREDDER SHOTGUN** — *Original stats: Attack 10, Ammo 50.* Six-pellet blast that turns leaping monkeys into airborne ragdolls and doubles as a mid-air downward rocket-jump thruster.
-3. **`[3]` BANANAGUN MINIGUN** — *Original stats: Attack 4, Ammo 300.* Blistering rotary cannon. Because Frodo is on wheels, firing without braking pushes him backward — turning recoil into a high-speed kiting tool.
-4. **`[4]` 999-VOLT RAIL LASERGUN** — *Original stats: Attack 6, Ammo 999.* Experimental Simian-9 reactor beam that slices clean through entire columns of Cyber Apes.
+> **EVERY PARCEL DELIVERED BEFORE IT LEAVES THE FACTORY.**
 
----
+King Bananalator used to run the longest route on Simia-9. He carried the first tree to the moon in a soup tin. A photograph of him at the top, beaming, made it onto a stamp. Frodo has been looking for a clean copy for years.
 
-## 5. Meta-Lore & Secrets (The July 2000 DigiPen Crew)
-- **The Founding Architects (July 21–28, 2000):** Andrew Piper (Lead Programmer), Brennen Jones (Programmer), Nick Seal (Menu Art & Weapons Designer), Raj Foro (Frodo & Backgrounds), Russ Malloy (Monkey Art), and Alistar L. B. Patrick (Game Tester).
-- **The Legend of `"ANDREW DID NOTHING"`:** Found hidden as an alternate `background.bmp` in the root folder of the 2000 backup — a glorious starfield graffiti roast of the guy whose name is literally on every compiled `.cpp` file. Typing `andrew` on the modern title or in the campaign invokes the prank screen and grants **Andrew Mode** (full arsenal + max ammo + bonus bananas).
-- **The Lost `healthup.wav`:** Recorded in July 2000 and loaded into memory in `init.cpp`, yet never triggered once in the shipped camp executable. Restored in 2026+ whenever Frodo grabs a Medkit or repairs his wheelchair in the Scrap Shop!
+Then the King bought the post office. He put his signature on a roller at the Banana Plant. As each parcel goes by, the machine signs for it, rings a bell and tips it into storage. The kingdom has enjoyed a perfect delivery record ever since.
+
+The King still charges postage. Every banana is a battery. The fuel that used to run the return trips now lights up an enormous **100%** in orbit. On a clear night you can read by it. For schools in the deep forest, the two zeroes are the best part of the day.
+
+Anything the King has signed for legally belongs to him. To the royal patrol, a courier taking a box out of storage is a thief. To the people waiting at home, that's the first promising development in years.
+
+## How to tell you've arrived
+
+Out in the jungle a courier knocks twice. The person inside knocks once to say they're home. At the [waterfall](../game/assets/bg/jungle.png), where you can't hear a thing, two palm fronds dip and a third dips back. Kids play it across the river until somebody's dad comes out and takes the rope away.
+
+In the [forest](../game/assets/bg/forest.png), a crooked trunk is an address. A family paints its particular bend on every parcel. When a tree grows a new elbow, there's a housewarming. The old neighbors come over and repaint the mailbox.
+
+In the city, apartment doors still have the shapes of the trees people moved away from. The tram conductor taps the rail twice at every empty stop. Lately the only answer is the canned third note of the King's fanfare.
+
+## The people carrying this thing
+
+**Frodo** collects postmarks, tunes his wheels by ear and swears he has never taken a shortcut. His stamp album contains a pressed leaf from inside a clearly marked ventilation duct. All he needs to get back to Earth is the red ignition ring from his pod and a ship with a matching socket.
+
+**Turbo** ran dispatch. They drew the last map with a route back down from orbit. When the company canceled the service, Turbo folded that part underneath. In solo, Turbo sends corrections on a little strip of ticker paper. In co-op, the second courier rolls out the map from a square yellow pack. It keeps unfolding until it leaves the frame. A moment later the other end comes in.
+
+**Dot, Lou and Pip** have been holding up PAUSE since July 2000. Dot, on the left, can throw a battery underhand without letting the sign dip. Lou, in the middle, keeps the shift clock. Pip, on the right, plays every away match of the Last Tree Cup. All three have standing tickets.
+
+**Fig** tends the last tree on the little moon. The rest of the orchard went into packing crates when the King ran out of storage. Fig ordered a bench for the spectators. Every morning the tracking screen shows her a fresh photograph of the King signing for it.
+
+## Six stops on the way home
+
+### 1. Monkey Jungle
+
+A salvage claw plucks the red ignition ring from Frodo's pod. The truck rolls away with the ring in a box. The box is already marked **DELIVERED**. Dot glances over her shoulder and slips the rider a live banana. When the belt starts, the Silverback's lunch goes by first.
+
+On the truck, two little knocks come from inside another crate. Frodo knocks back. A very relieved mail carrier climbs out.
+
+### 2. Deep Alien Forest
+
+Three long parcels come off the sorting line, each marked with the same funny little tree on a hill. Catch one and a corner tears open. Orange slats. Behind the action, neighbors string nets under the other two. Catch all three yourself and see the assembly drawing. It includes six screws, a spanner and three smiling apes with their arms down.
+
+### 3. Neo-Simian Future City
+
+The tram passes the orange bench. The couriers line up a loose slat with the real thing. On the back of the label, under the King's enormous signature, is Fig's address.
+
+> **Frodo**  How far out of our way is the moon?
+>
+> **Turbo**  Depends how much of the map you want to see.
+
+Turbo pulls down the folded edge. The return route starts behind the factory's **BOSS** door. The ring and all three parcels are in the same warehouse.
+
+### 4. The Banana Plant
+
+Pass the [crooked sign](../game/assets/bg/outside_bp.png) in silence. Leave it unexplained.
+
+Inside, the [sack with the smiling banana](../game/assets/bg/inside_bp.png) swells with every false delivery. Run 336 backwards. The ring pops free, the bench parcels shoot into the lift and the signature roller starts taking the King's name **off** every box in the building. Through the window, a tram leaves for the forest piled high with mail.
+
+The freight lift plays the first two notes of the fanfare. Everyone waits.
+
+If you stop at the shift clock, Lou's timecard reads **IN  JUL 28 2000**. The bottom edge curls into a little yellow roll on the floor.
+
+### 5. Orbital Banana Elevator
+
+The wall falls away. The enormous **100%** has gone dark. From this high up you can see hundreds of tiny lights moving in both directions along Turbo's routes.
+
+As the Warden pulls the lift apart, a service platform comes up underneath. The mail carrier from the truck is driving it. Two flashes of the headlights. One blink from the chair. In co-op, if both riders answer, the driver blinks again and the three of you get stuck saying hello.
+
+### 6. Space Banana Citadel
+
+The red ring fits the little red oval on the pyramid. The King holds out a pen.
+
+> **King**  Sign here to confirm you've arrived home.
+>
+> **Frodo**  I can still see you.
+
+Play the title fight. As the letters of **ATTACK** tumble down, the crew lowers the sign into a ramp. The way to the ship is clear. On the way up, the lead rider sends the boxes down the other side of the A, right to Fig. Either player can make the delivery. Two knocks on the slats. Fig taps back with the spanner.
+
+The scoreboard flickers on. **1 DELIVERY.** The crowd goes wild.
+
+The King looks at the pen. Fig hands him the instructions. He takes off his crown. Upside down, it makes a pretty good dish for the screws. There are five.
+
+## The Last Tree Cup
+
+![The striped deck, the yellow pyramid and the last tree on its little patch of green](../game/assets/bg/boss_arena.png)
+
+The [sport we're prototyping](../game/scripts/modes/tree_cup.gd) comes from a disagreement between two gardeners. Fig wants straight rows. Pip says you plant a seed wherever it lands. Every year they settle it on the red and blue freight stripes, in front of a referee with a watering can.
+
+Alone, you're on Fig's planting crew. Hit the three stripes she marks out for you. With a rival on the couch, play by Pip's rules. First to three wins. A point plants a sapling on your opponent's side. It can spring a low shot back at you once. The better you play, the better their garden gets.
+
+Give the Cup its own afternoon, available to play without finishing the story. Pull the view back after the deciding point. On the bench under the tree, Dot and Lou have been leaning left and right together following the seed. The third seat holds Pip's lunch. The King turns up, quietly carrying one screw.
+
+## One last delivery
+
+Back on Earth a parcel arrives for Frodo. Inside is one bruised banana stamped **RETURN TO SENDER**. On the wrapper is the old picture of the King with the tree in a soup tin. A perfect copy.
+
+Frodo reaches for his album. Two knocks at the door.
+
+He taps back. Three very long parcels slide into view.
+
+Cut to the camp credits.

@@ -5,6 +5,7 @@ extends Node
 const Relay = preload("res://scripts/modes/special_delivery.gd")
 const PAD_ONE := 4
 const PAD_TWO := 7
+const REPLACEMENT := 11
 
 var _checks: Array[Dictionary] = []
 var _passed := 0
@@ -91,6 +92,7 @@ func _conveyor_route() -> void:
 	_tap(PAD_ONE, JOY_BUTTON_A)
 	await _steps(6)
 	_check("retry resets relay", _room.delivered == 0 and _room.elapsed == 0 and _room.best_score > 0)
+	_check("retry clears credits", _room.credits.is_empty() and _room.powered_by == -1)
 
 
 func _coop_route(main: Node) -> void:
@@ -112,28 +114,53 @@ func _coop_route(main: Node) -> void:
 	_axis(PAD_TWO, JOY_AXIS_LEFT_X, 1)
 	await _steps(65)
 	_check("spill saves parcel", _room.spills == 1 and _room.carrier == _room.riders[1])
+	_check("no premature delivery", _room.credits.is_empty())
 	_axis(PAD_TWO, JOY_AXIS_LEFT_X, 0)
 	Input.joy_connection_changed.emit(PAD_TWO, false)
 	_check("disconnect freezes relay", SeatInput.reassign_mode and _room.state == Relay.State.PAUSED)
 	_tap(PAD_ONE, JOY_BUTTON_A)
 	_check("partner cannot steal seat", SeatInput.reassign_mode)
-	_tap(11, JOY_BUTTON_A)
-	var restored := SeatInput.get_seat_device(1) == 11 and _room.state == Relay.State.RUNNING
+	_tap(REPLACEMENT, JOY_BUTTON_A)
+	var back := SeatInput.get_seat_device(1) == REPLACEMENT
+	var restored := back and _room.state == Relay.State.RUNNING
 	_check("new pad resumes relay", restored)
-	_axis(11, JOY_AXIS_RIGHT_X, 1)
-	for i in 150:
+	await _team_leg(1, REPLACEMENT, REPLACEMENT, PAD_ONE)
+	_check("P2 dispatch after reconnect", _room.credits == [{"power": 1, "delivery": 1}])
+	await _team_leg(2, PAD_ONE, PAD_ONE, REPLACEMENT)
+	_tap(PAD_ONE, JOY_BUTTON_START)
+	_check("P1 return trip", _room.state == Relay.State.PAUSED
+		and _room.credits.size() == 2 and _room.credits[1] == {"power": 0, "delivery": 0})
+	_tap(PAD_ONE, JOY_BUTTON_START)
+	await _team_leg(3, REPLACEMENT, PAD_ONE, REPLACEMENT)
+	_check("final team credits", _room.state == Relay.State.DELIVERED and _room.credits == [
+		{"power": 1, "delivery": 1},
+		{"power": 0, "delivery": 0},
+		{"power": 1, "delivery": 0},
+	])
+
+
+func _team_leg(leg: int, shooter: int, driver: int, partner: int) -> void:
+	var direction := -1.0 if leg == 2 else 1.0
+	_axis(shooter, JOY_AXIS_RIGHT_X, direction)
+	for i in 165:
 		if _room.powered:
 			break
 		await _steps(1)
-	_axis(11, JOY_AXIS_RIGHT_X, 0)
-	_check("P2 parry after reconnect", _room.powered and _room.charges == 1)
-	_axis(11, JOY_AXIS_LEFT_X, 1)
+	_axis(shooter, JOY_AXIS_RIGHT_X, 0)
+	_check("power for parcel %d" % leg, _room.powered_by == SeatInput.get_device_seat(shooter)
+		and _room.charges == leg and _room.credits.size() == leg - 1)
+	_axis(driver, JOY_AXIS_LEFT_X, direction)
+	# P2 already carries the first parcel. Start the later trips with a head start.
+	if leg > 1:
+		await _steps(14)
+	_axis(partner, JOY_AXIS_LEFT_X, direction)
 	for i in 180:
-		if _room.delivered == 1:
+		if _room.delivered == leg:
 			break
 		await _steps(1)
-	_axis(11, JOY_AXIS_LEFT_X, 0)
-	_check("P2 dispatch", _room.delivered == 1 and not _room.powered)
+	_axis(driver, JOY_AXIS_LEFT_X, 0)
+	await _steps(24)
+	_axis(partner, JOY_AXIS_LEFT_X, 0)
 
 
 func _lower_route() -> void:
@@ -170,6 +197,7 @@ func _lower_route() -> void:
 	Input.action_release("jump")
 	Input.action_release("move_right")
 	_check("hover to dock with no power", _room.delivered == 1 and _room.charges == 0)
+	_check("bypass gets no power credit", _room.credits == [{"power": -1, "delivery": 0}])
 
 
 func _steps(count: int) -> void:

@@ -33,7 +33,7 @@ DIGESTS = {
 }
 MAC = sys.platform == "darwin"
 APP = "When Apes Attack.app"
-HEADLESS = ["--headless", "--audio-driver", "Dummy"]
+HEADLESS = ["--headless", "--audio-driver", "Dummy", "--fixed-fps", "60"]
 
 
 def digest(path, algorithm="sha256"):
@@ -45,9 +45,15 @@ def download(cache, suffix):
     path = cache / f"Godot_v{VERSION}_{suffix}"
     if not path.exists():
         url = f"https://github.com/godotengine/godot/releases/download/{VERSION}/{path.name}"
-        part = path.with_suffix(".part")
-        subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", part, url], check=True)
-        part.replace(path)
+        with tempfile.TemporaryDirectory(dir=cache) as temp:
+            part = Path(temp) / path.name
+            subprocess.run(
+                ["curl", "--proto", "=https", "-fsSL", "--retry", "3", "-o", part, url],
+                check=True,
+            )
+            if digest(part, "sha512") != DIGESTS[suffix]:
+                raise RuntimeError(f"SHA-512 mismatch for {path.name}")
+            part.replace(path)
     if digest(path, "sha512") != DIGESTS[suffix]:
         raise RuntimeError(f"SHA-512 mismatch. Remove {path} before retrying.")
     return path
@@ -218,8 +224,16 @@ def verify(launcher, pack, home, out):
         "--verify-coop",
         f"--receipt-out={out.as_posix()}/coop_receipt.json",
     )
+    arcade = ("delivery", "cup", "reentry")
+    for mode in arcade:
+        launch(
+            mode,
+            f"[{mode.upper()}-VERIFY] ALL CHECKS PASSED",
+            f"--verify-{mode}",
+            f"--receipt-out={out.as_posix()}/{mode}_receipt.json",
+        )
     counts = {}
-    for name in ("chapter", "reopen", "coop"):
+    for name in ("chapter", "reopen", "coop", *arcade):
         path = (chapter if name == "chapter" else out) / f"{name}_receipt.json"
         result = json.loads(path.read_text(encoding="utf-8"))
         if (

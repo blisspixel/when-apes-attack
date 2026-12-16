@@ -1,0 +1,164 @@
+"""Exercise the playthrough CLI without installing Godot."""
+
+from contextlib import redirect_stderr, redirect_stdout
+import io
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+if __package__:
+    from . import playthrough
+else:
+    import playthrough
+
+
+class PlaythroughTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.out = self.root / "new results"
+        self.args = ["--godot", "example-engine", "--out", str(self.out)]
+        (self.root / "game/.godot").mkdir(parents=True)
+        (self.root / "game/project.godot").touch()
+        (self.root / "scripts").mkdir()
+        for name in playthrough.SCRIPTS:
+            (self.root / f"scripts/verify_{name}.gd").touch()
+        self.enterContext(patch.object(playthrough, "ROOT", self.root))
+        self.runner = self.enterContext(
+            patch.object(subprocess, "run", side_effect=self.engine)
+        )
+        self.enterContext(redirect_stdout(io.StringIO()))
+        self.enterContext(redirect_stderr(io.StringIO()))
+        self.saves = {}
+        self.logs = {}
+        self.broken = None
+
+    def engine(self, command, *, cwd, env, stdout, **kwargs):
+        name = Path(stdout.name).stem
+        self.work = cwd
+        self.assertEqual(kwargs["check"], True)
+        self.assertGreater(kwargs["timeout"], 0)
+        self.assertEqual(Path(command[command.index("--path") + 1]), cwd / "game")
+        self.assertTrue((cwd / "game/project.godot").exists())
+        self.assertFalse((cwd / "game/.godot").exists())
+        for key in ("APPDATA", "HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"):
+            self.assertTrue(Path(env[key]).is_relative_to(cwd))
+        if name == "import":
+            self.assertIn("--import", command)
+            stdout.write(b"Godot Engine v4.7.2.stable.official")
+            return
+        self.assertIn("--fixed-fps", command)
+        options = dict(arg.split("=", 1) for arg in command if "=" in arg)
+        save = self.saves[name] = Path(options["--save-path"])
+        self.assertTrue(save.is_relative_to(cwd))
+        if name == "smoke":
+            self.assertIn("--smoke-test", command)
+            text = "".join(f"[SMOKE] Stage {n} OK: Jungle\n" for n in range(1, 7))
+            text += "[SMOKE] ALL SYSTEMS GREEN!"
+        elif name in playthrough.SCRIPTS:
+            self.assertIn(f"../scripts/verify_{name}.gd", command)
+            tag = playthrough.SCRIPTS[name]
+            text = f"[{tag}] PASS test\n[{tag}] ALL CHECKS PASSED"
+        else:
+            self.assertIn(f"--verify-{name}", command)
+            text = f"[{name.upper()}-VERIFY] ALL CHECKS PASSED"
+            data = {
+                "suite": playthrough.SUITES[name],
+                "passed": True,
+                "checks_passed": 1,
+                "checks_total": 1,
+                "checks": [{"name": "rally", "passed": True}],
+            }
+            if name == "chapter":
+                save.write_text("saved")
+                path = Path(options["--receipt-dir"]) / "chapter_receipt.json"
+                data.update(
+                    chapter_progression={"score": 42},
+                    negative_twin={"locked_gate_blocks": 1},
+                    museum_isolation={"checkpoint_file_identical": True},
+                )
+                replay = {"input_transitions": [1], "total_physics_frames": 60}
+                path.with_name("chapter_replay.json").write_text(json.dumps(replay))
+            elif name == "reopen":
+                self.assertEqual(save.read_text(), "saved")
+                path = Path(options["--reopen-out"])
+                data["continue_campaign"] = {"resumed_score": 42}
+            else:
+                path = Path(options["--receipt-out"])
+                data["devices"] = {"p1_initial": 4}
+            if name == "chapter" and self.broken is not None:
+                if self.broken == "missing":
+                    stdout.write(text.encode())
+                    return
+                if self.broken == "invalid JSON":
+                    path.write_text("{")
+                    stdout.write(text.encode())
+                    return
+                if self.broken == "empty save":
+                    save.write_bytes(b"")
+                else:
+                    data.update(self.broken)
+            path.write_text(json.dumps(data))
+        stdout.write(self.logs.get(name, text).encode())
+
+    def test_complete_and_isolated(self):
+        self.assertEqual(playthrough.main(self.args), 0)
+        self.assertFalse(self.work.exists())
+        self.assertEqual(self.runner.call_count, 10)
+        self.assertEqual(len(set(self.saves.values())), 8)
+        report = json.loads((self.out / "report.json").read_text())
+        self.assertTrue(report["passed"])
+        self.assertEqual(report["checks_passed"], 8)
+        self.assertEqual(report["results"]["chapter"]["progression"]["score"], 42)
+        self.assertEqual(report["results"]["cup"]["actions"], ["rally"])
+        self.assertEqual(
+            report["results"]["reentry"]["receipt"], "reentry_receipt.json"
+        )
+
+    def test_missing_and_inconsistent_receipts(self):
+        for broken in (
+            "missing",
+            "invalid JSON",
+            "empty save",
+            {"passed": False},
+            {"checks_total": 0},
+            {"checks_passed": 0},
+            {"checks_passed": True},
+            {"checks": [{"passed": False}]},
+        ):
+            with self.subTest(broken=broken):
+                self.broken = broken
+                self.assertEqual(playthrough.main(self.args[:2]), 1)
+        for report in (self.root / "builds").glob("*/report.json"):
+            results = json.loads(report.read_text())["results"]
+            self.assertIn("skipped", results["reopen"])
+            self.assertTrue(results["delivery"]["passed"])
+
+    def test_log_errors_and_missing_markers(self):
+        self.logs = {
+            "original": "",
+            "cup": "SCRIPT ERROR: x\n[CUP-VERIFY] ALL CHECKS PASSED",
+            "smoke": "[SMOKE] ALL SYSTEMS GREEN!",
+            "reentry": "[CUP-VERIFY] ALL CHECKS PASSED",
+            "silverback": "[SILVERBACK] FAIL test\n[SILVERBACK] ALL CHECKS PASSED",
+        }
+        self.assertEqual(playthrough.main(self.args), 1)
+        report = json.loads((self.out / "report.json").read_text())
+        self.assertFalse(report["passed"])
+        for name in self.logs:
+            self.assertIn("error", report["results"][name])
+
+    def test_import_timeout_and_stale_output(self):
+        self.runner.side_effect = subprocess.TimeoutExpired("godot", 180)
+        self.assertEqual(playthrough.main(self.args), 1)
+        with self.assertRaises(SystemExit):
+            playthrough.main(self.args)
+        self.assertEqual(self.runner.call_count, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

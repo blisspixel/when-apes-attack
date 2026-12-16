@@ -23,6 +23,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Select native desktop rehearsals
         id: changes
@@ -41,6 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m py_compile scripts/*.py
+          python3 -m unittest scripts.test_playthrough
           for script in scripts/*.sh; do bash -n "$script"; done
 
       - name: Verify required archive, assets, presets, scripts, and docs
@@ -101,24 +103,12 @@ jobs:
           ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
             --headless --audio-driver Dummy --path game --import
 
-      - name: Verify original mode and Special Delivery
+      - name: Run isolated automated playthroughs and record outcomes
         run: |
           set -euo pipefail
-          mkdir -p /tmp/ci-receipts
-          godot=~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64
-          "$godot" --headless --audio-driver Dummy --path game \
-            --script ../scripts/verify_original.gd --fixed-fps 60 -- --seed=20000728 \
-            --save-path=/tmp/ci-receipts/original-test.cfg 2>&1 | tee /tmp/ci-receipts/original.log
-          grep -Fq '[ORIGINAL-VERIFY] ALL CHECKS PASSED' /tmp/ci-receipts/original.log
-          "$godot" --headless --audio-driver Dummy --path game -- --verify-delivery \
-            --receipt-out=/tmp/ci-receipts/delivery_receipt.json \
-            --save-path=/tmp/ci-receipts/delivery.cfg 2>&1 | tee /tmp/ci-receipts/delivery.log
-          grep -Fq '[DELIVERY-VERIFY] ALL CHECKS PASSED' /tmp/ci-receipts/delivery.log
-          test -s /tmp/ci-receipts/delivery_receipt.json
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script|ObjectDB instances were leaked' \
-            /tmp/ci-receipts/{original,delivery}.log; then
-            exit 1
-          fi
+          python3 scripts/playthrough.py \
+            --godot ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+            --out /tmp/ci-receipts/playthrough
 
       - name: Run 6-Act + Boss + 2P Co-Op + Andrew Mode + 2000 OG Boot Smoke Check
         run: |
@@ -195,6 +185,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Cache Godot 4.7.2 Linux binary
         uses: actions/cache@v6
@@ -249,11 +241,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [windows, macos]
-    runs-on: ${{ matrix.platform }}-latest
+        include:
+          - platform: windows
+            runner: windows-latest
+          - platform: macos
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'

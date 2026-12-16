@@ -1,6 +1,11 @@
 # Godot 4
 game/.godot/
 game/builds/
+game/receipts/
+game/original-test.cfg
+rehearsal/
+.godot-downloads/
+.coverage
 builds/
 *.translation
 

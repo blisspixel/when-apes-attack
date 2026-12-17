@@ -91,6 +91,10 @@ func _on_weapon_changed(_w: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if (_pause_panel.visible and event is InputEventJoypadButton
+			and event.pressed and event.button_index == JOY_BUTTON_B):
+		get_viewport().set_input_as_handled()
+		resume_pressed.emit()
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.is_action_pressed("pause_game"):
 			get_viewport().set_input_as_handled()
@@ -354,7 +358,7 @@ func _build_shop_overlay() -> void:
 	btn_row.add_theme_constant_override("separation", 16)
 	vb.add_child(btn_row)
 
-	var heal_btn := _make_button("PATCH WHEELCHAIR (+40 HP · 3 BANANAS)", Color(0.25, 1.0, 0.35))
+	var heal_btn := _make_button("PATCH WHEELCHAIR (+40 HP · 3 BANANAS)")
 	heal_btn.pressed.connect(func() -> void:
 		var needs_heal := (GameData.health < GameData.max_health) or (GameData.coop_mode and GameData.p2_health < GameData.max_health)
 		if GameData.bananas >= 3 and needs_heal:
@@ -368,7 +372,7 @@ func _build_shop_overlay() -> void:
 	)
 	btn_row.add_child(heal_btn)
 
-	var next_btn := _make_button("LAUNCH NEXT ACT >>>", Color(0.0, 0.95, 1.0))
+	var next_btn := _make_button("LAUNCH NEXT ACT >>>")
 	next_btn.name = "ShopNextBtn"
 	next_btn.pressed.connect(func() -> void:
 		_shop_panel.visible = false
@@ -401,11 +405,11 @@ func _build_pause_overlay() -> void:
 	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	vb.add_child(img)
 
-	_pause_actor_lbl = _make_label("PAUSED", 18, Color(0.0, 0.96, 1.0))
+	_pause_actor_lbl = _make_label("PAUSED", 18, Color("#fff7dc"))
 	_pause_actor_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_pause_actor_lbl)
 
-	_pause_seats_lbl = _make_label("P1: KEYBOARD", 13, Color(1.0, 0.9, 0.25))
+	_pause_seats_lbl = _make_label("P1: KEYBOARD", 15, Color("#b5c0d5"))
 	_pause_seats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_pause_seats_lbl)
 
@@ -414,17 +418,17 @@ func _build_pause_overlay() -> void:
 	row.add_theme_constant_override("separation", 12)
 	vb.add_child(row)
 
-	_pause_resume_btn = _make_button("RESUME (P / START)", Color(0.25, 1.0, 0.35))
+	_pause_resume_btn = _make_button("RESUME (P / START)")
 	_pause_resume_btn.name = "PauseResumeBtn"
 	_pause_resume_btn.pressed.connect(func() -> void: resume_pressed.emit())
 	row.add_child(_pause_resume_btn)
 
-	var b_rst := _make_button("RESTART STAGE", Color(1.0, 0.85, 0.15))
+	var b_rst := _make_button("RESTART STAGE")
 	b_rst.name = "PauseRestartBtn"
 	b_rst.pressed.connect(func() -> void: restart_pressed.emit())
 	row.add_child(b_rst)
 
-	_pause_menu_btn = _make_button("MAIN MENU", Color(1.0, 0.3, 0.5))
+	_pause_menu_btn = _make_button(_menu_destination())
 	_pause_menu_btn.name = "PauseMenuBtn"
 	_pause_menu_btn.pressed.connect(func() -> void: menu_pressed.emit())
 	row.add_child(_pause_menu_btn)
@@ -490,12 +494,12 @@ func _build_disconnect_overlay() -> void:
 	row.add_theme_constant_override("separation", 14)
 	vb.add_child(row)
 
-	_disconnect_kb_btn = _make_button("CONTINUE ON KEYBOARD", Color(0.25, 1.0, 0.35))
+	_disconnect_kb_btn = _make_button("CONTINUE ON KEYBOARD")
 	_disconnect_kb_btn.name = "DisconnectKeyboardBtn"
 	_disconnect_kb_btn.pressed.connect(func() -> void: disconnect_continue_keyboard_pressed.emit())
 	row.add_child(_disconnect_kb_btn)
 
-	var b_mnu := _make_button("MAIN MENU", Color(1.0, 0.3, 0.5))
+	var b_mnu := _make_button(_menu_destination())
 	b_mnu.name = "DisconnectMenuBtn"
 	b_mnu.pressed.connect(func() -> void: menu_pressed.emit())
 	row.add_child(b_mnu)
@@ -518,6 +522,7 @@ func _build_gameover_overlay() -> void:
 	center.add_child(vb)
 
 	var img := TextureRect.new()
+	img.name = "GameOverArt"
 	img.texture = load("res://assets/bg/gameover.png")
 	img.custom_minimum_size = Vector2(440, 300)
 	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -533,12 +538,15 @@ func _build_gameover_overlay() -> void:
 	row.add_theme_constant_override("separation", 14)
 	vb.add_child(row)
 
-	var b_try := _make_button("TRY AGAIN", Color(0.25, 1.0, 0.35))
+	var b_try := _make_button("TRY AGAIN")
 	b_try.name = "GameOverTryBtn"
-	b_try.pressed.connect(func() -> void: restart_pressed.emit())
+	b_try.pressed.connect(func() -> void:
+		_gameover_panel.hide()
+		restart_pressed.emit()
+	)
 	row.add_child(b_try)
 
-	var b_mnu := _make_button("MAIN MENU", Color(0.0, 0.9, 1.0))
+	var b_mnu := _make_button(_menu_destination())
 	b_mnu.pressed.connect(func() -> void: menu_pressed.emit())
 	row.add_child(b_mnu)
 
@@ -578,7 +586,7 @@ func _build_victory_overlay() -> void:
 	_victory_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_victory_stats)
 
-	var b_mnu := _make_button("RETURN TO TITLE", Color(0.0, 0.95, 1.0))
+	var b_mnu := _make_button("RETURN TO TITLE")
 	b_mnu.name = "VictoryMenuBtn"
 	b_mnu.pressed.connect(func() -> void: menu_pressed.emit())
 	vb.add_child(b_mnu)
@@ -678,7 +686,7 @@ func open_shop() -> void:
 			cvb.add_child(d)
 
 			var can_buy := GameData.bananas >= int(upg["cost"])
-			var btn := _make_button("BUY · %d BANANAS" % upg["cost"], upg["color"] if can_buy else Color(0.4, 0.4, 0.45))
+			var btn := _make_button("BUY · %d BANANAS" % upg["cost"])
 			btn.name = "ShopBuyBtn_%s" % str(upg["id"])
 			btn.disabled = not can_buy
 			var uid: String = upg["id"]
@@ -691,6 +699,7 @@ func open_shop() -> void:
 
 	var next_b := _shop_panel.find_child("ShopNextBtn", true, false) as Button
 	if next_b != null:
+		next_b.text = "RACE TO THE CITY" if GameData.stage_index == 1 else "LAUNCH NEXT ACT >>>"
 		next_b.grab_focus()
 		next_b.call_deferred("grab_focus")
 
@@ -853,7 +862,17 @@ func get_disconnect_feedback_text() -> String:
 	return _disconnect_feedback_lbl.text if _disconnect_feedback_lbl != null else ""
 
 
+func show_practice_clear() -> void:
+	_gameover_stats.text = "%s CLEARED   /   Practice score %d" % [
+		GameData.get_current_stage().code, GameData.score
+	]
+	_gameover_panel.find_child("GameOverArt", true, false).hide()
+	_gameover_panel.show()
+	_gameover_panel.find_child("GameOverTryBtn", true, false).grab_focus()
+
+
 func show_gameover() -> void:
+	_gameover_panel.find_child("GameOverArt", true, false).show()
 	_gameover_stats.text = "SCORE: %d   |   HIGH SCORE: %d   |   APES BLASTED: %d" % [GameData.score, GameData.high_score, GameData.total_kills]
 	_gameover_panel.visible = true
 	var b := _gameover_panel.find_child("GameOverTryBtn", true, false) as Button
@@ -938,31 +957,11 @@ func _make_bar(fill_col: Color, h: int) -> ProgressBar:
 	return pb
 
 
-func _make_button(txt: String, accent: Color) -> Button:
-	var b := Button.new()
-	b.text = txt
-	b.add_theme_font_size_override("font_size", 14)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.12, 0.15, 0.26)
-	sb.border_width_left = 2
-	sb.border_width_right = 2
-	sb.border_width_top = 2
-	sb.border_width_bottom = 2
-	sb.border_color = accent
-	sb.corner_radius_top_left = 6
-	sb.corner_radius_top_right = 6
-	sb.corner_radius_bottom_left = 6
-	sb.corner_radius_bottom_right = 6
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	b.add_theme_stylebox_override("normal", sb)
-	var hb := sb.duplicate() as StyleBoxFlat
-	hb.bg_color = Color(accent.r * 0.35, accent.g * 0.35, accent.b * 0.35, 0.95)
-	b.add_theme_stylebox_override("hover", hb)
-	var fb := hb.duplicate() as StyleBoxFlat
-	fb.border_color = Color.WHITE
-	b.add_theme_stylebox_override("focus", fb)
-	return b
+func _menu_destination() -> String:
+	if GameData.practice_mode:
+		return "STAGE PRACTICE"
+	return "ARCADE" if GameData.endless_mode else "MAIN MENU"
+
+
+func _make_button(txt: String) -> Button:
+	return preload("res://scripts/ui/menu_style.gd").button(txt, 15, true)

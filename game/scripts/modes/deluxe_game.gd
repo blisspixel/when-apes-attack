@@ -6,6 +6,7 @@ extends Node2D
 ## "DOG POOP MAKES ME CRY" Easter egg sign, Orbital Banana Elevator, and the Final Act (Act 6) KING BANANALATOR Boss!
 
 signal return_to_menu
+signal road_requested
 
 var _stage: Dictionary
 var _world_draw: Node2D
@@ -202,7 +203,7 @@ func _restart_stage() -> void:
 	_game_over = false
 	SeatInput.cancel_disconnect_prompt()
 	_hud.hide_disconnect_prompt()
-	if GameData.lives <= 0:
+	if GameData.lives <= 0 or GameData.practice_mode:
 		GameData.reset_run(GameData.stage_index, GameData.endless_mode, GameData.coop_mode)
 	_load_stage(GameData.stage_index)
 
@@ -217,6 +218,10 @@ func _go_menu() -> void:
 
 func _on_shop_continue() -> void:
 	get_tree().paused = false
+	if GameData.stage_index == 1 and not GameData.endless_mode and not GameData.practice_mode:
+		GameData.save_campaign_checkpoint(true)
+		road_requested.emit()
+		return
 	GameData.stage_index += 1
 	if GameData.stage_index >= GameData.STAGES.size():
 		GameData.stage_index = 0
@@ -262,7 +267,10 @@ func _load_stage(idx: int) -> void:
 		GameData.save_campaign_checkpoint()
 
 	# Play MS-Paint-Punk Comic Cutscenes on key story acts (defer stage intro card until cutscene finishes!)
-	var plays_cutscene := (not _suppress_cutscenes) and (not GameData.endless_mode) and (idx == 0 or idx == 3)
+	var plays_cutscene := (
+		not GameData.practice_mode and not _suppress_cutscenes
+		and not GameData.endless_mode and (idx == 0 or idx == 3)
+	)
 	if plays_cutscene:
 		_pending_stage_intro = true
 		_hud.hide_stage_intro()
@@ -733,12 +741,18 @@ func _complete_stage() -> void:
 	if not GameData.endless_mode:
 		GameData.mark_stage_cleared(GameData.stage_index)
 	AudioEngine.play_synth("unlock", 1.0, 1.15, -2.0)
-	_hud.open_shop()
+	if GameData.practice_mode:
+		_hud.show_practice_clear()
+	else:
+		_hud.open_shop()
 	SeatInput.clear_all_states()
 	_sync_input_context()
 
 
 func _on_boss_defeated(_pos: Vector2) -> void:
+	if GameData.practice_mode:
+		_complete_stage()
+		return
 	_stage_cleared = true
 	if not GameData.endless_mode:
 		GameData.mark_stage_cleared(GameData.stage_index)

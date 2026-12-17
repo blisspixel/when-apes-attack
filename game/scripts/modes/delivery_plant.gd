@@ -286,10 +286,4 @@ func _results() -> void:
 	_label(480, 277 - extra, info, 21, MINT, _hud)
 	if game.coop_mode:
 		_team_credits()
-	var choices: Array = game.choices()
-	for i in choices.size():
-		var x: float = 480 + (i - (choices.size() - 1) * 0.5) * 166
-		var active: bool = game.selected == i
-		_hud.draw_rect(Rect2(x - 73, 308 + extra, 146, 43), GOLD if active else PIPE)
-		_label(x, 337 + extra, choices[i], 18, INK if active else MILK, _hud)
 	_label(480, 378 + extra, "Left / Right     Select with A or Enter", 14, MILK, _hud)

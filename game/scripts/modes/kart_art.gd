@@ -1,0 +1,169 @@
+extends RefCounted
+
+## The same six silhouettes are seen from the front in the pits and from
+## behind on the road. Coordinates are relative to the rear axle's footprint.
+const NAMES := ["Frodo", "Turbo", "Pip", "Dot", "Lou", "Bananalator"]
+const COLORS := [
+	Color("ff4446"),
+	Color("0edccc"),
+	Color("4e95ff"),
+	Color("ff833b"),
+	Color("90dc47"),
+	Color("ba79ff")
+]
+const INK := Color("171329")
+const GOLD := Color("ffcc28")
+const CREAM := Color("fff6d2")
+const FUR := [
+	Color("8d472f"),
+	Color("168b98"),
+	Color("9c4b23"),
+	Color("dc722c"),
+	Color("526282"),
+	Color("55335c")
+]
+
+
+static func disc(c: CanvasItem, at: Vector2, radius: float, shade: Color) -> void:
+	c.draw_circle(at, radius + 4, INK)
+	c.draw_circle(at, radius, shade)
+
+
+static func _shape(c: CanvasItem, path: Array, shade: Color) -> void:
+	c.draw_colored_polygon(PackedVector2Array(path), shade)
+	path.append(path.front())
+	c.draw_polyline(PackedVector2Array(path), INK, 4.0, true)
+
+
+static func pilot(c: CanvasItem, id: int, front: bool) -> void:
+	var fur: Color = FUR[id]
+	var radius := 36 if id < 4 else 41
+	var skin := Color("ffc37c") if id != 5 else Color("e298a0")
+	for side in [-1, 1]:
+		var ear := Vector2(side * radius, -4)
+		disc(c, ear, 14 if id >= 2 else 8, fur)
+		c.draw_circle(ear, 8 if id >= 2 else 5, skin)
+	disc(c, Vector2(0, -9), radius, fur)
+	c.draw_arc(Vector2(0, -9), radius - 6, 3.45, 4.75, 12, fur.lightened(0.35), 5)
+	if front:
+		for side in [-1, 1]:
+			c.draw_circle(Vector2(side * 12, -10), 18, skin)
+			if id != 1:
+				c.draw_circle(Vector2(side * 12, -8), 10, CREAM)
+				c.draw_circle(Vector2(side * 10, -7), 6, INK)
+				c.draw_circle(Vector2(side * 10 - 2, -9), 2, Color.WHITE)
+				c.draw_line(Vector2(side * 22, -21), Vector2(side * 5, -17), INK, 5)
+		c.draw_circle(Vector2(0, 13), 21, skin)
+		if id >= 2:
+			c.draw_circle(Vector2(-4, 4), 2, INK)
+			c.draw_circle(Vector2(4, 4), 2, INK)
+		c.draw_arc(Vector2(-1, 6), 16, 0.35, 2.55, 12, INK, 7, true)
+		c.draw_arc(Vector2(-1, 6), 16, 0.51, 2.4, 12, CREAM, 3, true)
+	match id:
+		0:
+			_shape(
+				c,
+				[
+					Vector2(-36, -19),
+					Vector2(-40, -45),
+					Vector2(-17, -38),
+					Vector2(-22, -57),
+					Vector2(4, -42),
+					Vector2(29, -49),
+					Vector2(36, -22),
+					Vector2(14, -28),
+					Vector2(0, -18),
+					Vector2(-6, -27)
+				],
+				fur
+			)
+		1:
+			c.draw_arc(Vector2(0, -8), 31, PI, TAU, 18, COLORS[1], 12)
+			c.draw_rect(Rect2(-34, -24, 68, 25), INK)
+			c.draw_rect(Rect2(-28, -19, 56, 13), Color("56d5ff") if front else GOLD)
+			c.draw_line(Vector2(-21, -7), Vector2(-10, -19), CREAM, 5)
+		2:
+			c.draw_arc(Vector2(0, -16), 23, PI, TAU, 16, COLORS[0], 37)
+			c.draw_line(Vector2(-43, -20), Vector2(57, -20), INK, 12)
+			c.draw_line(Vector2(-40, -21), Vector2(53, -21), COLORS[0], 6)
+			disc(c, Vector2(-2, -53), 5, GOLD)
+		3:
+			c.draw_line(Vector2(-39, -24), Vector2(39, -24), GOLD, 12)
+			for x in [-16, 16]:
+				disc(c, Vector2(x, -33), 14, COLORS[1])
+				c.draw_circle(Vector2(x - 4, -37), 5, CREAM)
+		4:
+			c.draw_arc(Vector2(0, -18), 24, PI, TAU, 16, GOLD, 41)
+			c.draw_rect(Rect2(-48, -28, 96, 12), INK)
+			c.draw_rect(Rect2(-45, -28, 90, 8), GOLD)
+			c.draw_rect(Rect2(-8, -62, 16, 28), Color("ed8b21"))
+		5:
+			_shape(
+				c,
+				[
+					Vector2(-35, -29),
+					Vector2(-43, -69),
+					Vector2(-17, -47),
+					Vector2(-2, -80),
+					Vector2(17, -49),
+					Vector2(42, -68),
+					Vector2(33, -29)
+				],
+				GOLD
+			)
+			disc(c, Vector2(0, -44), 7, COLORS[0])
+
+
+static func kart(
+	c: CanvasItem, transform: Transform2D, id: int, front := false, boost := false
+) -> void:
+	c.draw_set_transform_matrix(transform)
+	var paint: Color = COLORS[id]
+	var wheel := 60 if id < 2 else 42
+	for side in [-1, 1]:
+		var x: int = side * 57
+		c.draw_rect(Rect2(x - 16, -wheel, 32, wheel), INK)
+		for j in 3:
+			c.draw_line(
+				Vector2(x - 11, j * 10 - 34), Vector2(x + 10, j * 10 - 30), Color("4b4b63"), 5
+			)
+		if id < 2:
+			c.draw_rect(Rect2(x - 6, -wheel + 4, 11, wheel - 9), paint)
+	c.draw_rect(Rect2(-44, -70, 88, 48), INK)
+	c.draw_rect(Rect2(-37, -66, 74, 48), paint)
+	c.draw_set_transform_matrix(transform.translated_local(Vector2(0, -87)))
+	pilot(c, id, front)
+	c.draw_set_transform_matrix(transform)
+	for side in [-1, 1]:
+		disc(c, Vector2(side * 39, -51), 11, paint)
+	_shape(c, [Vector2(-55, -43), Vector2(55, -43), Vector2(47, -5), Vector2(-47, -5)], paint)
+	c.draw_line(Vector2(-49, -36), Vector2(49, -36), paint.lightened(0.52), 6)
+	c.draw_rect(Rect2(-53, -15, 106, 11), INK)
+	c.draw_rect(Rect2(-49, -13, 98, 5), Color("b1bfd1"))
+	if id == 1 and not front:
+		c.draw_rect(Rect2(-24, -57, 48, 40), INK)
+		c.draw_rect(Rect2(-20, -53, 40, 33), GOLD)
+		c.draw_line(Vector2(-20, -52), Vector2(0, -33), INK, 3)
+		c.draw_line(Vector2(0, -33), Vector2(20, -52), INK, 3)
+	else:
+		disc(c, Vector2(0, -28), 14, CREAM)
+		c.draw_string(
+			ThemeDB.fallback_font,
+			Vector2(-14, -21),
+			str(id + 1),
+			HORIZONTAL_ALIGNMENT_CENTER,
+			28,
+			19,
+			INK
+		)
+	for side in [-1, 1]:
+		var light := Vector2(side * 36, -24)
+		disc(c, light, 8, CREAM if front else Color("ff4724"))
+		if boost:
+			_shape(
+				c,
+				[light + Vector2(-11, 0), light + Vector2(0, 56), light + Vector2(11, 0)],
+				Color("14e9ff")
+			)
+			c.draw_line(light, light + Vector2(0, 24), CREAM, 9)
+	c.draw_set_transform(Vector2.ZERO, 0)

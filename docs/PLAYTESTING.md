@@ -11,21 +11,28 @@ On Windows use the full path to the Godot console executable or `--godot godot_c
 
 The runner imports a temporary project, redirects the user profile, gives each test a scratch save, runs at 60 fixed frames per second and removes the temporary project. Only chapter and reopen share a save. A missing marker, engine error, timeout or invalid receipt fails the run. Inspect `report.json`, the per-suite logs, `chapter/chapter_replay.json` and `reentry_receipt.json`. The command outputs a nonzero status on failure.
 
-## What the 0.5.0 checks do
+## What the source checks do
 
 | Run | Checks | Evidence and limits |
 | --- | ---: | --- |
 | Smoke | Separate | Starts all six acts and exercises the boss, local co-op, secret and camp scene. No later-act completion claim. |
 | Original | 27 | Titles, inputs, early level progression, death, restart and isolation. Source comparison still matters. |
 | Silverback | 8 | A controlled encounter with a real return and second rider's wheelie. Also tests timeout and normal damage. |
-| Chapter | 18 | A failed gate attempt, actual Act 1 progression, shop, save and Original visit. Captures the input sequence. |
+| Menu | 62 | Keyboard and pointer navigation, practice retry and return, confirmation, settings, backup recovery, driver select, item counters, benchmark route and timing math. Fixtures trigger practice clear and the forest shop. Continue reopens on the road and a complete race reaches Act 3. |
+| Chapter | 19 | A failed gate attempt, actual Act 1 progression, shop, save, Original visit and return from Act 1 practice with the same save bytes. Captures the input sequence. |
 | Reopen | 7 | A separate process checks the save, Continue focus, unlocked stages and Original isolation. |
 | Co-op | 38 | Both controller seats, an unrelated pad, pause, replacement, one-pad choice and keyboard. |
 | Special Delivery | 38 | Two routes, power, assisted delivery, credit, a spill, retry and reconnection. |
 | Last Tree Cup | 34 | A full solo win with a lob, drive and hover. Two-pad rally and controlled landings for scoring, rebound and rematch. |
-| Re-Entry | 26 | Two complete descents, brake, steering, hops, time, retry and unchanged save. |
+| Canopy Rally | 35 | Two complete time trials followed by a two-player race with a simulated controller and keyboard, a parcel, independent inputs, pause, rematch and unchanged save. |
 
-There are **196 assertions** in the source run. Native packages run the smoke check and the last six suites, **161 assertions**, plus missing-data and archive checks. These are counts of checks. Code coverage is a separate measurement. A local trace on a temporary copy recorded 1,295 of 1,345 statement lines across the eight new Arcade scripts (96.3%). The trace marks parsed GDScript statements when executed. It excludes the rest of the project and does not measure branch coverage. The Python runner reached 98% line coverage in its unit tests.
+There are **268 assertions** in the source run. Native packages run the smoke check and the last six suites, **171 assertions**, plus missing-data and archive checks. In a temporary instrumented copy, the source tests executed 1,330 of 1,393 changed GDScript statement lines in game code (95.5%). This measure excludes verifier code, unchanged lines and branch coverage. The Python runner reached 98% line coverage in its unit tests.
+
+### Benchmark checks
+
+The headless menu test checks the automatic line, rerun, cancel and known frame intervals. It expects 19 rings and no bumps in about 31.38 seconds of simulation. Fixed FPS and headless runs do not measure display performance.
+
+For a real run, open Arcade and select Benchmark next to Time trial. Check that the two-second warmup is excluded. Timing uses the monotonic clock between successive Godot post-draw signals. The report divides the number of intervals by their total duration, uses the nearest rank for the 99th percentile and counts intervals above 1/60 second. It measures application frame pacing, including CPU work and waits. Keep window size, focus, display mode and CRT settings fixed. Check VSync restoration after completion and cancellation.
 
 ### A tuning check that can fail
 

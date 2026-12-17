@@ -8,13 +8,13 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week. A gr
 
 [Roadmap and GitHub issues](docs/ROADMAP.md) · [Game direction](docs/GAME_DESIGN_2026.md) · [Research and playtests](docs/DESIGN_RESEARCH.md) · [Camp archive](docs/ARCHIVE_2000_ANALYSIS.md) · [Studio review and next levels](docs/STUDIO_REVIEW.md)
 
-![Current title menu with the July 2000 poster and separate campaign, arcade and museum choices](docs/screenshots/01-title-menu.png)
+![Title menu with Campaign selected beside the modern cover](docs/screenshots/01-title-menu.png)
 
 ## Play
 
-**[Download the latest release](https://github.com/blisspixel/when-apes-attack/releases/latest)**. Version 0.5.0 adds the relay, court, downhill time trial, a new opening comic and the Silverback reversal. Choose the archive for your system. The Windows build is unsigned and the Mac build uses an ad hoc signature without notarization. See [verification and launch guidance](docs/RELEASE_REHEARSAL.md) before opening a download.
+**[Download the latest release](https://github.com/blisspixel/when-apes-attack/releases/latest)**. Version 0.6.0 adds Canopy Rally, split-screen kart racing, a redesigned title menu, Stage Practice and a benchmark. Choose the archive for your system. The Windows build is unsigned and the Mac build uses an ad hoc signature without notarization. See [verification and launch guidance](docs/RELEASE_REHEARSAL.md) before opening a download.
 
-| System | From an extracted candidate | From source with Godot 4.7.2 |
+| System | From an extracted release | From source with Godot 4.7.2 |
 | --- | --- | --- |
 | Windows x86_64 | Open `play-windows.bat` with the EXE and PCK together | Double-click `play.bat` or `open-editor.bat` |
 | macOS, Apple silicon or Intel | Open `When Apes Attack.app` or use `play-macos.command` | Open `game/project.godot` in Godot and press F5 |
@@ -30,20 +30,50 @@ For a new source checkout, run `godot --headless --path game --import` first or 
 | **Campaign** | 1 or 2 local | Roll from the crash site through six acts of Simia-9. Parry thrown bananas, find five logs, buy chair upgrades and face King Bananalator in low gravity. |
 | **Arcade / Special Delivery** | 1 or 2 local | Get three boxes to the lit docks. Shoot a crowned banana back to power the express belt. Missed it? Drop down, wheelie or hover over the spill, then jump back up. |
 | **Arcade / The Last Tree Cup** | 1 or 2 local rivals | Lob on contact, wheelie to drive deep or hover to drop short. Aim for three marked stripes solo. In versus, each point plants a springy sapling on the other side. First to three wins. |
-| **Arcade / Re-Entry** | 1 | Steer down 1,800 metres of orbital highway in under 42 seconds. Chain rings, ride the blue strips, brake or hop over cargo. |
+| **Arcade / Canopy Rally** | 1 or 2 local rivals | Pick one of six drivers and three roads. Race a field of six solo or on split screen. |
+| **Arcade / Time trial** | 1 | Beat the last post over 1,800 m in under 42 seconds. Chain rings, ride the blue strips and hop cargo. |
 | **Arcade / Endless Horde** | 1 or 2 local | Hold the Banana Plant floor for as long as you can. No exit objective. |
+| **Arcade / Benchmark** | Automatic | Watch Frodo take the ring line and measure frame times on this machine. |
+| **Stage Practice** | 1 | Jump into any of the six acts, retry it or choose another. Your campaign and records stay intact. |
 
-A fresh profile highlights Campaign. Continue gets focus when there is an Act 2 or later checkpoint. Highlight **Play Original** to see the July 2000 poster, then select it to open the camp game. Both games are on the main menu.
+**Upgrading from 0.5.0?** Existing campaign checkpoints still work. Use Stage Practice to revisit an act without replacing Continue.
+
+A fresh profile highlights **Campaign**. **Continue** appears first from Act 2 onward and resumes solo. Starting a new solo or couch campaign then asks before replacing the checkpoint. Highlight **Play Original** to see the July 2000 poster, then select it to open the camp game.
+
+Move with the arrows, D-pad or mouse. Choose with Enter, A or a click. Esc or B goes back. In Arcade, move up or down to choose a game and left or right to choose how to play. **Controls** shows the modern layouts. **Camp Credits** shows the crew and the original controls.
 
 In Campaign, send a banana back at the Palm-Cannon Silverback. When the red ring pops out, either rider has 1.5 seconds to wheelie in and steal it. Ordinary damage still works. The new comics advance with Space, A or click. Esc or B skips them.
 
-Special Delivery, the Cup and Re-Entry leave campaign progress alone. Relay scores and downhill times last until you exit that mode. Continue resumes solo. **Stage Select can replace the campaign checkpoint.** Online play and a full rebuild of the six acts are [future work](docs/ROADMAP.md).
+Special Delivery, the Cup and Arcade races leave campaign progress alone. Relay scores and trial times last until you exit that mode. Online play and a full rebuild of the six acts are [future work](docs/ROADMAP.md).
+
+### Canopy Rally
+
+After the Act 2 shop, take the apes' freight road from the forest through the market to Neo-Simian City. The race gets its own Continue point. Finish anywhere to enter Act 3. The best human finish earns 30, 20 or 10 bananas for first, second or third, paid once when you leave for the city.
+
+In **Arcade**, choose **1P race** or **2P race**. Pick Royal Freight Road to learn the turns, Pip's Market Run for the gold service lanes or Night Shift Express for jumps over full rows of cargo. Choose a driver each. Frodo and Dot accelerate quickly, Turbo and Lou get longer boosts, and Pip and Bananalator steer more sharply.
+
+| Action | Player 1 | Player 2 | Controller |
+| --- | --- | --- | --- |
+| Steer | A / D | J / L | Stick or D-pad |
+| Start or jump | Space | I | A |
+| Brake or drift while turning | S | K | B |
+| Use a parcel | Shift | O | LB |
+
+Acceleration is automatic. Follow close behind another kart for a slipstream, release a drift when the sparks turn blue, or line up a ramp to clear cargo. Try the gold service lanes for a faster line. A battery gives a burst of speed. A coconut targets the next racer ahead. A shield absorbs one hit.
+
+### Take the benchmark for a spin
+
+Choose **Arcade**, move down to **Time trial**, then right to **Benchmark**. After a two-second warmup, Frodo drives the same 1,800 m route each time. The [results screen](docs/screenshots/13-benchmark.png) shows average FPS, the 99th percentile frame time and how many frames took longer than the 60 Hz budget. Select **Run again** to compare runs, or press Esc or B to return to Arcade.
+
+The game requests VSync off for the run and restores the prior setting on finish or exit. Use the same window size and CRT setting for comparisons. The numbers describe this time trial. Other modes have different workloads.
 
 | Arcade selection | Special Delivery |
 | --- | --- |
 | ![Arcade menu and the new illustration](docs/screenshots/07-arcade.png) | ![Powered belt carrying Frodo and his parcel across the factory](docs/screenshots/08-special-delivery.png) |
-| **Downhill from orbit** | **The Last Tree Cup** |
-| ![Re-Entry descending toward the planet from behind the chair](docs/screenshots/11-reentry.png) | ![Two rivals and the lunar garden](docs/screenshots/09-last-tree-cup.png) |
+| **Choose a driver** | **Split-screen rally** |
+| ![The six couriers and apes](docs/screenshots/14-drivers.png) | ![Two drivers on Royal Freight Road](docs/screenshots/15-rally.png) |
+| **Royal Freight Road time trial** | **The Last Tree Cup** |
+| ![Racing the last post along the forest road](docs/screenshots/11-reentry.png) | ![Two rivals and the lunar garden](docs/screenshots/09-last-tree-cup.png) |
 | **The new opening comic** | **The July 2000 menu poster** |
 | ![A delivery error](docs/screenshots/10-crash-site.png) | ![Choosing Play Original restores the camp poster](docs/screenshots/12-play-original.png) |
 | **July 2000 recreation** | **Modern campaign** |
@@ -71,7 +101,7 @@ With one controller, choose its player when starting a two-player game. Two conn
 | Cycle team gear in Campaign or Horde | 1 to 4, Q / E or mouse wheel | RB / Y or X | Shared |
 | Pause | P or Esc | Start on either assigned pad | P or Esc |
 
-Press F11 or Alt+Enter for fullscreen. Settings include aim assist, vibration, screen shake, hitstop, CRT and audio. Try typing `andrew` on the main title. Original Mode, Special Delivery, the Cup and Re-Entry ignore it. In the Cup use Right Arrow or RT to serve. In Re-Entry press Space or A to start.
+Press F11 or Alt+Enter for fullscreen. Settings include aim assist, vibration, screen shake, hitstop, in-game CRT and separate music and effects levels. Use Left and Right to adjust levels. Try typing `andrew` on the main title. Original Mode, Special Delivery, the Cup and Canopy Rally ignore it. In the Cup use Right Arrow or RT to serve. In the time trial press Space or A to start.
 
 ## Verify from source
 
@@ -82,7 +112,7 @@ python scripts/playthrough.py --godot godot
 python -m unittest scripts.test_playthrough
 ```
 
-The first command imports a disposable copy, boots all six acts and exercises the original game, the Silverback, a real first chapter and checkpoint reopen, co-op and the three new arcade games. It writes a JSON summary, logs and receipts under `builds/playthrough-*`. The controls are simulated. The later campaign acts have smoke coverage. The [playtest plan](docs/DESIGN_RESEARCH.md#playtest-field-notes) covers human feedback.
+The first command imports a disposable copy, boots all six acts and exercises the original game, the Silverback, a real first chapter and checkpoint reopen, co-op, a split-screen race, the road checkpoint, the court, the relay, menu navigation, practice isolation and the automated benchmark route. It writes a JSON summary, logs and receipts under `builds/playthrough-*`. The controls are simulated. The later campaign acts have smoke coverage. The [playtest plan](docs/DESIGN_RESEARCH.md#playtest-field-notes) covers human feedback.
 
 More detail is in the [world reference](docs/LORE_AND_WORLD.md), [new artwork](docs/ART_DIRECTION.md), [optional sound pack](docs/AUDIO_AND_ELEVENLABS.md) and [release rehearsal](docs/RELEASE_REHEARSAL.md).
 

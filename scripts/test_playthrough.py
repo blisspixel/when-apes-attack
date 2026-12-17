@@ -108,11 +108,11 @@ class PlaythroughTest(unittest.TestCase):
     def test_complete_and_isolated(self):
         self.assertEqual(playthrough.main(self.args), 0)
         self.assertFalse(self.work.exists())
-        self.assertEqual(self.runner.call_count, 10)
-        self.assertEqual(len(set(self.saves.values())), 8)
+        self.assertEqual(self.runner.call_count, 11)
+        self.assertEqual(len(set(self.saves.values())), 9)
         report = json.loads((self.out / "report.json").read_text())
         self.assertTrue(report["passed"])
-        self.assertEqual(report["checks_passed"], 8)
+        self.assertEqual(report["checks_passed"], 9)
         self.assertEqual(report["results"]["chapter"]["progression"]["score"], 42)
         self.assertEqual(report["results"]["cup"]["actions"], ["rally"])
         self.assertEqual(

@@ -18,7 +18,7 @@ Frodo's escape pod breaks up over Planet Simia-9. His MK-IV Jumper survives. In 
 
 The Palm-Cannon Silverback guards the crash site. The Vine-Stalker Mecha-Chimp haunts the Deep Alien Forest. The Cyber-Ape Hover-Tank patrols Neo-Simian Future City. At the Banana Plant, Frodo wrecks three reactor cores and survives Bananalator 336 Overdrive. He gets past the Orbital Elevator Warden and defeats King Bananalator in the Space Banana Citadel. The elevator stage scrolls sideways. The [playable build's comics](../game/scripts/ui/cutscene_overlay.gd) show the King's guarantee, a salvage machine counting the people still inside a pod, Fig's complaint and the pause crew at last getting a break. The five field logs carry clues along the route. The Silverback's red ring can be stolen in a wheelie.
 
-[Special Delivery](../game/scripts/modes/special_delivery.gd) already lets one or two couriers move three parcels across the factory. The Cup and Re-Entry are playable as separate arcade games. **The full story below is the proposal for the [next campaign](GAME_DESIGN_2026.md).** It gives those boxes a destination and changes how the King loses his crown.
+[Special Delivery](../game/scripts/modes/special_delivery.gd) already lets one or two couriers move three parcels across the factory. The Cup lives in Arcade. Canopy Rally runs between the forest and the city, with extra roads and a full driver grid in Arcade. **The full story below is the proposal for the [next campaign](GAME_DESIGN_2026.md).** It gives those boxes a destination and changes how the King loses his crown.
 
 ## The royal guarantee
 
@@ -44,7 +44,7 @@ In the city, apartment doors still have the shapes of the trees people moved awa
 
 **Frodo** collects postmarks, tunes his wheels by ear and swears he has never taken a shortcut. His stamp album contains a pressed leaf from inside a clearly marked ventilation duct. All he needs to get back to Earth is the red ignition ring from his pod and a ship with a matching socket.
 
-**Turbo** ran dispatch. They drew the last map with a route back down from orbit. When the company canceled the service, Turbo folded that part underneath. In solo, Turbo sends corrections on a little strip of ticker paper. In co-op, the second courier rolls out the map from a square yellow pack. It keeps unfolding until it leaves the frame. A moment later the other end comes in.
+**Turbo** ran dispatch. They drew the last map with the old ground routes on it. When the company canceled the service, Turbo folded that part underneath. In solo, Turbo sends corrections on a little strip of ticker paper. In co-op, the second courier rolls out the map from a square yellow pack. It keeps unfolding until it leaves the frame. A moment later the other end comes in.
 
 **Dot, Lou and Pip** have been holding up PAUSE since July 2000. Dot, on the left, can throw a battery underhand without letting the sign dip. Lou, in the middle, keeps the shift clock. Pip, on the right, plays every away match of the Last Tree Cup. All three have standing tickets.
 
@@ -112,11 +112,13 @@ Alone, you're on Fig's planting crew. Hit the three stripes she marks out for yo
 
 Give the Cup its own afternoon, available to play without finishing the story. Pull the view back after the deciding point. On the bench under the tree, Dot and Lou have been leaning left and right together following the seed. The third seat holds Pip's lunch. The King turns up, quietly carrying one screw.
 
-## Re-Entry
+## Canopy Rally
 
-Turbo unfolds the map's bottom edge. The highway for returning empty mailbags runs downhill all the way from the orbital depot to the jungle. The official record for the trip is zero seconds. Ask the King how he timed it.
+Turbo unfolds the bottom of the map. The apes built Royal Freight Road to take bananas from the forest to Neo-Simian City. The King swears the road goes straight there. Pip knows every fruit stall along the way.
 
-The player has a more useful deadline. Beat the last post in 42 seconds. As the blue planet fills the horizon, those lights racing down the road turn out to be hundreds of tiny landing strips for delivery chairs. The next morning the clerk adds a column to the ledger for the time things actually arrived.
+A gold stripe on the shoulder means **POSTAL USE ONLY**. Dot gets there first. She holds up a parcel, points at the sign and takes the lane. By the time Lou reaches the tram stop, six drivers have discovered a sudden interest in the mail.
+
+The last post leaves in 42 seconds. On the time trial, look for the blue launch strips and follow the rings to the tooth-shaped tower.
 
 ## One last delivery
 

@@ -7,6 +7,7 @@ signal return_to_menu
 
 enum State { READY, LIVE, POINT, PAUSED, FINISHED }
 
+const Actions := preload("res://scripts/ui/arcade_actions.gd")
 const Rider = preload("res://scripts/modes/tree_cup_rider.gd")
 const Court = preload("res://scripts/modes/tree_cup_court.gd")
 const WIN := 3
@@ -33,7 +34,7 @@ var last_shot := ""
 var target_x: float = TARGETS[0]
 var banner := ""
 var clock := 0.0
-var selected := 0
+var _actions: Actions
 var trail: Array[Vector2] = []
 
 var _world: Node2D
@@ -60,6 +61,10 @@ func _ready() -> void:
 	SeatInput.seat_controller_reassigned.connect(_reconnect)
 	AudioEngine.play_music("jungle")
 	add_child(Court.new())
+	_actions = Actions.new(
+		281, _pause, _rematch, return_to_menu.emit, _reconnect, "Rematch"
+	)
+	add_child(_actions)
 	_rematch()
 
 
@@ -255,10 +260,10 @@ func _land() -> void:
 
 func _set_state(next: State) -> void:
 	state = next
-	selected = 0
 	var stopped := state in [State.PAUSED, State.FINISHED]
 	_world.process_mode = PROCESS_MODE_DISABLED if stopped else PROCESS_MODE_INHERIT
 	SeatInput.pause_overlay_active = stopped
+	_actions.update_choices(SeatInput.pause_overlay_active, state == State.FINISHED)
 	SeatInput.clear_all_states()
 
 
@@ -273,6 +278,7 @@ func _pause(_seat := -1) -> void:
 
 
 func _disconnect(_seat: int, _device: int) -> void:
+	_actions.hide()
 	_disconnect_paused = state not in [State.PAUSED, State.FINISHED]
 	if _disconnect_paused:
 		_resume_state = state
@@ -280,39 +286,6 @@ func _disconnect(_seat: int, _device: int) -> void:
 
 
 func _reconnect(_seat: int, _device: int) -> void:
+	_actions.update_choices(SeatInput.pause_overlay_active, state == State.FINISHED)
 	if _disconnect_paused:
 		_set_state(_resume_state)
-
-
-func choices() -> Array:
-	if state == State.FINISHED:
-		return ["REMATCH", "MENU"]
-	return ["RESUME", "REMATCH", "MENU"]
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo():
-		return
-	if SeatInput.reassign_mode:
-		if event.is_action_pressed("ui_accept"):
-			SeatInput.resolve_disconnect_continue_keyboard()
-			_reconnect(-1, -1)
-	elif event is InputEventKey and event.keycode in [KEY_ESCAPE, KEY_P]:
-		if state == State.FINISHED:
-			return_to_menu.emit()
-		else:
-			_pause()
-	elif state not in [State.PAUSED, State.FINISHED]:
-		return
-	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up"):
-		selected = posmod(selected - 1, choices().size())
-	elif event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
-		selected = posmod(selected + 1, choices().size())
-	elif event.is_action_pressed("ui_accept"):
-		match choices()[selected]:
-			"RESUME": _pause()
-			"REMATCH": _rematch()
-			"MENU": return_to_menu.emit()
-	else:
-		return
-	get_viewport().set_input_as_handled()

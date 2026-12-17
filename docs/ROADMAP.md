@@ -2,11 +2,18 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.5.0** builds on [v0.4.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.4.0). Campaign is the default. Play Original stays one selection away on the title. Three new arcade games are playable now. The rest of this plan is a series of decisions to test before replacing the working campaign.
+Version **0.6.0** builds on [v0.5.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.5.0). The next playtest compares a campaign drive with a split-screen rematch and checks the new menu from the couch.
 
 [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.6.0
+
+- [#16 Menu](https://github.com/blisspixel/when-apes-attack/issues/16) uses the crowned banana and one yellow selection shape. Play Original keeps the poster switch. Arcade now pairs each game with its options. Compare the menu at desktop and handheld sizes and check selection from the couch with a second person.
+- [#17 Continue](https://github.com/blisspixel/when-apes-attack/issues/17) separates Stage Practice from the saved campaign. New runs ask before replacing a resumable checkpoint. The chapter test now plays practice before the restart and Continue check.
+- [#14 Local multiplayer](https://github.com/blisspixel/when-apes-attack/issues/14) now includes Canopy Rally. The forest shop opens onto Royal Freight Road. Finish the delivery to get to Act 3. In Arcade, try the other two roads and the full driver roster.
+- **Arcade / Benchmark** drives the same route for frame-time comparisons. Use it alongside the two-player performance checks below.
 
 ## What the review changed
 
@@ -28,7 +35,8 @@ The game now opens on new cover art. Choosing Play Original restores the camp po
 | --- | --- | --- |
 | Special Delivery | The assisted return can save a partner's crossing. Results credit each parcel. | Can a pair divide jobs without coaching? |
 | The Last Tree Cup | The other player's new garden can suddenly save a weak return. | Do players deliberately work around the tree after seeing it once? |
-| Re-Entry | The steering line, hop timing and chain of rings determine the express time. | Do people want a ghost, a friend on a second track or another descent? |
+| Canopy Rally | A forest race breaks up two combat acts. Each driver has a separate view and can take a different line. | Can both players see a shortcut in time to commit? Does the second player ask for a rematch? |
+| Time trial | The steering line, hop timing and chain of rings determine the express time. | Can someone beat their own time by changing one decision? |
 | Endless Horde | One or two riders survive on the factory floor. | Does a voluntary risk between waves improve the run? |
 
 | Work | In this build | Before closing |
@@ -54,7 +62,7 @@ Recruit five first-time solo players and three pairs, including different levels
 [The crash-site heist, #12](https://github.com/blisspixel/when-apes-attack/issues/12) follows the relay test. Target a 6 to 9 minute first clear, with a shorter line for experienced players. Ship one chapter privately for feedback before replacing the remaining acts.
 
 1. Extract a reusable room objective with start, changed, complete and retry states. Keep player movement in one controller. Separate run state, per-seat equipment and profile settings. Use authored spawn points and allow room-specific camera boundaries.
-2. Protect Continue before adding checkpoints. Stage Select currently starts a normal game and can replace the checkpoint. A resumed game currently starts solo. Add versioned save migration, safe replacement, separate practice state and solo or together resume. Test v0.4 saves, interrupted writes and a failed migration.
+2. Keep Continue protected as checkpoints evolve. Practice, interrupted replacement and failed-write tests now cover the existing save format. Continue still resumes solo. Test versioned migration, including a failed migration, before adding boss checkpoints and two-player resume.
 3. Build the jungle chase, two approaches, Silverback and moving exit described in the [campaign plan](GAME_DESIGN_2026.md). Use ordinary play for each objective. Test a missed catch, a blocked exit and a full restart. Save before the boss, restore quickly, and keep the existing chapter test until its replacement proves the entire new path.
 4. Finish [#11](https://github.com/blisspixel/when-apes-attack/issues/11). During the first two-player climb, both riders must remain readable. One person can fall, recover and rejoin while the other keeps moving.
 
@@ -70,7 +78,7 @@ Recruit five first-time solo players and three pairs, including different levels
 
 ## Wave 4 | Earn repeat visits
 
-[Replay and multiplayer experiments, #14](https://github.com/blisspixel/when-apes-attack/issues/14) build on the Cup and Re-Entry already available in Arcade. Test a local ghost using recorded inputs, timing splits and a course version. Compare with a second couch run on the lunar court. Keep the experiment people request again. Test a private networked relay separately before committing the campaign to online play.
+[Replay and multiplayer experiments, #14](https://github.com/blisspixel/when-apes-attack/issues/14) build on the Cup and Canopy Rally already available in Arcade. Test a local ghost using recorded inputs, timing splits and a course version. Compare with a second couch run on the lunar court. Keep the experiment people request again. Test a private networked relay separately before committing the campaign to online play.
 
 For online tests, isolate a host-owned session with versioned input, parcel ownership, belt state and score. Predict local steering, reconcile to the host and make deliveries idempotent. Try a late packet during handoff, a simultaneous claim, a reconnect, a departed host and incompatible versions. Verify a clean return to solo and untouched guest progress. Use [Godot's multiplayer API](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html) for a LAN experiment. Internet invitations need their own connectivity, privacy, moderation and cost decisions.
 

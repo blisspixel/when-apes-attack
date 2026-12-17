@@ -25,6 +25,7 @@ func run(main: Node) -> void:
 	if await _launch(main, "TreeCupSoloBtn"):
 		await _solo()
 		await _return_to_menu(main)
+		_check("solo selection restored", get_viewport().gui_get_focus_owner().name == "TreeCupSoloBtn")
 	if await _launch(main, "TreeCupVersusBtn"):
 		await _versus()
 		await _return_to_menu(main)
@@ -34,7 +35,11 @@ func run(main: Node) -> void:
 
 
 func _launch(main: Node, button: String) -> bool:
-	for target in ["ModeSelectBtn", button]:
+	var targets := [button] if main.get("_sub_panel").visible else ["ModeSelectBtn", button]
+	for target in targets:
+		if target == "TreeCupVersusBtn":
+			_tap(PAD_ONE, JOY_BUTTON_DPAD_RIGHT)
+			await _steps(2)
 		for i in 8:
 			var focus := get_viewport().gui_get_focus_owner()
 			if focus and focus.name == target:
@@ -158,7 +163,9 @@ func _return_to_menu(main: Node) -> void:
 	_tap(PAD_ONE, JOY_BUTTON_DPAD_LEFT)
 	_tap(PAD_ONE, JOY_BUTTON_A)
 	await _steps(4)
-	_check("return to title", main.get("_active_scene") == null and not SeatInput.gameplay_active)
+	_check("return to Arcade", main.get("_active_scene") == null and not SeatInput.gameplay_active
+		and main.get("_sub_panel").visible
+		and get_viewport().gui_get_focus_owner().name.begins_with("TreeCup"))
 	if main.get("_active_scene") != null:
 		main.call("_show_menu")
 		await _steps(3)

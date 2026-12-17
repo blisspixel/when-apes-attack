@@ -1,35 +1,34 @@
 extends Node
 
-## Root controller for WHEN APES ATTACK (2026+ Edition):
-##   - Animated MS-Paint-Punk Title & Main Menu
-##   - Stage Select (All 6 Acts of Planet Simia-9)
-##   - 2026+ Deluxe Campaign & Endless Bananalator Horde
-##   - Bonus 2000 Camp Museum Mode (original July 28, 2000 game)
-##   - Controls & Original July 2000 Credits Viewer
-##   - Global CRT Scanline Post-FX + Secret "ANDREW DID NOTHING" Easter Egg!
+const Menu := preload("res://scripts/ui/menu_style.gd")
+const Preview := preload("res://scripts/ui/rally_preview.gd")
+const Rally := preload("res://scripts/modes/kart_race.gd")
+const Deluxe := preload("res://scripts/modes/deluxe_game.gd")
+const Museum := preload("res://scripts/modes/classic_museum.gd")
+const COVER := preload("res://assets/arcade/cover.png")
+const ORIGINAL := preload("res://assets/bg/title.png")
 
 var _active_scene: Node = null
 var _menu_layer: CanvasLayer
-var _menu_root: Control
+var _menu_root: ColorRect
+var _home: Control
+var _poster: TextureRect
+var _caption: Label
+var _titles: VBoxContainer
+var _title_focus: Button
+var _arcade_focus := "DeliverySoloBtn"
+var _back_action: Callable
 var _sub_panel: Control
 var _hint_lbl: Label
 var _play_btn: Button
 var _coop_btn: Button
 var _continue_btn: Button
-var _stages_btn: Button
 var _modes_btn: Button
-var _progress_lbl: Label
-var _crt_btn: Button
-var _ost_btn: Button
-var _sfx_btn: Button
 var _crt_rect: ColorRect
 var _crt_mat: ShaderMaterial
 var _andrew_overlay: TextureRect
 var _andrew_badge: Label
 var _typed_secret: String = ""
-
-var _deluxe_script := preload("res://scripts/modes/deluxe_game.gd")
-var _museum_script := preload("res://scripts/modes/classic_museum.gd")
 
 
 func _ready() -> void:
@@ -43,8 +42,8 @@ func _ready() -> void:
 	_build_global_fx_layer()
 	GameData.andrew_mode_triggered.connect(_on_andrew_mode)
 	GameData.input_device_changed.connect(_update_hint_strip)
-	GameData.settings_changed.connect(func() -> void:
-		_crt_mat.set_shader_parameter("enabled", GameData.crt_enabled)
+	GameData.settings_changed.connect(
+		func() -> void: _crt_mat.set_shader_parameter("enabled", GameData.crt_enabled)
 	)
 	_show_menu()
 	if "--smoke-test" in OS.get_cmdline_user_args():
@@ -230,9 +229,16 @@ func _run_smoke_test() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
+			get_viewport().set_input_as_handled()
+			_toggle_fullscreen()
+			return
 	if not _menu_layer.visible or not _sub_panel.visible:
 		return
-	var back: bool = event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B
+	var back: bool = (
+		event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B
+	)
 	if back or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_close_sub_panel()
@@ -240,10 +246,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
-			_toggle_fullscreen()
-			return
-		if _active_scene != null and _active_scene.get_script() != _deluxe_script:
+		if _active_scene != null and _active_scene.get_script() != Deluxe:
 			return
 		if event.unicode >= 97 and event.unicode <= 122:
 			_typed_secret += char(event.unicode)
@@ -256,266 +259,146 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _toggle_fullscreen() -> void:
 	var mode := DisplayServer.window_get_mode()
-	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+	if (
+		mode == DisplayServer.WINDOW_MODE_FULLSCREEN
+		or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if _menu_layer.visible and _sub_panel.visible:
+		var btn := _sub_panel.find_child("fullscreen", true, false)
+		if btn:
+			btn.get_node("Detail").text = _setting_text("fullscreen")
 
 
 func _build_menu_ui() -> void:
 	_menu_layer = CanvasLayer.new()
 	_menu_layer.layer = 5
 	add_child(_menu_layer)
-
-	_menu_root = Control.new()
+	_menu_root = ColorRect.new()
+	_menu_root.color = Menu.INK
 	_menu_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu_layer.add_child(_menu_root)
+	_home = Control.new()
+	_home.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_root.add_child(_home)
+	_sub_panel = Control.new()
+	_sub_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_root.add_child(_sub_panel)
 
-	# Deep alien space backdrop
-	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.04, 0.045, 0.09, 1.0)
-	_menu_root.add_child(bg)
+	_poster = _make_poster(_home, COVER)
+	_poster.name = "TitlePoster"
+	_caption = _caption_under(_home)
+	_hint_lbl = Menu.label(_menu_root, "", 14, Menu.NOTE)
+	_hint_lbl.position = Vector2(505, 492)
+	_hint_lbl.size = Vector2(440, 32)
 
+	_titles = _options_beside(_home)
+	_continue_btn = _title_option("ContinueCampaignBtn", "CONTINUE", "", _start_deluxe_checkpoint)
+	_play_btn = _title_option("CampaignStartBtn", "CAMPAIGN", "1 player", _new_campaign.bind(false))
+	_coop_btn = _title_option("CoopStartBtn", "COUCH CO-OP", "2 players", _new_campaign.bind(true))
+	_modes_btn = _title_option("ModeSelectBtn", "ARCADE", "1 or 2 players", _open_arcade)
+	_title_option("MuseumStartBtn", "PLAY ORIGINAL", "July 2000", _start_museum)
+	_title_option("StageSelectBtn", "STAGE PRACTICE", "Solo", _open_stage_select)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 12
+	_titles.add_child(gap)
+	_title_option("ControlsBtn", "CONTROLS", "", _open_controls, 17)
+	_title_option("SettingsBtn", "SETTINGS", "", _open_settings, 17)
+	_title_option("CreditsBtn", "CAMP CREDITS", "", _open_credits_controls, 17)
+	_title_option("QuitBtn", "QUIT GAME", "", get_tree().quit, 17)
+
+
+func _make_poster(parent: Control, art: Texture2D) -> TextureRect:
 	var poster := TextureRect.new()
-	poster.name = "TitlePoster"
-	poster.position = Vector2(32, 24)
-	poster.size = Vector2(464, 464)
+	poster.position = Vector2(24, 20)
+	poster.size = Vector2(452, 452)
 	poster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	poster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	poster.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	poster.texture = preload("res://assets/arcade/cover.png")
-	_menu_root.add_child(poster)
+	poster.texture = art
+	parent.add_child(poster)
+	return poster
 
-	_hint_lbl = Label.new()
-	_hint_lbl.position = Vector2(36, 504)
-	_hint_lbl.size = Vector2(888, 26)
-	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_lbl.add_theme_font_size_override("font_size", 12)
-	_hint_lbl.add_theme_color_override("font_color", Color(0.75, 0.8, 0.95))
-	_menu_root.add_child(_hint_lbl)
-	_update_hint_strip(GameData.using_gamepad)
 
-	var panel := PanelContainer.new()
-	panel.position = Vector2(522, 24)
-	panel.size = Vector2(408, 470)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.1, 0.18, 0.94)
-	sb.border_width_left = 2
-	sb.border_width_right = 2
-	sb.border_width_top = 2
-	sb.border_width_bottom = 2
-	sb.border_color = Color(0.19, 0.25, 0.41)
-	sb.corner_radius_top_left = 10
-	sb.corner_radius_top_right = 10
-	sb.corner_radius_bottom_left = 10
-	sb.corner_radius_bottom_right = 10
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 12
-	panel.add_theme_stylebox_override("panel", sb)
-	_menu_root.add_child(panel)
+func _caption_under(parent: Control) -> Label:
+	var line := Menu.label(parent, "", 15, Menu.PAPER)
+	line.position = Vector2(12, 476)
+	line.size = Vector2(476, 58)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return line
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	panel.add_child(vb)
 
-	var hdr := Label.new()
-	hdr.text = "WHEN APES ATTACK"
-	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.add_theme_font_size_override("font_size", 22)
-	hdr.add_theme_color_override("font_color", Color(1.0, 0.92, 0.18))
-	hdr.add_theme_color_override("font_outline_color", Color.BLACK)
-	hdr.add_theme_constant_override("outline_size", 4)
-	vb.add_child(hdr)
+func _options_beside(parent: Control) -> VBoxContainer:
+	var list := VBoxContainer.new()
+	list.position = Vector2(527, 16)
+	list.size = Vector2(398, 460)
+	list.alignment = BoxContainer.ALIGNMENT_CENTER
+	list.add_theme_constant_override("separation", 5)
+	parent.add_child(list)
+	return list
 
-	var hs := Label.new()
-	hs.name = "HighScoreLabel"
-	hs.text = "HIGH SCORE: 0   |   BEST COMBO: 0"
-	hs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hs.add_theme_font_size_override("font_size", 11)
-	hs.add_theme_color_override("font_color", Color(1.0, 0.4, 0.85))
-	vb.add_child(hs)
 
-	_progress_lbl = Label.new()
-	_progress_lbl.name = "CampaignProgressLabel"
-	_progress_lbl.text = "CAMPAIGN: ACT 1 READY"
-	_progress_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_progress_lbl.add_theme_font_size_override("font_size", 10)
-	_progress_lbl.add_theme_color_override("font_color", Color(0.55, 0.96, 1.0))
-	vb.add_child(_progress_lbl)
+func _title_option(id: String, copy: String, tag: String, action: Callable, px := 24) -> Button:
+	var b := Menu.option(_titles, id, copy, action, px)
+	if tag != "" or id == "ContinueCampaignBtn":
+		Menu.detail(b, tag)
+	var cursor := TextureRect.new()
+	cursor.texture = preload("res://assets/arcade/crown_banana.png")
+	cursor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cursor.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cursor.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	cursor.position = Vector2(-41, -22)
+	cursor.size = Vector2(44, 44)
+	b.add_child(cursor)
+	cursor.hide()
+	b.focus_entered.connect(cursor.show)
+	b.focus_exited.connect(cursor.hide)
+	b.focus_entered.connect(_describe_title.bind(b))
+	return b
 
-	# --- Section 1: 2026+ MODERN REMAKE ---
-	var remake_lbl := Label.new()
-	remake_lbl.name = "RemakeSectionLabel"
-	remake_lbl.text = "MODERN CAMPAIGN    /    SIX ACTS ON SIMIA-9"
-	remake_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	remake_lbl.add_theme_font_size_override("font_size", 11)
-	remake_lbl.add_theme_color_override("font_color", Color(0.25, 1.0, 0.45))
-	vb.add_child(remake_lbl)
 
-	var play_row := HBoxContainer.new()
-	play_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	play_row.add_theme_constant_override("separation", 8)
-	vb.add_child(play_row)
-
-	_play_btn = _make_menu_btn("1P CAMPAIGN", Color(0.25, 1.0, 0.35), 14)
-	_play_btn.name = "CampaignStartBtn"
-	_play_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_play_btn.pressed.connect(func() -> void: _start_deluxe(0, false, false))
-	play_row.add_child(_play_btn)
-
-	_coop_btn = _make_menu_btn("2P COUCH CO-OP", Color(0.0, 0.96, 1.0), 13)
-	_coop_btn.name = "CoopStartBtn"
-	_coop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_coop_btn.pressed.connect(_choose_coop_seat.bind(_start_deluxe.bind(0, false, true)))
-	play_row.add_child(_coop_btn)
-
-	_continue_btn = _make_menu_btn("CONTINUE CAMPAIGN: ACT 2", Color(1.0, 0.92, 0.2), 12)
-	_continue_btn.name = "ContinueCampaignBtn"
-	_continue_btn.visible = false
-	_continue_btn.pressed.connect(_start_deluxe_checkpoint)
-	vb.add_child(_continue_btn)
-
-	_stages_btn = _make_menu_btn("STAGE SELECT", Color(0.0, 0.92, 1.0), 13)
-	_stages_btn.name = "StageSelectBtn"
-	_stages_btn.pressed.connect(_open_stage_select)
-	vb.add_child(_stages_btn)
-
-	_modes_btn = _make_menu_btn("ARCADE    /    SOLO, CO-OP & VERSUS", Color(1.0, 0.68, 0.1), 13)
-	_modes_btn.name = "ModeSelectBtn"
-	_modes_btn.pressed.connect(_open_arcade)
-	vb.add_child(_modes_btn)
-
-	# --- Section 2: JULY 2000 HISTORICAL ORIGINAL ARCHIVE (ISOLATED) ---
-	var archive_box := PanelContainer.new()
-	archive_box.name = "HistoricalArchivePanel"
-	var asb := StyleBoxFlat.new()
-	asb.bg_color = Color(0.11, 0.08, 0.18, 0.92)
-	asb.border_width_left = 2
-	asb.border_width_right = 2
-	asb.border_width_top = 2
-	asb.border_width_bottom = 2
-	asb.border_color = Color(0.75, 0.55, 1.0)
-	asb.corner_radius_top_left = 6
-	asb.corner_radius_top_right = 6
-	asb.corner_radius_bottom_left = 6
-	asb.corner_radius_bottom_right = 6
-	asb.content_margin_left = 8
-	asb.content_margin_right = 8
-	asb.content_margin_top = 6
-	asb.content_margin_bottom = 6
-	archive_box.add_theme_stylebox_override("panel", asb)
-	vb.add_child(archive_box)
-
-	var avb := VBoxContainer.new()
-	avb.add_theme_constant_override("separation", 4)
-	archive_box.add_child(avb)
-
-	var archive_lbl := Label.new()
-	archive_lbl.name = "ArchiveSectionLabel"
-	archive_lbl.text = "DIGIPEN SUMMER CAMP    /    JULY 28, 2000"
-	archive_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	archive_lbl.add_theme_font_size_override("font_size", 10)
-	archive_lbl.add_theme_color_override("font_color", Color(0.88, 0.72, 1.0))
-	avb.add_child(archive_lbl)
-
-	var b_museum := _make_menu_btn("PLAY ORIGINAL", Color(0.75, 0.55, 1.0), 15)
-	b_museum.name = "MuseumStartBtn"
-	b_museum.pressed.connect(_start_museum)
-	avb.add_child(b_museum)
-	var update_poster := func() -> void:
-		if b_museum.has_focus() or b_museum.is_hovered():
-			poster.texture = preload("res://assets/bg/title.png")
-		else:
-			poster.texture = preload("res://assets/arcade/cover.png")
-	b_museum.focus_entered.connect(update_poster)
-	b_museum.focus_exited.connect(update_poster)
-	b_museum.mouse_entered.connect(update_poster)
-	b_museum.mouse_exited.connect(update_poster)
-
-	var archive_help := Label.new()
-	archive_help.name = "ArchiveHelperLabel"
-	archive_help.text = "The camp game recreated in Godot. Separate from Campaign."
-	archive_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	archive_help.autowrap_mode = TextServer.AUTOWRAP_WORD
-	archive_help.add_theme_font_size_override("font_size", 10)
-	archive_help.add_theme_color_override("font_color", Color(0.78, 0.74, 0.92))
-	avb.add_child(archive_help)
-
-	var b_row := HBoxContainer.new()
-	b_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	b_row.add_theme_constant_override("separation", 8)
-	vb.add_child(b_row)
-
-	var b_set := _make_menu_btn("SETTINGS", Color(0.0, 0.85, 1.0), 12)
-	b_set.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b_set.pressed.connect(_open_settings)
-	b_row.add_child(b_set)
-
-	var b_info := _make_menu_btn("CONTROLS & 2000 CREDITS", Color(1.0, 0.88, 0.2), 12)
-	b_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b_info.pressed.connect(_open_credits_controls)
-	b_row.add_child(b_info)
-
-	# Quick settings row
-	var toggles := HBoxContainer.new()
-	toggles.alignment = BoxContainer.ALIGNMENT_CENTER
-	toggles.add_theme_constant_override("separation", 8)
-	vb.add_child(toggles)
-
-	_crt_btn = _make_menu_btn("CRT: ON" if GameData.crt_enabled else "CRT: OFF", Color(0.45, 0.55, 0.8), 11)
-	_crt_btn.name = "CrtToggleBtn"
-	_crt_btn.pressed.connect(func() -> void:
-		GameData.crt_enabled = not GameData.crt_enabled
-		GameData.save_settings()
-		_crt_mat.set_shader_parameter("enabled", GameData.crt_enabled)
-		_crt_btn.text = "CRT: ON" if GameData.crt_enabled else "CRT: OFF"
-	)
-	toggles.add_child(_crt_btn)
-
-	_ost_btn = _make_menu_btn("OST: ON" if AudioEngine.music_enabled else "OST: OFF", Color(0.45, 0.55, 0.8), 11)
-	_ost_btn.name = "OstToggleBtn"
-	_ost_btn.pressed.connect(func() -> void:
-		var on := AudioEngine.toggle_music()
-		_ost_btn.text = "OST: ON" if on else "OST: OFF"
-	)
-	toggles.add_child(_ost_btn)
-
-	_sfx_btn = _make_menu_btn("SFX: ON" if AudioEngine.sfx_enabled else "SFX: OFF", Color(0.45, 0.55, 0.8), 11)
-	_sfx_btn.name = "SfxToggleBtn"
-	_sfx_btn.pressed.connect(func() -> void:
-		var on := AudioEngine.toggle_sfx()
-		_sfx_btn.text = "SFX: ON" if on else "SFX: OFF"
-	)
-	toggles.add_child(_sfx_btn)
-
-	# Explicit deterministic focus neighbors for keyboard & gamepad navigation
-	_play_btn.focus_neighbor_right = _play_btn.get_path_to(_coop_btn)
-	_play_btn.focus_neighbor_bottom = _play_btn.get_path_to(_stages_btn)
-	_coop_btn.focus_neighbor_left = _coop_btn.get_path_to(_play_btn)
-	_coop_btn.focus_neighbor_bottom = _coop_btn.get_path_to(_stages_btn)
-	_continue_btn.focus_neighbor_top = _continue_btn.get_path_to(_play_btn)
-	_continue_btn.focus_neighbor_bottom = _continue_btn.get_path_to(_stages_btn)
-	_stages_btn.focus_neighbor_top = _stages_btn.get_path_to(_play_btn)
-	_stages_btn.focus_neighbor_bottom = _stages_btn.get_path_to(_modes_btn)
-	_modes_btn.focus_neighbor_top = _modes_btn.get_path_to(_stages_btn)
-	_modes_btn.focus_neighbor_bottom = _modes_btn.get_path_to(b_museum)
-	b_museum.focus_neighbor_top = b_museum.get_path_to(_modes_btn)
-	b_museum.focus_neighbor_bottom = b_museum.get_path_to(b_set)
-	b_set.focus_neighbor_top = b_set.get_path_to(b_museum)
-	b_set.focus_neighbor_right = b_set.get_path_to(b_info)
-	b_info.focus_neighbor_top = b_info.get_path_to(b_museum)
-	b_info.focus_neighbor_left = b_info.get_path_to(b_set)
-
-	# Sub-overlay container for Stage Select & Credits/Controls
-	_sub_panel = ColorRect.new()
-	_sub_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_sub_panel.color = Color(0.035, 0.045, 0.10)
-	_sub_panel.visible = false
-	_menu_root.add_child(_sub_panel)
+func _describe_title(b: Button) -> void:
+	_title_focus = b
+	_poster.texture = ORIGINAL if b.name == "MuseumStartBtn" else COVER
+	match b.name:
+		"ContinueCampaignBtn":
+			var cp := GameData.campaign_checkpoint
+			_caption.text = "%s\nSolo checkpoint   /   Score %d" % [cp.stage_name, cp.score]
+		"CampaignStartBtn", "CoopStartBtn":
+			_caption.text = "Chase the King from the jungle to orbit."
+			if b == _coop_btn:
+				_caption.text = "Play the campaign together on one screen."
+			if GameData.has_resumable_checkpoint():
+				_caption.text = (
+					"Start a new campaign together."
+					if b == _coop_btn
+					else "Start a new solo campaign."
+				)
+			if GameData.high_score > 0:
+				_caption.text += (
+					"\nHigh score %d     Best combo %d" % [GameData.high_score, GameData.best_combo]
+				)
+		"ModeSelectBtn":
+			_caption.text = "Race, serve, deliver or survive.\nBenchmark your machine."
+		"MuseumStartBtn":
+			_caption.text = "DigiPen Summer Camp   /   July 28, 2000\nOne player. Separate from Campaign."
+		"StageSelectBtn":
+			_caption.text = (
+				"Try any act without changing your save.\n%d of 6 acts cleared in Campaign."
+				% GameData.cleared_stages.size()
+			)
+		"ControlsBtn":
+			_caption.text = "Keyboard, mouse and controller layouts."
+		"SettingsBtn":
+			_caption.text = "Display, movement, aim and sound."
+		"CreditsBtn":
+			_caption.text = "The July 2000 crew and their original controls."
+		"QuitBtn":
+			_caption.text = "Exit to desktop."
 
 
 func _build_global_fx_layer() -> void:
@@ -558,149 +441,189 @@ func _show_menu() -> void:
 	# A lone controller always returns to P1 for solo play and the camp menu.
 	if SeatInput.get_seat_device(0) < 0 and SeatInput.get_seat_device(1) >= 0:
 		SeatInput.assign_seat_device(0, SeatInput.get_seat_device(1), true)
-	_andrew_badge.visible = GameData.andrew_mode
 	if _active_scene != null:
 		_active_scene.queue_free()
 		_active_scene = null
+	GameData.end_practice()
+	_andrew_badge.visible = GameData.andrew_mode
 	Engine.time_scale = 1.0
 	get_tree().paused = false
-	_menu_layer.visible = true
-	_sub_panel.visible = false
+	_menu_layer.show()
+	_crt_rect.hide()
 	AudioEngine.play_music("menu")
-	var hs := _menu_root.find_child("HighScoreLabel", true, false) as Label
-	if hs != null:
-		hs.text = "HIGH SCORE: %d   |   BEST COMBO: %d" % [GameData.high_score, GameData.best_combo]
-	_refresh_campaign_progress_ui()
-	if _crt_btn != null:
-		_crt_btn.text = "CRT: ON" if GameData.crt_enabled else "CRT: OFF"
-	if _ost_btn != null:
-		_ost_btn.text = "OST: ON" if AudioEngine.music_enabled else "OST: OFF"
-	if _sfx_btn != null:
-		_sfx_btn.text = "SFX: ON" if AudioEngine.sfx_enabled else "SFX: OFF"
-	if _play_btn != null:
-		var primary := _continue_btn if _continue_btn.visible else _play_btn
-		primary.call_deferred("grab_focus")
+	_continue_btn.visible = GameData.has_resumable_checkpoint()
+	if _continue_btn.visible:
+		_continue_btn.get_node("Detail").text = GameData.campaign_checkpoint.stage_code
+	_play_btn.text = "NEW CAMPAIGN" if _continue_btn.visible else "CAMPAIGN"
+	_coop_btn.text = "NEW CO-OP" if _continue_btn.visible else "COUCH CO-OP"
+	_show_home(_continue_btn if _continue_btn.visible else _play_btn)
 
 
-func _refresh_campaign_progress_ui() -> void:
-	if _progress_lbl != null:
-		var unlocked_idx := clampi(GameData.highest_unlocked_stage, 0, GameData.STAGES.size() - 1)
-		var unlocked_code := str(GameData.STAGES[unlocked_idx]["code"])
-		var cleared_count := GameData.cleared_stages.size()
-		if unlocked_idx > 0 or cleared_count > 0:
-			var act1_tag := " | ACT 1 CLEARED" if GameData.is_stage_cleared_persisted(0) else ""
-			_progress_lbl.text = "CAMPAIGN: %s UNLOCKED%s (%d/%d ACTS)" % [unlocked_code, act1_tag, cleared_count, GameData.STAGES.size()]
-		else:
-			_progress_lbl.text = "CAMPAIGN: ACT 1 READY (NEW RUN)"
-	if _continue_btn != null and _play_btn != null and _coop_btn != null and _stages_btn != null:
-		var can_resume := GameData.has_resumable_checkpoint()
-		_continue_btn.visible = can_resume
-		if can_resume:
-			var cp := GameData.campaign_checkpoint
-			_continue_btn.text = "CONTINUE %s: %s (SCORE %d)" % [
-				str(cp.get("stage_code", "ACT 2")),
-				str(cp.get("stage_name", "")),
-				int(cp.get("score", 0)),
-			]
-			_play_btn.focus_neighbor_bottom = _play_btn.get_path_to(_continue_btn)
-			_coop_btn.focus_neighbor_bottom = _coop_btn.get_path_to(_continue_btn)
-			_continue_btn.focus_neighbor_top = _continue_btn.get_path_to(_play_btn)
-			_continue_btn.focus_neighbor_bottom = _continue_btn.get_path_to(_stages_btn)
-			_stages_btn.focus_neighbor_top = _stages_btn.get_path_to(_continue_btn)
-		else:
-			_play_btn.focus_neighbor_bottom = _play_btn.get_path_to(_stages_btn)
-			_coop_btn.focus_neighbor_bottom = _coop_btn.get_path_to(_stages_btn)
-			_stages_btn.focus_neighbor_top = _stages_btn.get_path_to(_play_btn)
+func _show_home(target: Button) -> void:
+	_sub_panel.hide()
+	_home.show()
+	_update_hint_strip(GameData.using_gamepad)
+	var buttons := _titles.get_children().filter(
+		func(b: Node) -> bool: return b is Button and b.visible
+	)
+	Menu.column(buttons, target)
+	_play_btn.focus_neighbor_right = _coop_btn.get_path()
+	_coop_btn.focus_neighbor_left = _play_btn.get_path()
 
 
 func _update_hint_strip(is_gamepad: bool) -> void:
-	if _hint_lbl == null:
-		return
+	var centred := _sub_panel.visible and not _sub_panel.has_node("RoadPreview")
+	_hint_lbl.position.x = 260 if centred else 505
 	if is_gamepad:
-		_hint_lbl.text = "GAMEPAD: L-STICK Move · A Jump/Jetpack · LB/LT Wheelie Dash · R-STICK/RT Shoot · RB/Y Weapons · START Pause"
+		_hint_lbl.text = (
+			"D-pad   Move      A   Select" + ("      B   Back" if _sub_panel.visible else "")
+		)
 	else:
-		_hint_lbl.text = "KB+M: WASD Move · SPACE Jump/Jetpack · SHIFT Wheelie Dash · MOUSE/ARROWS Shoot · 1-4 Weapons · F11 Fullscreen"
+		_hint_lbl.text = (
+			"Arrows   Move      Enter   Select" + ("      Esc   Back" if _sub_panel.visible else "")
+		)
+
+
+func _new_campaign(coop: bool) -> void:
+	var start := _start_deluxe.bind(0, false, coop)
+	if coop:
+		start = _choose_coop_seat.bind(start)
+	if not GameData.has_resumable_checkpoint():
+		start.call()
+		return
+	var box := _page("Start a new campaign?")
+	var cp := GameData.campaign_checkpoint
+	Menu.label(
+		box,
+		(
+			"This will replace your %s checkpoint.\n%s   /   Score %d"
+			% [cp.stage_code, cp.stage_name, cp.score]
+		),
+		18
+	)
+	var keep := Menu.option(box, "KeepBtn", "Keep my checkpoint", _close_sub_panel)
+	var copy := "Start over together" if coop else "Start over solo"
+	var replace := Menu.option(box, "ReplaceBtn", copy, start)
+	Menu.column([keep, replace])
 
 
 func _start_deluxe(start_stage: int, is_endless: bool, is_coop: bool = false) -> void:
-	if _active_scene != null and is_instance_valid(_active_scene):
-		_active_scene.queue_free()
-		_active_scene = null
-	_menu_layer.visible = false
 	GameData.reset_run(start_stage, is_endless, is_coop)
-	var game := Node2D.new()
-	game.set_script(_deluxe_script)
-	game.return_to_menu.connect(_show_menu)
-	add_child(game)
-	_active_scene = game
+	_launch_deluxe()
 
 
 func _start_deluxe_checkpoint() -> void:
-	if _active_scene != null and is_instance_valid(_active_scene):
-		_active_scene.queue_free()
-		_active_scene = null
-	_menu_layer.visible = false
 	GameData.resume_campaign_checkpoint()
-	var game := Node2D.new()
-	game.set_script(_deluxe_script)
-	game.return_to_menu.connect(_show_menu)
-	add_child(game)
-	_active_scene = game
+	if GameData.campaign_checkpoint.get("on_road", false):
+		_start_campaign_rally()
+	else:
+		_launch_deluxe()
 
 
-func _start_isolated_mode(scene: Node2D) -> void:
+func _launch_deluxe() -> void:
+	var game := Deluxe.new()
+	game.road_requested.connect(_start_campaign_rally)
+	if GameData.endless_mode:
+		game.return_to_menu.connect(_return_to_arcade)
+	elif GameData.practice_mode:
+		game.return_to_menu.connect(_return_to_practice.bind(GameData.stage_index))
+	else:
+		game.return_to_menu.connect(_show_menu)
+	_start_scene(game)
+
+
+func _start_campaign_rally() -> void:
+	var race := Rally.new()
+	race.campaign = true
+	race.drivers = [0, 1] if GameData.coop_mode else [0]
+	race.return_to_menu.connect(_show_menu)
+	race.delivered.connect(_arrive_in_city)
+	_start_scene(race)
+
+
+func _arrive_in_city(reward: int) -> void:
+	GameData.bananas += reward
+	GameData.stage_index = 2
+	_launch_deluxe()
+
+
+func _start_scene(scene: Node2D) -> void:
 	_typed_secret = ""
-	_andrew_badge.hide()
+	_andrew_badge.visible = GameData.andrew_mode and scene.get_script() == Deluxe
 	_andrew_overlay.hide()
-	if _active_scene != null and is_instance_valid(_active_scene):
+	if is_instance_valid(_active_scene):
 		_active_scene.queue_free()
-	_menu_layer.visible = false
-	_sub_panel.visible = false
+	_menu_layer.hide()
+	_crt_rect.show()
 	SeatInput.clear_all_states()
 	_active_scene = scene
 	add_child(scene)
 
 
 func _start_museum() -> void:
-	var museum := Node2D.new()
-	museum.set_script(_museum_script)
-	museum.exit_museum.connect(_show_menu)
-	_start_isolated_mode(museum)
+	var museum := Museum.new()
+	museum.exit_museum.connect(_return_from_original)
+	_start_scene(museum)
+
+
+func _return_from_original() -> void:
+	_show_menu()
+	_titles.get_node("MuseumStartBtn").grab_focus()
 
 
 func _start_special_delivery(is_coop: bool) -> void:
-	var delivery := Node2D.new()
-	delivery.set_script(load("res://scripts/modes/special_delivery.gd"))
-	delivery.set("coop_mode", is_coop)
-	delivery.return_to_menu.connect(_show_menu)
-	_start_isolated_mode(delivery)
+	var delivery := preload("res://scripts/modes/special_delivery.gd").new()
+	delivery.coop_mode = is_coop
+	delivery.return_to_menu.connect(_return_to_arcade)
+	_start_scene(delivery)
 
 
 func _start_tree_cup(versus: bool) -> void:
-	var cup := Node2D.new()
-	cup.set_script(load("res://scripts/modes/tree_cup.gd"))
-	cup.set("coop_mode", versus)
-	cup.return_to_menu.connect(_show_menu)
-	_start_isolated_mode(cup)
+	var cup := preload("res://scripts/modes/tree_cup.gd").new()
+	cup.coop_mode = versus
+	cup.return_to_menu.connect(_return_to_arcade)
+	_start_scene(cup)
 
 
-func _start_reentry() -> void:
-	var race := Node2D.new()
-	race.set_script(load("res://scripts/modes/reentry.gd"))
-	race.return_to_menu.connect(_show_menu)
-	_start_isolated_mode(race)
+func _time_trial(benchmark: bool) -> void:
+	var trial := preload("res://scripts/modes/reentry.gd")
+	var auto := preload("res://scripts/modes/benchmark.gd")
+	var race := auto.new() if benchmark else trial.new()
+	race.return_to_menu.connect(_return_to_arcade)
+	_start_scene(race)
+
+
+func _return_to_arcade() -> void:
+	_show_menu()
+	_modes_btn.grab_focus()
+	_open_arcade(_arcade_focus)
+
+
+func _open_panel() -> void:
+	for child in _sub_panel.get_children():
+		_sub_panel.remove_child(child)
+		child.queue_free()
+	_home.hide()
+	_sub_panel.show()
+	_update_hint_strip(GameData.using_gamepad)
+	_back_action = _show_home.bind(_title_focus)
 
 
 func _close_sub_panel() -> void:
-	if _sub_panel.has_node("ArcadeSeats"):
-		_open_arcade()
-		return
-	var arcade := _sub_panel.has_node("Arcade")
-	_sub_panel.hide()
-	var target := _modes_btn if arcade else _play_btn
-	if _sub_panel.has_node("CampaignSeats"):
-		target = _coop_btn
-	target.call_deferred("grab_focus")
+	_back_action.call()
+
+
+func _page(heading: String, width := 500) -> VBoxContainer:
+	_open_panel()
+	var box := VBoxContainer.new()
+	box.position = Vector2((960 - width) / 2.0, 14)
+	box.size = Vector2(width, 464)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 8)
+	_sub_panel.add_child(box)
+	var title := Menu.label(box, heading.to_upper(), 28, Menu.GOLD)
+	title.add_theme_font_override("font", Menu.lettering())
+	return box
 
 
 func _choose_coop_seat(start: Callable) -> void:
@@ -709,33 +632,23 @@ func _choose_coop_seat(start: Callable) -> void:
 	if (p1 < 0) == (p2 < 0):
 		start.call()
 		return
-	var from_arcade := _sub_panel.visible
-	_clear_sub_panel()
-	_sub_panel.show()
-	var center := CenterContainer.new()
-	center.name = "ArcadeSeats" if from_arcade else "CampaignSeats"
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_sub_panel.add_child(center)
-	var buttons := VBoxContainer.new()
-	buttons.custom_minimum_size.x = 438
-	buttons.add_theme_constant_override("separation", 14)
-	center.add_child(buttons)
-	var gold := Color(1.0, 0.84, 0.17)
-	_arcade_label(buttons, "Who has the controller?", 26, gold)
-	_arcade_label(buttons, "Both players can also use the shared keyboard.", 15, Color.WHITE)
-	var choices: Array[Button] = []
+	var box := _page("Who has the controller?")
+	if _title_focus == _modes_btn:
+		_back_action = _open_arcade.bind(_arcade_focus)
+	elif GameData.has_resumable_checkpoint():
+		_back_action = _new_campaign.bind(true)
+	Menu.label(box, "Both players can also use the shared keyboard.", 16)
+	var choices := []
 	for seat in 2:
-		var keys := "P2 on J / L, I, O, U" if seat == 0 else "P1 on A / D, Space, Shift, mouse"
-		var btn := _make_menu_btn("P%d on controller   ·   %s" % [seat + 1, keys], gold)
-		btn.name = "PadSeat%d" % seat
-		buttons.add_child(btn)
-		btn.pressed.connect(_launch_coop.bind(start, seat))
-		choices.append(btn)
-	var back := _make_menu_btn("BACK", Color(0.68, 0.69, 0.82), 12)
-	back.pressed.connect(_close_sub_panel)
-	buttons.add_child(back)
-	choices.append(back)
-	_focus_column(choices)
+		var b := Menu.option(
+			box, "PadSeat%d" % seat, "Player %d" % [seat + 1], _launch_coop.bind(start, seat)
+		)
+		Menu.detail(
+			b, "P2 uses J / L, I, O, U" if seat == 0 else "P1 uses A / D, Space, Shift, mouse"
+		)
+		choices.append(b)
+	choices.append(Menu.option(box, "SeatBackBtn", "Back", _close_sub_panel))
+	Menu.column(choices)
 
 
 func _launch_coop(start: Callable, seat: int) -> void:
@@ -747,271 +660,324 @@ func _launch_coop(start: Callable, seat: int) -> void:
 	start.call()
 
 
-func _arcade_label(parent: Control, copy: String, size_px: int, color: Color) -> void:
-	var label := Label.new()
-	label.text = copy
-	label.add_theme_font_size_override("font_size", size_px)
-	label.add_theme_color_override("font_color", color)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(label)
+func _open_arcade(target := "DeliverySoloBtn") -> void:
+	_open_panel()
+	_make_poster(_sub_panel, preload("res://assets/arcade/special_delivery.png"))
+	var preview := Preview.new()
+	_sub_panel.add_child(preview)
+	var caption := _caption_under(_sub_panel)
+	var list := _options_beside(_sub_panel)
+	list.name = "Arcade"
+	_update_hint_strip(GameData.using_gamepad)
+	list.add_theme_constant_override("separation", 10)
+	var heading := Menu.label(list, "ARCADE", 30, Menu.GOLD)
+	heading.add_theme_font_override("font", Menu.lettering())
+	var rows := []
+	for game in [
+		[
+			"Special Delivery",
+			[
+				"DeliverySoloBtn",
+				"Solo",
+				_start_special_delivery.bind(false),
+				"Deliver three boxes. Shoot the crowned banana to start the belt."
+			],
+			[
+				"DeliveryCoopBtn",
+				"Co-op",
+				_choose_coop_seat.bind(_start_special_delivery.bind(true)),
+				"Share three deliveries. One rider can power the belt for the other."
+			]
+		],
+		[
+			"The Last Tree Cup",
+			[
+				"TreeCupSoloBtn",
+				"Solo targets",
+				_start_tree_cup.bind(false),
+				"Serve with Right Arrow or RT. Land a shot on each of the three stripes."
+			],
+			[
+				"TreeCupVersusBtn",
+				"Versus",
+				_choose_coop_seat.bind(_start_tree_cup.bind(true)),
+				"Each point plants a springy tree across the net. First to three wins."
+			]
+		],
+		[
+			"Endless Horde",
+			[
+				"EndlessBtn",
+				"Solo",
+				_start_deluxe.bind(3, true),
+				"Hold the factory floor for as long as you can."
+			],
+			[
+				"EndlessCoopBtn",
+				"Co-op",
+				_choose_coop_seat.bind(_start_deluxe.bind(3, true, true)),
+				"Two riders, one factory floor. See how long you can hold it together."
+			]
+		],
+		[
+			"Canopy Rally",
+			[
+				"RaceSoloBtn",
+				"1P race",
+				_open_routes.bind(false),
+				"Pick a courier or ape. Race five rivals on three roads across Simia-9."
+			],
+			[
+				"RaceVersusBtn",
+				"2P race",
+				_open_routes.bind(true),
+				"Two drivers on split screen. Four rivals. One express delivery."
+			]
+		],
+		[
+			"",
+			[
+				"ReentryBtn",
+				"Time trial",
+				_time_trial.bind(false),
+				"Race 1,800 metres in under 42 seconds. Steer through rings and hop the crates."
+			],
+			[
+				"BenchmarkBtn",
+				"Benchmark",
+				_time_trial.bind(true),
+				"Frodo drives for 31 seconds with VSync off. See your FPS and frame times."
+			]
+		],
+	]:
+		var group := VBoxContainer.new()
+		group.add_theme_constant_override("separation", 2)
+		list.add_child(group)
+		if game[0] != "":
+			Menu.label(group, game[0], 19, Menu.NOTE)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		group.add_child(row)
+		var pair := []
+		for choice in game.slice(1):
+			var b := Menu.option(row, choice[0], choice[1], choice[2])
+			b.focus_entered.connect(_describe_arcade.bind(b, caption, choice[3]))
+			b.focus_entered.connect(preview.set_visible.bind(rows.size() >= 3))
+			pair.append(b)
+		rows.append(pair)
+	var back := Menu.option(list, "ArcadeBackBtn", "Back", _close_sub_panel)
+	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	back.focus_entered.connect(caption.set_text.bind("Return to the title screen."))
+	for i in rows.size():
+		for side in 2:
+			var b: Button = rows[i][side]
+			b.focus_neighbor_left = rows[i][0].get_path()
+			b.focus_neighbor_right = rows[i][1].get_path()
+			b.focus_neighbor_top = back.get_path() if i == 0 else rows[i - 1][side].get_path()
+			b.focus_neighbor_bottom = (
+				back.get_path() if i == rows.size() - 1 else rows[i + 1][side].get_path()
+			)
+	back.focus_neighbor_top = rows.back()[0].get_path()
+	back.focus_neighbor_bottom = rows.front()[0].get_path()
+	list.find_child(target, true, false).grab_focus()
 
 
-func _open_arcade() -> void:
-	_clear_sub_panel()
-	_sub_panel.show()
-	var row := HBoxContainer.new()
-	row.name = "Arcade"
-	row.position = Vector2(44, 24)
-	row.size = Vector2(872, 492)
-	row.add_theme_constant_override("separation", 36)
-	_sub_panel.add_child(row)
-
-	var poster := TextureRect.new()
-	poster.texture = load("res://assets/arcade/special_delivery.png")
-	poster.custom_minimum_size = Vector2(428, 428)
-	poster.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	poster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	poster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	poster.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	row.add_child(poster)
-
-	var seal := TextureRect.new()
-	seal.texture = load("res://assets/arcade/crown_banana.png")
-	seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	seal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	seal.size = Vector2(74, 74)
-	seal.position = Vector2(361, 370)
-	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	poster.add_child(seal)
-
-	var options := VBoxContainer.new()
-	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	options.alignment = BoxContainer.ALIGNMENT_CENTER
-	options.add_theme_constant_override("separation", 4)
-	row.add_child(options)
-	var gold := Color(1.0, 0.84, 0.17)
-	var ice := Color(0.2, 0.94, 1.0)
-	_arcade_label(options, "ARCADE", 14, ice)
-	_arcade_label(options, "Special Delivery", 21, gold)
-	_arcade_label(options, "Deliver three boxes. Shoot fruit to power the belt.", 14, Color.WHITE)
-	var solo := _make_menu_btn("1P  ·  SPECIAL DELIVERY", gold)
-	solo.name = "DeliverySoloBtn"
-	solo.pressed.connect(_start_special_delivery.bind(false))
-	options.add_child(solo)
-	var team := _make_menu_btn("2P  ·  SPECIAL DELIVERY", gold)
-	team.name = "DeliveryCoopBtn"
-	team.pressed.connect(_choose_coop_seat.bind(_start_special_delivery.bind(true)))
-	options.add_child(team)
-	options.add_child(HSeparator.new())
-	var lime := Color(0.57, 1.0, 0.4)
-	_arcade_label(options, "The Last Tree Cup", 21, lime)
-	_arcade_label(options, "Lob a seed. Win a point. Grow a springboard.", 14, Color.WHITE)
-	var practice := _make_menu_btn("1P  ·  TARGET CHALLENGE", lime)
-	practice.name = "TreeCupSoloBtn"
-	practice.pressed.connect(_start_tree_cup.bind(false))
-	options.add_child(practice)
-	var versus := _make_menu_btn("2P  ·  VERSUS", lime)
-	versus.name = "TreeCupVersusBtn"
-	versus.pressed.connect(_choose_coop_seat.bind(_start_tree_cup.bind(true)))
-	options.add_child(versus)
-	options.add_child(HSeparator.new())
-	_arcade_label(options, "Endless Horde", 21, ice)
-	_arcade_label(options, "Hold the factory floor for as long as you can.", 14, Color.WHITE)
-	var horde := _make_menu_btn("1P  ·  ENDLESS HORDE", ice)
-	horde.name = "EndlessBtn"
-	horde.pressed.connect(_start_deluxe.bind(3, true, false))
-	options.add_child(horde)
-	var duo := _make_menu_btn("2P  ·  ENDLESS HORDE", ice)
-	duo.name = "EndlessCoopBtn"
-	duo.pressed.connect(_choose_coop_seat.bind(_start_deluxe.bind(3, true, true)))
-	options.add_child(duo)
-	options.add_child(HSeparator.new())
-	var race := _make_menu_btn("1P  ·  RE-ENTRY    /    DOWNHILL TIME TRIAL", Color("#ff805e"), 13)
-	race.name = "ReentryBtn"
-	race.pressed.connect(_start_reentry)
-	options.add_child(race)
-	var back := _make_menu_btn("BACK", Color(0.68, 0.69, 0.82), 12)
-	back.pressed.connect(_close_sub_panel)
-	options.add_child(back)
-	_focus_column([solo, team, practice, versus, horde, duo, race, back])
+func _describe_arcade(button: Button, caption: Label, copy: String) -> void:
+	_arcade_focus = button.name
+	caption.text = copy
 
 
-func _focus_column(buttons: Array[Button]) -> void:
-	for i in buttons.size():
-		var button: Button = buttons[i]
-		button.focus_neighbor_top = button.get_path_to(buttons[i - 1])
-		button.focus_neighbor_bottom = button.get_path_to(buttons[(i + 1) % buttons.size()])
-		button.focus_neighbor_left = button.get_path_to(button)
-		button.focus_neighbor_right = button.get_path_to(button)
-	buttons[0].call_deferred("grab_focus")
-
-
-func _open_stage_select() -> void:
-	_clear_sub_panel()
-	_sub_panel.visible = true
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_sub_panel.add_child(center)
-
-	var vb := VBoxContainer.new()
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 10)
-	center.add_child(vb)
-
-	var title := Label.new()
-	title.text = "SELECT ACT — PLANET SIMIA-9"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", Color(0.0, 0.95, 1.0))
-	vb.add_child(title)
-
-	var first_btn: Button = null
-	var cp_stage := int(GameData.campaign_checkpoint.get("stage_index", -1)) if GameData.has_resumable_checkpoint() else -1
-	for st in GameData.STAGES:
-		var s_idx: int = st["index"]
-		var badge := ""
-		if GameData.is_stage_cleared_persisted(s_idx):
-			badge = " [CLEARED]"
-		elif s_idx == cp_stage:
-			badge = " [UNLOCKED | CHECKPOINT]"
-		elif s_idx > 0 and GameData.is_stage_unlocked_persisted(s_idx):
-			badge = " [UNLOCKED]"
-		var btn := _make_menu_btn("%s: %s%s" % [st["code"], st["name"], badge], st["accent"], 14)
-		btn.name = "StageSelectActBtn_%d" % s_idx
-		btn.custom_minimum_size = Vector2(540, 42)
-		btn.pressed.connect(func() -> void: _start_deluxe(s_idx, false))
-		vb.add_child(btn)
-		if first_btn == null:
-			first_btn = btn
-
-	var back := _make_menu_btn("← BACK", Color(1.0, 0.35, 0.5))
-	back.name = "StageSelectBackBtn"
-	back.pressed.connect(func() -> void:
-		_sub_panel.visible = false
-		if _play_btn != null:
-			_play_btn.call_deferred("grab_focus")
+func _open_routes(together: bool, selected := 0) -> void:
+	_open_panel()
+	_back_action = _open_arcade.bind(_arcade_focus)
+	var preview := Preview.new()
+	_sub_panel.add_child(preview)
+	_update_hint_strip(GameData.using_gamepad)
+	preview.routes(
+		_options_beside(_sub_panel),
+		_caption_under(_sub_panel),
+		_open_drivers.bind(together),
+		_close_sub_panel,
+		selected
 	)
-	vb.add_child(back)
-	if first_btn != null:
-		first_btn.call_deferred("grab_focus")
+
+
+func _open_drivers(road: int, together: bool, first := -1) -> void:
+	var title := "Choose a driver"
+	if together:
+		title = "Player %d   /   Choose a driver" % (2 if first >= 0 else 1)
+	var box := _page(title, 684)
+	_back_action = (
+		_open_routes.bind(together, road) if first < 0 else _open_drivers.bind(road, together)
+	)
+	var chooser := preload("res://scripts/ui/driver_select.gd")
+	chooser.populate(box, first, _pick_driver.bind(together, road, first), _close_sub_panel)
+
+
+func _pick_driver(id: int, together: bool, road: int, first: int) -> void:
+	if not together:
+		_start_rally(road, [id])
+	elif first < 0:
+		_open_drivers(road, true, id)
+	else:
+		_choose_coop_seat(_start_rally.bind(road, [first, id]))
+
+
+func _start_rally(road: int, drivers: Array) -> void:
+	var race := Rally.new()
+	race.drivers = drivers
+	race.route = road
+	race.return_to_menu.connect(_return_to_arcade)
+	_start_scene(race)
+
+
+func _open_stage_select(index := 0) -> void:
+	var box := _page("Stage practice", 610)
+	Menu.label(box, "Play one act solo. Your campaign and records stay as they are.", 16)
+	var buttons := []
+	for st in GameData.STAGES:
+		var i: int = st.index
+		var btn := Menu.option(
+			box, "StageSelectActBtn_%d" % i, "%s   %s" % [st.code, st.name], _practice.bind(i)
+		)
+		if (
+			GameData.has_resumable_checkpoint()
+			and not GameData.campaign_checkpoint.get("on_road", false)
+			and i == GameData.campaign_checkpoint.stage_index
+		):
+			Menu.detail(btn, "Checkpoint")
+		elif GameData.is_stage_cleared_persisted(i):
+			Menu.detail(btn, "Cleared")
+		elif i > 0 and GameData.is_stage_unlocked_persisted(i):
+			Menu.detail(btn, "Unlocked")
+		buttons.append(btn)
+	buttons.append(Menu.option(box, "StageSelectBackBtn", "Back", _close_sub_panel))
+	Menu.column(buttons, buttons[index])
+
+
+func _practice(index: int) -> void:
+	GameData.begin_practice(index)
+	_launch_deluxe()
+
+
+func _return_to_practice(index: int) -> void:
+	_show_menu()
+	_titles.get_node("StageSelectBtn").grab_focus()
+	_open_stage_select(index)
 
 
 func _open_settings() -> void:
-	_clear_sub_panel()
-	_sub_panel.visible = true
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_sub_panel.add_child(center)
+	var box := _page("Settings")
+	box.add_theme_constant_override("separation", 5)
+	var choices := []
+	for item in [
+		["fullscreen", "Fullscreen"],
+		["crt_enabled", "CRT in game"],
+		["shake_intensity", "Screen shake"],
+		["hitstop_enabled", "Freeze on impact"],
+		["aim_assist", "Aim assist"],
+		["rumble_enabled", "Controller vibration"],
+		["music_volume", "Music"],
+		["sfx_volume", "Sound effects"],
+		["audio_pack", "Sound style"],
+	]:
+		var key: String = item[0]
+		var btn := Menu.option(box, key, item[1], _change_setting.bind(key), 16)
+		if key in ["shake_intensity", "music_volume", "sfx_volume"]:
+			btn.gui_input.connect(_adjust_level.bind(key))
+		Menu.detail(btn, _setting_text(key))
+		choices.append(btn)
+	choices.append(Menu.option(box, "SettingsBackBtn", "Back", _close_sub_panel))
+	Menu.column(choices)
 
-	var vb := VBoxContainer.new()
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 8)
-	center.add_child(vb)
 
-	var title := Label.new()
-	title.text = "2026+ SETTINGS, CONTROLLER & AUDIO PACK"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color(0.0, 0.95, 1.0))
-	vb.add_child(title)
+func _setting_text(key: String) -> String:
+	match key:
+		"fullscreen":
+			return (
+				"Off"
+				if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
+				else "On"
+			)
+		"audio_pack":
+			if GameData.audio_pack == "classic_2000":
+				return "Camp recordings"
+			return "Deluxe" if AudioEngine.has_deluxe_pack() else "Classic + synth"
+		"shake_intensity", "music_volume", "sfx_volume":
+			return "%d%%" % roundi(GameData.get(key) * 100)
+	return "On" if GameData.get(key) else "Off"
 
-	var pack_status := " (ElevenLabs Loaded!)" if AudioEngine.has_deluxe_pack() else " (Synth+Hybrid · Run ElevenLabs script to upgrade)"
-	var b_pack := _make_menu_btn("AUDIO PACK: " + ("2026+ DELUXE" + pack_status if GameData.audio_pack == "deluxe" else "2000 CLASSIC MIC WAVs"), Color(1.0, 0.85, 0.15), 13)
-	b_pack.custom_minimum_size = Vector2(540, 38)
-	b_pack.pressed.connect(func() -> void:
-		GameData.audio_pack = "classic_2000" if GameData.audio_pack == "deluxe" else "deluxe"
-		GameData.save_settings()
-		_open_settings()
+
+func _adjust_level(event: InputEvent, key: String) -> void:
+	var step := int(event.is_action_pressed("ui_right")) - int(event.is_action_pressed("ui_left"))
+	if step != 0:
+		get_viewport().set_input_as_handled()
+		_change_setting(key, step)
+
+
+func _change_setting(key: String, step := 1) -> void:
+	match key:
+		"fullscreen":
+			_toggle_fullscreen()
+			return
+		"audio_pack":
+			GameData.audio_pack = "classic_2000" if GameData.audio_pack == "deluxe" else "deluxe"
+		"shake_intensity":
+			GameData.shake_intensity = posmod(roundi(GameData.shake_intensity * 2) + step, 3) / 2.0
+		"music_volume", "sfx_volume":
+			GameData.set(key, posmod(roundi(GameData.get(key) * 5) + step, 6) / 5.0)
+		_:
+			GameData.set(key, not GameData.get(key))
+			if key == "rumble_enabled" and GameData.rumble_enabled:
+				Juice.rumble(0.4, 0.5, 0.15)
+	GameData.save_settings()
+	_sub_panel.find_child(key, true, false).get_node("Detail").text = _setting_text(key)
+
+
+func _open_controls() -> void:
+	var box := _page("Controls", 806)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 9)
+	box.add_child(grid)
+	for row in [
+		["Campaign & Arcade", "Player 1", "Player 2", "Controller"],
+		["Move", "A / D", "J / L", "Left stick or D-pad"],
+		["Jump / hold to hover", "Space or W", "I", "A"],
+		["Wheelie", "Shift", "O", "LB or LT"],
+		["Brake / drop", "S", "K", "B"],
+		["Shoot / serve", "Click or arrows", "U", "Right stick or RT"],
+		["Switch gear", "1 to 4, Q / E, wheel", "Shared", "RB / Y or X"],
+		["Pause", "P or Esc", "P or Esc", "Start"],
+	]:
+		for cell in row:
+			var line := Menu.label(
+				grid, cell, 16, Menu.GOLD if grid.get_child_count() < 4 else Menu.PAPER
+			)
+			line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	(
+		Menu
+		. label(
+			box,
+			"Rally   /   Jump to start. Brake while steering to drift. Use the wheelie button for items.",
+			15
+		)
 	)
-	vb.add_child(b_pack)
-
-	var b_shake := _make_menu_btn("SCREEN SHAKE: %d%%" % int(GameData.shake_intensity * 100.0), Color(0.25, 1.0, 0.35), 13)
-	b_shake.custom_minimum_size = Vector2(540, 36)
-	b_shake.pressed.connect(func() -> void:
-		GameData.shake_intensity = 0.0 if GameData.shake_intensity >= 0.9 else (0.5 if GameData.shake_intensity < 0.25 else 1.0)
-		GameData.save_settings()
-		_open_settings()
+	Menu.label(
+		box,
+		"Original   /   A and D move. Space jumps. Arrows fire. P pauses. Esc or Back exits.",
+		15
 	)
-	vb.add_child(b_shake)
-
-	var b_hit := _make_menu_btn("IMPACT HITSTOP FREEZE: %s" % ("ON" if GameData.hitstop_enabled else "OFF"), Color(0.25, 1.0, 0.35), 13)
-	b_hit.custom_minimum_size = Vector2(540, 36)
-	b_hit.pressed.connect(func() -> void:
-		GameData.hitstop_enabled = not GameData.hitstop_enabled
-		GameData.save_settings()
-		_open_settings()
-	)
-	vb.add_child(b_hit)
-
-	var b_rumble := _make_menu_btn("CONTROLLER HAPTIC RUMBLE: %s" % ("ON" if GameData.rumble_enabled else "OFF"), Color(0.0, 0.92, 1.0), 13)
-	b_rumble.custom_minimum_size = Vector2(540, 36)
-	b_rumble.pressed.connect(func() -> void:
-		GameData.rumble_enabled = not GameData.rumble_enabled
-		GameData.save_settings()
-		if GameData.rumble_enabled:
-			Juice.rumble(0.4, 0.5, 0.15)
-		_open_settings()
-	)
-	vb.add_child(b_rumble)
-
-	var b_aim := _make_menu_btn("GAMEPAD / ARROW AIM ASSIST: %s" % ("ON" if GameData.aim_assist else "OFF"), Color(0.0, 0.92, 1.0), 13)
-	b_aim.custom_minimum_size = Vector2(540, 36)
-	b_aim.pressed.connect(func() -> void:
-		GameData.aim_assist = not GameData.aim_assist
-		GameData.save_settings()
-		_open_settings()
-	)
-	vb.add_child(b_aim)
-
-	var b_crt := _make_menu_btn("CRT ARCADE SCANLINES: %s" % ("ON" if GameData.crt_enabled else "OFF"), Color(1.0, 0.4, 0.85), 13)
-	b_crt.custom_minimum_size = Vector2(540, 36)
-	b_crt.pressed.connect(func() -> void:
-		GameData.crt_enabled = not GameData.crt_enabled
-		GameData.save_settings()
-		_open_settings()
-	)
-	vb.add_child(b_crt)
-
-	var b_fs := _make_menu_btn("TOGGLE FULLSCREEN (F11 / ALT+ENTER)", Color(0.75, 0.55, 1.0), 13)
-	b_fs.custom_minimum_size = Vector2(540, 36)
-	b_fs.pressed.connect(_toggle_fullscreen)
-	vb.add_child(b_fs)
-
-	var back := _make_menu_btn("← SAVE & BACK", Color(1.0, 0.35, 0.5), 14)
-	back.pressed.connect(func() -> void:
-		_sub_panel.visible = false
-		if _play_btn != null:
-			_play_btn.call_deferred("grab_focus")
-	)
-	vb.add_child(back)
-	b_pack.call_deferred("grab_focus")
+	Menu.column([Menu.option(box, "ControlsBackBtn", "Back", _close_sub_panel)])
 
 
 func _open_credits_controls() -> void:
-	_clear_sub_panel()
-	_sub_panel.visible = true
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_sub_panel.add_child(center)
-
-	var vb := VBoxContainer.new()
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 12)
-	center.add_child(vb)
-
-	var hdr := Label.new()
-	hdr.text = "ORIGINAL JULY 2000 DIGIPEN CAMP ARCHIVE"
-	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.add_theme_font_size_override("font_size", 22)
-	hdr.add_theme_color_override("font_color", Color(1.0, 0.9, 0.2))
-	vb.add_child(hdr)
-
+	var box := _page("DigiPen Summer Camp   /   July 2000", 838)
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
-	vb.add_child(row)
-
+	box.add_child(row)
 	for path in ["res://assets/bg/controls.png", "res://assets/bg/credits.png"]:
 		var img := TextureRect.new()
 		img.texture = load(path)
@@ -1019,22 +985,7 @@ func _open_credits_controls() -> void:
 		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		row.add_child(img)
-
-	var tip := Label.new()
-	tip.text = "2026+ TIP: Hold SPACE to Jetpack · SHIFT to Wheelie Ram · Shoot Flying Bananas to Parry! · Psst... try typing 'andrew'"
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tip.add_theme_font_size_override("font_size", 13)
-	tip.add_theme_color_override("font_color", Color(0.25, 1.0, 0.35))
-	vb.add_child(tip)
-
-	var back := _make_menu_btn("← BACK", Color(0.0, 0.92, 1.0))
-	back.pressed.connect(func() -> void:
-		_sub_panel.visible = false
-		if _play_btn != null:
-			_play_btn.call_deferred("grab_focus")
-	)
-	vb.add_child(back)
-	back.call_deferred("grab_focus")
+	Menu.column([Menu.option(box, "CreditsBackBtn", "Back", _close_sub_panel)])
 
 
 func _on_andrew_mode() -> void:
@@ -1047,37 +998,3 @@ func _on_andrew_mode() -> void:
 	tw.tween_interval(1.4)
 	tw.tween_property(_andrew_overlay, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(func() -> void: _andrew_overlay.visible = false)
-
-
-func _clear_sub_panel() -> void:
-	for c in _sub_panel.get_children():
-		_sub_panel.remove_child(c)
-		c.queue_free()
-
-
-func _make_menu_btn(txt: String, accent: Color, font_size: int = 14) -> Button:
-	var b := Button.new()
-	b.text = txt
-	b.add_theme_font_size_override("font_size", font_size)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.11, 0.13, 0.24)
-	sb.border_width_left = 4
-	sb.border_color = accent
-	sb.corner_radius_top_left = 6
-	sb.corner_radius_top_right = 6
-	sb.corner_radius_bottom_left = 6
-	sb.corner_radius_bottom_right = 6
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
-	b.add_theme_stylebox_override("normal", sb)
-	var hb := sb.duplicate() as StyleBoxFlat
-	hb.bg_color = Color(accent.r * 0.35, accent.g * 0.35, accent.b * 0.35, 0.95)
-	b.add_theme_stylebox_override("hover", hb)
-	var fb := hb.duplicate() as StyleBoxFlat
-	fb.set_border_width_all(2)
-	fb.border_color = Color.WHITE
-	b.add_theme_stylebox_override("focus", fb)
-	return b

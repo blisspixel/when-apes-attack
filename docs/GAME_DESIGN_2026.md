@@ -2,7 +2,7 @@
 
 **You are a courier in a jet-powered wheelchair on a planet where every banana is a battery. You need a ride home. The apes have a shipping department.**
 
-The [camp game](ARCHIVE_2000_ANALYSIS.md) and the existing six-act campaign are both playable. The scenes, Silverback counter and Arcade games below are in 0.5.0. The longer heist is a proposed rebuild. See the [studio review](STUDIO_REVIEW.md) for the decisions and the [roadmap](ROADMAP.md) for production order.
+The [camp game](ARCHIVE_2000_ANALYSIS.md) and the existing six-act campaign are both playable. The scenes, Silverback counter and Arcade games below are in 0.6.0. The longer heist is a proposed rebuild. See the [studio review](STUDIO_REVIEW.md) for the decisions and the [roadmap](ROADMAP.md) for production order.
 
 ![Frodo takes a wheelie through the Banana Plant as the King watches his power supply fly past](../game/assets/arcade/special_delivery.png)
 
@@ -32,9 +32,11 @@ Each delivery earns 1,000 points, each charge earns 250, and the speed bonus sta
 
 **The Last Tree Cup.** Read the shadow on the striped court. Rolling beneath the seed lobs it. A wheelie drives it deep. Meet it in the air for a short drop. In solo each stripe calls for a different shot. In local versus a point plants a single-use spring in your rival's garden. Can you get them to waste it?
 
-**Re-Entry.** Switch to a rear view for a downhill run from orbit. The chair stays under the camera. Gold rings reward consecutive catches, blue launch strips need ground contact and red cargo costs speed. There is a clear lane around every obstacle. A steady driver gets home. A fast one makes the express post. Challenge a friend to beat the session best by passing the pad.
+**Canopy Rally.** The pod crash brings the couriers to Simia-9. After Act 2 they take the road the apes built to the city. The race gives both couriers a chance to earn bananas before Act 3. In Arcade choose a driver, try three routes with a friend, or race the last post alone in a separate time trial.
 
-![Returning to Simia-9 on the orbital highway](screenshots/11-reentry.png)
+![The freight road from two drivers' seats](screenshots/15-rally.png)
+
+The [Nintendo developer interview on landmarks](https://www.nintendo.com/en-gb/News/2025/May/Ask-the-Developer-Vol-18-Mario-Kart-World-Chapter-2-2832717.html) suggests a useful test. Can players spot the next district before the name changes? Look for striped fruit stalls, then the tooth-shaped tower and Fig's orange bench. The [driving guide](https://www.nintendo.com/jp/ichikara/aabpa/02_en.html) describes drafting and boost shortcuts. Here a player can stay behind a rival for a slipstream or duck onto the gold mail lane, where a crate guards the second launch.
 
 ## How the chair should feel
 
@@ -118,7 +120,7 @@ At home a parcel arrives. Inside is a single bruised banana, stamped **RETURN TO
 - **Campaign.** Use short room checkpoints, fast retries and a clear Continue choice. Keep the shop between acts. Offer two visible alternatives and a free repair. First try longer airtime versus a quicker wheelie recharge. Every purchase changes a route or a decision. Let players test and undo before leaving. Move limited lives into an optional arcade ruleset.
 - **Two players.** Share the route, upgrades and rescues. Test independent tool selection against today's shared arsenal. A player drawing the boss away, opening the belt or saving a box deserves visible credit. Offer separate fuel indicators and a shared-camera catch-up ride. If one person disconnects, freeze the action and preserve the parcel.
 - **Stage practice.** Start from any cleared room with fixed equipment. Keep the best clean delivery and fastest line separately. Let a player race their own ghost and see time gained at the split. Keep practice out of Continue.
-- **Arcade.** Preserve Horde as the pure survival outlet. Try alternating short rushes and quiet reward beats, with an optional wager to crank the next wave. Compare the current [Last Tree Cup](DESIGN_RESEARCH.md) and Re-Entry with an optional recorded ghost. Test one mode at a time.
+- **Arcade.** Preserve Horde as the pure survival outlet. Try alternating short rushes and quiet reward beats, with an optional wager to crank the next wave. Compare the current [Last Tree Cup](DESIGN_RESEARCH.md) and Canopy Rally with an optional recorded ghost. Test one mode at a time.
 - **Secrets.** Optional terminals show a camp drawing beside the finished scene. Give the lost health recording its moment in the shop. Keep the Andrew prank away from Original Mode and competitive records.
 
 ## Art, sound and readability

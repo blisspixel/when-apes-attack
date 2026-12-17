@@ -17,7 +17,7 @@ The [July 2000 art](../archive-2000/frodo/data/) is the design reference. Keep t
 
 The title swaps back to the original poster on Play Original. The crash comic uses the red ring, front wheels and the pyramid to introduce shapes that will matter later. The machine counts the occupants differently in co-op.
 
-The [court](../game/scripts/modes/tree_cup_court.gd) and [downhill view](../game/scripts/modes/reentry_view.gd) use Godot drawing commands. Keep the two jets, red shirt, ink outlines, gold rings, blue strips and pyramid readable at speed. The rider leans with the stick. Gate depth, road markings and shadows share the same projection.
+The [court](../game/scripts/modes/tree_cup_court.gd) and [freight road](../game/scripts/modes/reentry_view.gd) use Godot drawing commands. Keep the two jets, red shirt, ink outlines, gold rings and blue strips readable at speed. Palms, fruit stalls and the tooth-shaped tower mark the approach to Neo-Simian City. Use each driver's ears, headgear, wheels and paint to keep the pack legible on split screen. The rider leans with the stick. Gate depth, road markings and shadows share the same projection.
 
 ## The Banana Plant
 
@@ -25,7 +25,7 @@ The [court](../game/scripts/modes/tree_cup_court.gd) and [downhill view](../game
 | --- | --- |
 | ![A courier in a red shirt rides a belt through a banana packing line](../game/assets/arcade/special_delivery.png) | ![A grinning banana with a gold crown and lightning mark](../game/assets/arcade/crown_banana.png) |
 
-The poster appears on Arcade selection. The transparent icon appears on the selection screen and in flight. Godot draws the animated belt, shutter, power cable and dock signs. The playing field stays quieter than the poster to make the original sprites legible.
+The poster appears on Arcade selection. The title reuses the transparent power banana as the selection cursor. The angled yellow highlight and lettering use Godot styles and the built-in font. Godot draws the animated belt, shutter, power cable and dock signs. The playing field stays quieter than the poster to make the original sprites legible.
 
 ## Next art pass
 

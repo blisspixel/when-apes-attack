@@ -1,12 +1,13 @@
 extends Node2D
 
-## A short downhill time trial on the return side of the orbital mail line.
+## A short downhill time trial on Simia-9's royal freight road.
 ## Integrate in metres and evaluate every gate crossed during the physics tick.
 
 signal return_to_menu
 
 enum State { READY, RACING, PAUSED, FINISHED }
 
+const Actions := preload("res://scripts/ui/arcade_actions.gd")
 const INK := Color("#101331")
 const GOLD := Color("#ffdf51")
 const ICE := Color("#5effee")
@@ -36,7 +37,7 @@ var _font := ThemeDB.fallback_font
 var _jump := 0.0
 var _buffer := 0.0
 var _next := 0
-var _selection := 0
+var _actions: Actions
 var _resume := State.READY
 var _was_coop: bool
 var _notice := ""
@@ -53,6 +54,16 @@ func _ready() -> void:
 	SeatInput.seat_pause_pressed.connect(_pause)
 	SeatInput.seat_controller_disconnected.connect(_disconnect)
 	SeatInput.seat_controller_reassigned.connect(_reconnect)
+	tree_exiting.connect(_release_controls)
+	_build_track()
+	_actions = Actions.new(
+		278, _pause, _restart, return_to_menu.emit, _reconnect
+	)
+	add_child(_actions)
+	_set_state(State.READY)
+
+
+func _build_track() -> void:
 	AudioEngine.play_music("jungle")
 	_course()
 	var view := Node2D.new()
@@ -60,10 +71,9 @@ func _ready() -> void:
 	add_child(view)
 	_hud.draw.connect(_overlay)
 	add_child(_hud)
-	_set_state(State.READY)
 
 
-func _exit_tree() -> void:
+func _release_controls() -> void:
 	SeatInput.unregister_gameplay_owner(self)
 	GameData.coop_mode = _was_coop
 
@@ -125,6 +135,10 @@ func _physics_process(delta: float) -> void:
 			speed = 14
 		return
 	var brake := Input.is_action_pressed("brake") or bool(pad.brake_held)
+	_advance(delta, turn, jump, brake)
+
+
+func _advance(delta: float, turn: float, jump: bool, brake: bool) -> void:
 	clock += delta
 	impact = maxf(0, impact - delta)
 	boost = maxf(0, boost - delta)
@@ -190,8 +204,8 @@ func _flash(message: String) -> void:
 
 func _set_state(next: State) -> void:
 	state = next
-	_selection = 0
 	SeatInput.pause_overlay_active = state in [State.PAUSED, State.FINISHED]
+	_actions.update_choices(SeatInput.pause_overlay_active, state == State.FINISHED)
 	SeatInput.clear_all_states()
 
 
@@ -206,46 +220,16 @@ func _pause(_seat := -1) -> void:
 
 
 func _disconnect(_seat: int, _device: int) -> void:
+	_actions.hide()
 	if state != State.PAUSED:
 		_resume = state
 		_set_state(State.PAUSED)
 
 
 func _reconnect(_seat: int, _device: int) -> void:
+	_actions.update_choices(SeatInput.pause_overlay_active, state == State.FINISHED)
 	if _resume == State.FINISHED:
 		_set_state(State.FINISHED)
-
-
-func _choices() -> Array:
-	return ["RETRY", "MENU"] if state == State.FINISHED else ["RESUME", "RETRY", "MENU"]
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo():
-		return
-	if SeatInput.reassign_mode:
-		if event.is_action_pressed("ui_accept"):
-			SeatInput.resolve_disconnect_continue_keyboard()
-			_reconnect(-1, -1)
-	elif event is InputEventKey and event.keycode in [KEY_ESCAPE, KEY_P]:
-		if state == State.FINISHED:
-			return_to_menu.emit()
-		else:
-			_pause()
-	elif state not in [State.PAUSED, State.FINISHED]:
-		return
-	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up"):
-		_selection = posmod(_selection - 1, _choices().size())
-	elif event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
-		_selection = posmod(_selection + 1, _choices().size())
-	elif event.is_action_pressed("ui_accept"):
-		match _choices()[_selection]:
-			"RESUME": _pause()
-			"RETRY": _restart()
-			"MENU": return_to_menu.emit()
-	else:
-		return
-	get_viewport().set_input_as_handled()
 
 
 func _label(x: float, y: float, text: String, size: int, color := MILK) -> void:
@@ -255,8 +239,8 @@ func _label(x: float, y: float, text: String, size: int, color := MILK) -> void:
 func _overlay() -> void:
 	_hud.draw_rect(Rect2(0, 0, 960, 60), INK)
 	_hud.draw_rect(Rect2(0, 55, 960 * distance / track_length, 5), ICE)
-	var sector := ["ORBIT", "SKYWAY", "JUNGLE"][mini(2, int(distance / 600))] as String
-	_label(134, 34, "RE-ENTRY    /    " + sector, 18, ICE)
+	var sector := ["FOREST", "MARKET", "CITY"][mini(2, int(distance / 600))] as String
+	_label(134, 34, "TRIAL   /   " + sector, 18, ICE)
 	_label(345, 35, "%04d m" % int(track_length - distance), 19)
 	_label(500, 35, "%3d km/h" % roundi(speed * 3.6), 19, ICE if boost else MILK)
 	_label(675, 35, "RINGS   %d/%d" % [rings, _ring_count], 18, GOLD)
@@ -268,10 +252,10 @@ func _overlay() -> void:
 	_label(480, 525, help, 16)
 	if state == State.READY:
 		_hud.draw_rect(Rect2(183, 105, 594, 135), INK)
-		_label(480, 146, "LAST POST TO SIMIA-9", 28, GOLD)
+		_label(480, 146, "LAST POST TO THE CITY", 28, GOLD)
 		_label(480, 179, "Beat 42 s. Chain gold rings and ride the blue arrows.", 18)
 		var start := "A" if GameData.using_gamepad else "Space"
-		_label(480, 216, "%s   /   Drop from orbit" % start, 20, ICE)
+		_label(480, 216, "%s   /   Start the time trial" % start, 20, ICE)
 	elif state == State.RACING and clock < _notice_until:
 		_hud.draw_rect(Rect2(328, 74, 304, 33), INK)
 		_label(480, 98, _notice, 17, RED if impact else GOLD)
@@ -293,10 +277,4 @@ func _result() -> void:
 	var best := "Best   %05.2f s" % best_time if best_time else "Target   42 s"
 	_label(480, 218, "%05.2f s      /      %s" % [clock, best], 22)
 	_label(480, 250, "%d rings      /      %d bumps" % [rings, crashes], 17, ICE)
-	var choices := _choices()
-	for i in choices.size():
-		var x := 480.0 + (i - (choices.size() - 1) / 2.0) * 171.0
-		var active := i == _selection
-		_hud.draw_rect(Rect2(x - 76, 278, 152, 44), GOLD if active else MILK)
-		_label(x, 307, choices[i], 18, INK)
 	_label(480, 352, "Left / Right     Select with A or Enter", 15)

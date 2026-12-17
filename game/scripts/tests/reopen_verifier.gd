@@ -108,25 +108,24 @@ func run(main_node: Node) -> void:
 
 	# 3. Title screen UI reflects persisted campaign progress & clear Remake/Archive separation
 	var menu_root := main_node.get("_menu_root") as Control
-	var hs_lbl := menu_root.find_child("HighScoreLabel", true, false) as Label if menu_root != null else null
-	var prog_lbl := menu_root.find_child("CampaignProgressLabel", true, false) as Label if menu_root != null else null
-	var cont_btn := menu_root.find_child("ContinueCampaignBtn", true, false) as Button if menu_root != null else null
-	var remake_lbl := menu_root.find_child("RemakeSectionLabel", true, false) as Label if menu_root != null else null
-	var archive_lbl := menu_root.find_child("ArchiveSectionLabel", true, false) as Label if menu_root != null else null
-
-	var hs_text := hs_lbl.text if hs_lbl != null else ""
-	var prog_text := prog_lbl.text if prog_lbl != null else ""
-	var cont_text := cont_btn.text if cont_btn != null else ""
-	var cont_vis := cont_btn != null and cont_btn.visible
-	var title_ui_ok := (
+	var cont_btn := menu_root.find_child("ContinueCampaignBtn", true, false) as Button
+	var campaign := menu_root.find_child("CampaignStartBtn", true, false) as Button
+	var archive := menu_root.find_child("MuseumStartBtn", true, false) as Button
+	var caption := main_node.get("_caption") as Label
+	var cont_text := cont_btn.text + " " + str(cont_btn.get_node("Detail").text)
+	var cont_vis := cont_btn.is_visible_in_tree()
+	var prog_text := caption.text
+	var focused := get_viewport().gui_get_focus_owner() == cont_btn
+	await _tap_key(KEY_DOWN)
+	await _step_process(2)
+	var hs_text := caption.text
+	var title_ui_ok: bool = (
 		hs_text.contains(str(GameData.high_score))
-		and prog_text.contains("ACT 2 UNLOCKED")
-		and prog_text.contains("ACT 1 CLEARED")
-		and cont_vis
-		and cont_text.contains("ACT 2")
-		and remake_lbl != null and remake_lbl.text.contains("MODERN CAMPAIGN")
-		and archive_lbl != null and archive_lbl.text.contains("DIGIPEN SUMMER CAMP    /    JULY 28, 2000")
-		and get_viewport().gui_get_focus_owner() == cont_btn
+		and prog_text.contains(str(GameData.campaign_checkpoint.stage_name))
+		and prog_text.contains(str(GameData.campaign_checkpoint.score))
+		and cont_vis and focused and cont_text.contains("ACT 2")
+		and get_viewport().gui_get_focus_owner() == campaign and campaign.text == "NEW CAMPAIGN"
+		and archive.is_visible_in_tree() and archive.get_node("Detail").text == "July 2000"
 	)
 	var title_ui_summary := {
 		"high_score_label": hs_text,
@@ -152,8 +151,8 @@ func run(main_node: Node) -> void:
 		var sub_panel := main_node.get("_sub_panel") as Control
 		var b_act1 := sub_panel.find_child("StageSelectActBtn_0", true, false) as Button if sub_panel != null else null
 		var b_act2 := sub_panel.find_child("StageSelectActBtn_1", true, false) as Button if sub_panel != null else null
-		act1_btn_text = b_act1.text if b_act1 != null else ""
-		act2_btn_text = b_act2.text if b_act2 != null else ""
+		act1_btn_text = b_act1.text + " " + str(b_act1.get_node("Detail").text)
+		act2_btn_text = b_act2.text + " " + str(b_act2.get_node("Detail").text)
 		var reached_back := await _focus_control_by_down("StageSelectBackBtn", 10)
 		if reached_back:
 			await _tap_key(KEY_ENTER)
@@ -168,9 +167,9 @@ func run(main_node: Node) -> void:
 	_record(
 		"reopen_stage_select_reflects_unlocks",
 		reached_stages_btn
-		and act1_btn_text.contains("[CLEARED]")
-		and act2_btn_text.contains("UNLOCKED")
-		and act2_btn_text.contains("CHECKPOINT")
+		and act1_btn_text.contains("Cleared")
+		and GameData.is_stage_unlocked_persisted(1)
+		and act2_btn_text.contains("Checkpoint")
 		and returned_from_stages,
 		"act1='%s' act2='%s' returned=%s" % [act1_btn_text, act2_btn_text, str(returned_from_stages)]
 	)
@@ -180,7 +179,7 @@ func run(main_node: Node) -> void:
 	var pre_museum_save_text := _read_text_file(save_path)
 	var pre_museum_sha256 := _sha256_text(pre_museum_save_text)
 
-	var reached_museum_btn := await _focus_control_by_down("MuseumStartBtn", 8)
+	var reached_museum_btn := await _focus_control_by_down("MuseumStartBtn", 10)
 	var museum_plaque := ""
 	var museum_mode := -1
 	var museum_steps := 0
@@ -237,7 +236,7 @@ func run(main_node: Node) -> void:
 	)
 
 	# 6. Activate Continue Campaign via ordinary UI input -> loads Act 2 with persisted checkpoint stats
-	var reached_continue := await _focus_control_by_down("ContinueCampaignBtn", 4)
+	var reached_continue := await _focus_control_by_down("ContinueCampaignBtn", 10)
 	var resumed_stage_idx := -1
 	var resumed_stage_name := ""
 	var resumed_score := 0
@@ -274,6 +273,9 @@ func run(main_node: Node) -> void:
 		and resumed_stage_name == "THE DEEP ALIEN FOREST"
 		and resumed_score == cp_score
 		and resumed_kills == cp_kills
+		and GameData.bananas == cp_bananas and GameData.lives == cp_lives
+		and GameData.campaign_checkpoint.upgrades == cp.upgrades
+		and GameData.campaign_checkpoint.unlocked_weapons == cp.unlocked_weapons
 		and resumed_shotgun_crate
 		and resumed_returned,
 		"stage=%d (%s) score=%d/%d kills=%d/%d shotgun=%s back=%s" % [

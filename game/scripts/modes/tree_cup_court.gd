@@ -286,10 +286,4 @@ func _pause_menu() -> void:
 		cup.scores[0], cup.scores[1], cup.longest
 	]
 	_label(480, 253, stats, 18, WHITE)
-	var choices: Array = cup.choices()
-	for i in choices.size():
-		var x: float = MID + (i - (choices.size() - 1) * 0.5) * 176
-		var on: bool = cup.selected == i
-		_overlay.draw_rect(Rect2(x - 80, 281, 160, 44), LEAF if on else RIM)
-		_label(x, 310, choices[i], 19, NIGHT if on else WHITE)
 	_label(480, 355, "Left / Right     Select with A or Enter", 15, WHITE)

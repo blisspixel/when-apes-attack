@@ -151,7 +151,7 @@ cp "$SCRIPT_DIR/packaged-linux-launcher.sh" "$STAGE_DIR/play-linux.sh"
 chmod +x "$STAGE_DIR/play-linux.sh"
 
 cat > "$STAGE_DIR/README-PACKAGED.txt" <<'EOF'
-When Apes Attack 0.5.0 | Linux x86_64
+When Apes Attack 0.6.0 | Linux x86_64
 ===========================================================================
 
 How to run:
@@ -173,9 +173,11 @@ Controls (Default):
 
 Choose a game
   - Campaign and local co-op start a new run. Continue resumes solo.
-    Stage Select can replace the campaign checkpoint.
+    Stage Practice lets you replay any act without changing your checkpoint.
   - Arcade includes Special Delivery, The Last Tree Cup, Endless Horde and
-    Re-Entry. Press Space or A to start the downhill race.
+    Canopy Rally. Choose a road and drivers for a solo or split-screen race.
+    Press Space or A to start. Drift with brake and use items with wheelie.
+    Benchmark runs the time trial automatically and measures frame times.
   - Play Original opens the July 2000 game recreated in Godot. The archive
     executables stay out of this download. The original has its own rules.
 EOF

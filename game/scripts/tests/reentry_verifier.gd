@@ -4,6 +4,7 @@ extends Node
 ## or the rider to manufacture a collision, pickup or finish.
 
 const Race = preload("res://scripts/modes/reentry.gd")
+const Rally = preload("res://scripts/modes/kart_race.gd")
 const PAD := 4
 const MAX_FRAMES := 120 * 60
 
@@ -24,11 +25,80 @@ func run(main: Node) -> void:
 	if await _launch(main):
 		await _test_controls()
 		await _compare_runs()
-	_check("return to title", main.get("_active_scene") == null and not SeatInput.gameplay_active)
+	_check("return to Arcade", main.get("_active_scene") == null and not SeatInput.gameplay_active
+		and get_viewport().gui_get_focus_owner().name == "ReentryBtn")
+	await _split_screen(main)
 	_check("campaign preserved", GameData.snapshot_persisted_campaign_state() == before
 		and GameData.snapshot_modern_campaign_progress() == progress)
 	_check("save file unchanged", _save_hash() == saved)
 	_finish()
+
+
+func _split_screen(main: Node) -> void:
+	# From Time trial go up to Race, then choose two local drivers.
+	for button in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_A]:
+		_tap(button)
+		await _steps(3)
+	var focus := get_viewport().gui_get_focus_owner()
+	if not focus or focus.name != "Road0":
+		_check("Rally route selection", false)
+		return
+	for target in ["Road0", "Driver0", "Driver1", "PadSeat0"]:
+		focus = get_viewport().gui_get_focus_owner()
+		if not focus or focus.name != target:
+			_check(target + " focused instead of " + str(focus), false)
+			return
+		_tap(JOY_BUTTON_A)
+		await _steps(4)
+	var field := main.get("_active_scene") as Rally
+	if field == null:
+		_check("Rally launches", false)
+		return
+	_check("Six karts, two players", field.drivers == [0, 1] and field.racers.size() == 6)
+	_tap(JOY_BUTTON_A)
+	await _steps(194)
+	var p1 := field.racers[0]
+	var p2 := field.racers[1]
+	var x := p1.rider_x
+	var y := p2.rider_x
+	_pad(JOY_BUTTON_DPAD_RIGHT, true)
+	_key(KEY_J, true)
+	_key(KEY_I, true)
+	await _steps(10)
+	_pad(JOY_BUTTON_DPAD_RIGHT, false)
+	_key(KEY_J, false)
+	_key(KEY_I, false)
+	_check("Independent steering", p1.rider_x > x and p2.rider_x < y)
+	_check("Independent hop", p1.lift == 0 and p2.lift > 0)
+	_tap(JOY_BUTTON_START)
+	var elapsed := field.clock
+	await _steps(6)
+	_check("Pause both racers", field.state == Rally.State.PAUSED and field.clock == elapsed)
+	_tap(JOY_BUTTON_A)
+	await _steps(4)
+	var used := false
+	for i in 60 * 85:
+		if field.state == Rally.State.FINISHED:
+			break
+		if p1.item and not used:
+			_tap(JOY_BUTTON_LEFT_SHOULDER)
+			await _steps(2)
+			used = not p1.item
+		await _steps(1)
+	_check("Use a parcel from the road", used)
+	_check("Both racers reach the city", p1.finish_time > 0 and p2.finish_time > 0)
+	_check("Distinct places", field.place(p1) != field.place(p2))
+	_tap(JOY_BUTTON_A)
+	await _steps(4)
+	_check("Rematch resets the pack", field.state == Rally.State.READY and field.clock == 0)
+	_tap(JOY_BUTTON_START)
+	await _steps(3)
+	_tap(JOY_BUTTON_DPAD_LEFT)
+	await _steps(3)
+	_tap(JOY_BUTTON_A)
+	await _steps(5)
+	_check("Return to 2P race", main.get("_active_scene") == null and
+		get_viewport().gui_get_focus_owner().name == "RaceVersusBtn")
 
 
 func _save_hash() -> String:

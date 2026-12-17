@@ -56,7 +56,7 @@ func run(main_node: Node) -> void:
 	# 1. Start from actual Title Menu -> navigate & activate 2P COUCH CO-OP via Pad 4
 	await _step_process(4)
 	if get_viewport().gui_get_focus_owner() == main_node.get("_continue_btn"):
-		_tap_joy_button(PAD_P1, JOY_BUTTON_DPAD_UP)
+		_tap_joy_button(PAD_P1, JOY_BUTTON_DPAD_DOWN)
 		await _step_process(2)
 	var focus0 := get_viewport().gui_get_focus_owner()
 	_record(
@@ -546,9 +546,9 @@ func _check_single_pad_arcade(main_node: Node) -> void:
 	_record("arcade_back_restores_focus", _focused("ModeSelectBtn"), "B returns to Arcade")
 	_tap_joy_button(PAD_P1, JOY_BUTTON_A)
 	await _step_process(3)
-	# Wrap past Back and Re-Entry to the two-player Horde.
-	for i in 3:
-		_tap_joy_button(PAD_P1, JOY_BUTTON_DPAD_UP)
+	# Move down to Horde, then across to the co-op column.
+	for button in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT]:
+		_tap_joy_button(PAD_P1, button)
 		await _step_process(2)
 	_tap_joy_button(PAD_P1, JOY_BUTTON_A)
 	await _step_process(3)

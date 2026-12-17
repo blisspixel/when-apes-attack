@@ -6,6 +6,7 @@ signal return_to_menu
 
 enum State { RUNNING, PAUSED, DELIVERED }
 
+const Actions := preload("res://scripts/ui/arcade_actions.gd")
 const Rider = preload("res://scripts/entities/player.gd")
 const Battery = preload("res://scripts/modes/delivery_banana.gd")
 const Plant = preload("res://scripts/modes/delivery_plant.gd")
@@ -34,7 +35,7 @@ var elapsed := 0.0
 var clock := 0.0
 var best_score := 0
 var state := State.RUNNING
-var selected := 0
+var _actions: Actions
 
 var _world: Node2D
 var _gate: StaticBody2D
@@ -62,6 +63,10 @@ func _ready() -> void:
 	SeatInput.seat_controller_reassigned.connect(_reconnected)
 	AudioEngine.play_music("factory")
 	add_child(Plant.new())
+	_actions = Actions.new(
+		308 + (56 if coop_mode else 0), _toggle_pause, _restart, return_to_menu.emit, _reconnected
+	)
+	add_child(_actions)
 	_restart()
 
 
@@ -221,10 +226,10 @@ func score() -> int:
 
 func _set_state(next: State) -> void:
 	state = next
-	selected = 0
 	var stopped := state != State.RUNNING
 	_world.process_mode = PROCESS_MODE_DISABLED if stopped else PROCESS_MODE_INHERIT
 	SeatInput.pause_overlay_active = stopped
+	_actions.update_choices(SeatInput.pause_overlay_active, state == State.DELIVERED)
 	SeatInput.clear_all_states()
 
 
@@ -234,44 +239,12 @@ func _toggle_pause(_seat := -1) -> void:
 
 
 func _disconnect_pad(_seat: int, _device: int) -> void:
+	_actions.hide()
 	if state == State.RUNNING:
 		_set_state(State.PAUSED)
 
 
 func _reconnected(_seat: int, _device: int) -> void:
+	_actions.update_choices(SeatInput.pause_overlay_active, state == State.DELIVERED)
 	if state == State.PAUSED:
 		_set_state(State.RUNNING)
-
-
-func choices() -> Array:
-	if state == State.DELIVERED:
-		return ["RETRY", "MENU"]
-	return ["RESUME", "RETRY", "MENU"]
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo():
-		return
-	if SeatInput.reassign_mode:
-		if event.is_action_pressed("ui_accept"):
-			SeatInput.resolve_disconnect_continue_keyboard()
-			_reconnected(-1, -1)
-	elif event is InputEventKey and event.keycode in [KEY_ESCAPE, KEY_P]:
-		if state == State.DELIVERED:
-			return_to_menu.emit()
-		else:
-			_toggle_pause()
-	elif state == State.RUNNING:
-		return
-	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up"):
-		selected = posmod(selected - 1, choices().size())
-	elif event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
-		selected = posmod(selected + 1, choices().size())
-	elif event.is_action_pressed("ui_accept"):
-		match choices()[selected]:
-			"RESUME": _toggle_pause()
-			"RETRY": _restart()
-			"MENU": return_to_menu.emit()
-	else:
-		return
-	get_viewport().set_input_as_handled()

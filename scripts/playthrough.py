@@ -21,7 +21,7 @@ SUITES = {
     "cup": "tree_cup_verifier",
     "reentry": "reentry_verifier",
 }
-SCRIPTS = {"original": "ORIGINAL-VERIFY", "silverback": "SILVERBACK"}
+SCRIPTS = {"original": "ORIGINAL-VERIFY", "silverback": "SILVERBACK", "menu": "MENU"}
 ERRORS = (
     "ERROR:",
     "Parse Error:",

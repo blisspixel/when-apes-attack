@@ -34,15 +34,15 @@ These are simulated development reviews. They record disagreements, decisions an
 
 ## Someone wants a new camera
 
-**Art**  “From behind the chair, I can show how far the mail has to fall.”
+**Art**  “From behind the chair you can see the tooth-shaped tower before the road bends toward it.”
 
 **Controls**  “A change of camera costs the player everything they learned about where they'll land.”
 
-**Race design**  “Keep steering left and right. Keep the brake. Give them a gold ring, then a blue boost. Only then put a crate next to a faster line. They can always reach the bottom.”
+**Race design**  “Let the player tuck in behind the King for a boost. Then show them the empty gold lane. How far ahead do they need to see the crate to make the jump?”
 
-**Decision in 0.5.0**  Re-Entry is a separate time trial, accessible before the first campaign level. Three sectors bring the pyramid, the orange sky and the palms into view. A bend changes the view. It never secretly changes which lane you're in. Compare a straight descent with a steered run. For human players, measure whether they can predict where a jump will land and whether they look for a faster route.
+**Decision in 0.6.0**  The escape pod brings the couriers down to Simia-9. The apes built Royal Freight Road between the forest and the city. The time trial now runs on that road. Arcade adds two more routes and a choice of six drivers.
 
-**Campaign test**  Let the player choose the return slide or a freight lift after a boss. Teach where the chair touches down on an empty straight. Cut to a rear view only when parked. In co-op try parallel tracks with a shared clock, individual recoveries and gates that a teammate can open. Offer a side-view route to anyone who finds the change disorienting.
+**Campaign test**  Compare a first drive after the forest shop with a two-player run in Arcade. Can a new player see where a jump will land? Will they try the gold side lane when a rival is gaining? Check that the shift to split screen leaves both couriers easy to follow.
 
 ## Why should I care about a bench?
 

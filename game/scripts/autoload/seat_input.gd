@@ -428,7 +428,10 @@ func _input(event: InputEvent) -> void:
 					clear_all_states()
 					seat_pause_pressed.emit(seat)
 				return
-			if event.button_index in [JOY_BUTTON_A, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+			if event.button_index in [
+				JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN,
+				JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT,
+			]:
 				return
 			get_viewport().set_input_as_handled()
 			return

@@ -17,7 +17,7 @@ const WEAPONS: Dictionary = {
 		"id": "pistol",
 		"key": 1,
 		"name": "PISTOL '101'",
-		"desc": "Nick's trusty sidearm. Infinite ammo, crisp shots, deflects enemy bananas.",
+		"desc": "Single shots. Unlimited ammo. Shoot a banana to send it back.",
 		"damage": 16.0,
 		"max_ammo": 101,
 		"infinite": true,
@@ -35,7 +35,7 @@ const WEAPONS: Dictionary = {
 		"id": "shotgun",
 		"key": 2,
 		"name": "APE-SHREDDER",
-		"desc": "6-pellet spread! Sends apes flying & boosts Frodo skyward when fired down.",
+		"desc": "Six pellets in a wide spread. Fire down to boost your jump.",
 		"damage": 12.0,
 		"max_ammo": 50,
 		"infinite": false,
@@ -53,7 +53,7 @@ const WEAPONS: Dictionary = {
 		"id": "minigun",
 		"key": 3,
 		"name": "BANANAGUN",
-		"desc": "300-round bullet hose! Insane DPS + wheelchair reverse propulsion.",
+		"desc": "Hold to fire up to 300 rounds. Recoil rolls you backwards.",
 		"damage": 8.5,
 		"max_ammo": 300,
 		"infinite": false,
@@ -71,7 +71,7 @@ const WEAPONS: Dictionary = {
 		"id": "lasergun",
 		"key": 4,
 		"name": "999-VOLT RAIL",
-		"desc": "Piercing neon-cyan beam that slices through entire squads of alien apes.",
+		"desc": "A straight beam hits every ape in its path.",
 		"damage": 28.0,
 		"max_ammo": 999,
 		"infinite": false,
@@ -98,7 +98,7 @@ const UPGRADES: Array[Dictionary] = [
 	{
 		"id": "explosive_brains",
 		"name": "EXPLOSIVE GREEN BRAINS",
-		"desc": "Ape head-pops trigger neon splash damage!",
+		"desc": "Defeated apes damage nearby enemies.",
 		"cost": 8,
 		"color": Color(0.25, 1.0, 0.2),
 	},
@@ -152,7 +152,7 @@ const STAGES: Array[Dictionary] = [
 		"index": 0,
 		"code": "ACT 1",
 		"name": "CRASH SITE: MONKEY JUNGLE",
-		"lore": "Your escape pod crashed on Planet Simia-9. Your wheelchair jetpack still works. The locals are NOT friendly.",
+		"lore": "By the waterfall, two palm fronds dip. A third dips back.",
 		"bg": "res://assets/bg/jungle.png",
 		"tile_bg": true,
 		"width": 2240.0,
@@ -183,7 +183,7 @@ const STAGES: Array[Dictionary] = [
 		"index": 1,
 		"code": "ACT 2",
 		"name": "THE DEEP ALIEN FOREST",
-		"lore": "Cut 2000 Level Restored! Push deep into the towering canopy — Shotgun crate spotted ahead.",
+		"lore": "Every bend in a tree is an address. Check the shotgun crate.",
 		"bg": "res://assets/bg/forest.png",
 		"tile_bg": false,
 		"width": 3200.0,
@@ -216,7 +216,7 @@ const STAGES: Array[Dictionary] = [
 		"index": 2,
 		"code": "ACT 3",
 		"name": "NEO-SIMIAN FUTURE CITY",
-		"lore": "These apes built a neon metropolis. Cyber Apes patrol the skyline — grab the Minigun!",
+		"lore": "Past the tooth-shaped tower, the tram stops at Fig's orange bench.",
 		"bg": "res://assets/bg/future.png",
 		"tile_bg": false,
 		"width": 3200.0,
@@ -249,7 +249,7 @@ const STAGES: Array[Dictionary] = [
 		"index": 3,
 		"code": "ACT 4",
 		"name": "INSIDE THE BANANA PLANT",
-		"lore": "Past the 'DOG POOP MAKES ME CRY' sign lies the Bananalator 336. Destroy its 3 power cores & reach the BOSS door!",
+		"lore": "Lou clocked in here in July 2000. Break all three power cores.",
 		"bg": "res://assets/bg/inside_bp.png",
 		"intro_bg": "res://assets/bg/outside_bp.png",
 		"tile_bg": false,
@@ -285,7 +285,7 @@ const STAGES: Array[Dictionary] = [
 		"index": 4,
 		"code": "ACT 5",
 		"name": "ORBITAL BANANA ELEVATOR",
-		"lore": "BONUS BIOME! Ascend the neon orbital shaft from the BOSS door up to the Space Citadel — jetpack skills mandatory!",
+		"lore": "Those lights below are couriers on Turbo's old routes.",
 		"bg": "res://assets/bg/future.png",
 		"tile_bg": false,
 		"width": 2400.0,
@@ -320,7 +320,7 @@ const STAGES: Array[Dictionary] = [
 		"index": 5,
 		"code": "FINAL ACT",
 		"name": "SPACE BANANA CITADEL",
-		"lore": "LOW GRAVITY! Through the orbital airlock awaits KING BANANALATOR. Defeat him to steal a starship home!",
+		"lore": "One tree, no bench. The King wants you to sign for it anyway.",
 		"bg": "res://assets/bg/boss_arena.png",
 		"tile_bg": false,
 		"width": 1280.0,
@@ -387,10 +387,13 @@ var andrew_mode: bool = false
 var endless_mode: bool = false
 var coop_mode: bool = false
 var discovered_lore: Dictionary = {}
+var practice_mode: bool:
+	get: return not _before_practice.is_empty()
 
 # Deterministic RNG & isolated save-path / local modern campaign checkpoint
 var deterministic_seed_enabled: bool = false
 var deterministic_seed: int = 0
+var _before_practice: Dictionary = {}
 var _subseed_counter: int = 0
 var save_path: String = SAVE_PATH
 var last_save_load_status: String = "fresh"
@@ -503,6 +506,26 @@ func _process(delta: float) -> void:
 			combo_changed.emit(0, get_style_rank())
 
 
+# Practice borrows the campaign controller for a single act. Keep the live
+# inventory too, including ammo counts that the checkpoint format omits.
+func begin_practice(index: int) -> void:
+	for key in [
+		"stage_index", "score", "bananas", "total_kills", "stage_kills", "lives",
+		"max_health", "health", "p2_health", "combo", "combo_timer", "active_weapon",
+		"weapons", "owned_upgrades", "endless_mode", "coop_mode", "andrew_mode",
+		"_subseed_counter",
+	]:
+		_before_practice[key] = get(key)
+	owned_upgrades = {}
+	reset_run(index)
+
+
+func end_practice() -> void:
+	for key in _before_practice:
+		set(key, _before_practice[key])
+	_before_practice.clear()
+
+
 func reset_run(start_stage: int = 0, is_endless: bool = false, is_coop: bool = false) -> void:
 	if deterministic_seed_enabled:
 		_subseed_counter = 0
@@ -544,7 +567,7 @@ func reset_run(start_stage: int = 0, is_endless: bool = false, is_coop: bool = f
 func discover_lore(lore_id: String) -> Dictionary:
 	if not LORE_LOGS.has(lore_id):
 		return {}
-	if not discovered_lore.get(lore_id, false):
+	if not practice_mode and not discovered_lore.get(lore_id, false):
 		discovered_lore[lore_id] = true
 		add_score(250)
 		_save_data()
@@ -629,12 +652,12 @@ func add_kill(base_points: int = 100) -> int:
 	stage_kills += 1
 	combo += 1
 	combo_timer = 3.6
-	if combo > best_combo:
+	if not practice_mode and combo > best_combo:
 		best_combo = combo
 	var mult := get_combo_multiplier()
 	var gained := int(base_points * mult)
 	score += gained
-	if score > high_score:
+	if not practice_mode and score > high_score:
 		high_score = score
 		_save_data()
 	combo_changed.emit(combo, get_style_rank())
@@ -644,7 +667,7 @@ func add_kill(base_points: int = 100) -> int:
 
 func add_score(points: int) -> void:
 	score += points
-	if score > high_score:
+	if not practice_mode and score > high_score:
 		high_score = score
 		_save_data()
 	stats_changed.emit()
@@ -680,8 +703,14 @@ func get_current_stage() -> Dictionary:
 	return STAGES[clampi(stage_index, 0, STAGES.size() - 1)]
 
 
-func save_campaign_checkpoint() -> void:
-	if endless_mode:
+func _set_road_checkpoint(checkpoint: Dictionary) -> void:
+	checkpoint["stage_code"] = "RALLY"
+	checkpoint["stage_name"] = "ROYAL FREIGHT ROAD"
+	checkpoint["on_road"] = true
+
+
+func save_campaign_checkpoint(on_road := false) -> void:
+	if endless_mode or practice_mode:
 		return
 	var st := get_current_stage()
 	highest_unlocked_stage = maxi(highest_unlocked_stage, clampi(stage_index, 0, STAGES.size() - 1))
@@ -705,11 +734,13 @@ func save_campaign_checkpoint() -> void:
 		"unlocked_weapons": unlocked,
 		"upgrades": upgs,
 	}
+	if on_road and stage_index == 1:
+		_set_road_checkpoint(campaign_checkpoint)
 	_save_data()
 
 
 func mark_stage_cleared(completed_stage_idx: int) -> void:
-	if endless_mode:
+	if endless_mode or practice_mode:
 		return
 	var clamped_idx := clampi(completed_stage_idx, 0, STAGES.size() - 1)
 	if not (clamped_idx in cleared_stages):
@@ -1022,6 +1053,8 @@ func parse_save_from_path(path: String) -> Dictionary:
 			"unlocked_weapons": cp_weapons,
 			"upgrades": cp_upgs,
 		}
+		if cp_stage == 1 and cfg.get_value("campaign_checkpoint", "on_road", false) == true:
+			_set_road_checkpoint(out.campaign_checkpoint)
 		# Backward compatibility with older saves that recorded a checkpoint without [campaign]
 		highest_val = maxi(highest_val, cp_stage)
 		if cp_stage > 0 and cleared_list.is_empty():
@@ -1050,8 +1083,59 @@ func _looks_like_config_ini(raw_text: String) -> bool:
 	return saw_section
 
 
+func _save_data() -> void:
+	if _should_skip_disk_save():
+		return
+	_ensure_parent_dir(save_path)
+	var cfg := ConfigFile.new()
+	cfg.set_value("stats", "high_score", high_score)
+	cfg.set_value("stats", "best_combo", best_combo)
+	cfg.set_value("stats", "discovered_lore", discovered_lore.keys())
+	cfg.set_value("settings", "crt_enabled", crt_enabled)
+	cfg.set_value("settings", "shake_intensity", shake_intensity)
+	cfg.set_value("settings", "hitstop_enabled", hitstop_enabled)
+	cfg.set_value("settings", "rumble_enabled", rumble_enabled)
+	cfg.set_value("settings", "aim_assist", aim_assist)
+	cfg.set_value("settings", "audio_pack", audio_pack)
+	cfg.set_value("settings", "sfx_volume", sfx_volume)
+	cfg.set_value("settings", "music_volume", music_volume)
+	cfg.set_value("campaign", "highest_unlocked_stage", highest_unlocked_stage)
+	cfg.set_value("campaign", "cleared_stages", cleared_stages)
+	if not campaign_checkpoint.is_empty():
+		if campaign_checkpoint.get("on_road", false):
+			cfg.set_value("campaign_checkpoint", "on_road", true)
+		for key in ["stage_index", "score", "bananas", "lives", "total_kills"]:
+			cfg.set_value("campaign_checkpoint", key, int(campaign_checkpoint.get(key, 0)))
+		for key in ["stage_code", "stage_name"]:
+			cfg.set_value("campaign_checkpoint", key, str(campaign_checkpoint.get(key, "")))
+		for key in ["unlocked_weapons", "upgrades"]:
+			cfg.set_value("campaign_checkpoint", key, campaign_checkpoint.get(key, []))
+	if not _replace_save(cfg):
+		push_warning("Could not write the save. The previous checkpoint is still on disk.")
+
+
+func _replace_save(cfg: ConfigFile) -> bool:
+	# Verify the complete write before touching either recoverable copy.
+	var temp := save_path + ".tmp"
+	var backup := save_path + ".bak"
+	if cfg.save(temp) != OK or FileAccess.get_file_as_string(temp) != cfg.encode_to_text():
+		return false
+	var rotate: bool = (
+		FileAccess.file_exists(save_path) and parse_save_from_path(save_path).status == "ok"
+	)
+	if rotate and DirAccess.rename_absolute(save_path, backup) != OK:
+		return false
+	if DirAccess.rename_absolute(temp, save_path) != OK:
+		if rotate:
+			DirAccess.rename_absolute(backup, save_path)
+		return false
+	return true
+
+
 func _load_save() -> void:
 	var parsed := parse_save_from_path(save_path)
+	if parsed.status != "ok" and FileAccess.file_exists(save_path + ".bak"):
+		parsed = parse_save_from_path(save_path + ".bak")
 	last_save_load_status = str(parsed.get("status", "missing"))
 	if last_save_load_status != "ok":
 		return
@@ -1085,34 +1169,3 @@ func _ensure_parent_dir(file_path: String) -> void:
 		var cwd := DirAccess.open(".")
 		if cwd != null:
 			cwd.make_dir_recursive(dir_path)
-
-
-func _save_data() -> void:
-	if _should_skip_disk_save():
-		return
-	_ensure_parent_dir(save_path)
-	var cfg := ConfigFile.new()
-	cfg.set_value("stats", "high_score", high_score)
-	cfg.set_value("stats", "best_combo", best_combo)
-	cfg.set_value("stats", "discovered_lore", discovered_lore.keys())
-	cfg.set_value("settings", "crt_enabled", crt_enabled)
-	cfg.set_value("settings", "shake_intensity", shake_intensity)
-	cfg.set_value("settings", "hitstop_enabled", hitstop_enabled)
-	cfg.set_value("settings", "rumble_enabled", rumble_enabled)
-	cfg.set_value("settings", "aim_assist", aim_assist)
-	cfg.set_value("settings", "audio_pack", audio_pack)
-	cfg.set_value("settings", "sfx_volume", sfx_volume)
-	cfg.set_value("settings", "music_volume", music_volume)
-	cfg.set_value("campaign", "highest_unlocked_stage", highest_unlocked_stage)
-	cfg.set_value("campaign", "cleared_stages", cleared_stages)
-	if not campaign_checkpoint.is_empty():
-		cfg.set_value("campaign_checkpoint", "stage_index", int(campaign_checkpoint.get("stage_index", 0)))
-		cfg.set_value("campaign_checkpoint", "stage_code", str(campaign_checkpoint.get("stage_code", "ACT 1")))
-		cfg.set_value("campaign_checkpoint", "stage_name", str(campaign_checkpoint.get("stage_name", "")))
-		cfg.set_value("campaign_checkpoint", "score", int(campaign_checkpoint.get("score", 0)))
-		cfg.set_value("campaign_checkpoint", "bananas", int(campaign_checkpoint.get("bananas", 0)))
-		cfg.set_value("campaign_checkpoint", "lives", int(campaign_checkpoint.get("lives", 3)))
-		cfg.set_value("campaign_checkpoint", "total_kills", int(campaign_checkpoint.get("total_kills", 0)))
-		cfg.set_value("campaign_checkpoint", "unlocked_weapons", campaign_checkpoint.get("unlocked_weapons", ["pistol"]))
-		cfg.set_value("campaign_checkpoint", "upgrades", campaign_checkpoint.get("upgrades", []))
-	cfg.save(save_path)

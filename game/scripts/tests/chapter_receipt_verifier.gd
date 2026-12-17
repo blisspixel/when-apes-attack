@@ -68,7 +68,7 @@ func run(main_node: Node) -> void:
 	await _maybe_capture_visual("01-title-remake-vs-archive.png")
 
 	if get_viewport().gui_get_focus_owner() == main_node.get("_continue_btn"):
-		await _tap_key(KEY_UP)
+		await _tap_key(KEY_DOWN)
 		await _step_process(2)
 	var focus_p1 := get_viewport().gui_get_focus_owner()
 	_record(
@@ -362,28 +362,8 @@ func run(main_node: Node) -> void:
 
 	# Verify Title Menu clearly separates 2026+ Modern Remake vs July 2000 Historical Original Archive
 	var menu_root := main_node.get("_menu_root") as Control
-	var remake_lbl := menu_root.find_child("RemakeSectionLabel", true, false) as Label
-	var archive_lbl := menu_root.find_child("ArchiveSectionLabel", true, false) as Label
-	var archive_help := menu_root.find_child("ArchiveHelperLabel", true, false) as Label
+	var campaign := menu_root.find_child("CampaignStartBtn", true, false) as Button
 	var museum_btn := menu_root.find_child("MuseumStartBtn", true, false) as Button
-	var labels_ok := (
-		remake_lbl != null and remake_lbl.text.contains("MODERN CAMPAIGN")
-		and archive_lbl != null and archive_lbl.text.contains("DIGIPEN SUMMER CAMP    /    JULY 28, 2000")
-		and museum_btn != null and museum_btn.text.contains("PLAY ORIGINAL")
-		and archive_help != null and archive_help.text.contains("Separate from Campaign")
-		and museum_btn.is_visible_in_tree()
-	)
-	_record(
-		"pass3_title_menu_remake_vs_archive_labeling",
-		labels_ok,
-		"remake='%s' archive='%s' btn='%s'" % [
-			remake_lbl.text if remake_lbl != null else "",
-			archive_lbl.text if archive_lbl != null else "",
-			museum_btn.text if museum_btn != null else "",
-		]
-	)
-
-	# Navigate from CampaignStartBtn down to MuseumStartBtn using normal KEY_DOWN inputs, then activate!
 	var reached_museum_btn := false
 	for _i in range(6):
 		var cur_f := get_viewport().gui_get_focus_owner()
@@ -396,6 +376,15 @@ func run(main_node: Node) -> void:
 		var cur_f2 := get_viewport().gui_get_focus_owner()
 		reached_museum_btn = cur_f2 != null and cur_f2.name == "MuseumStartBtn"
 
+	var caption := main_node.get("_caption") as Label
+	_record(
+		"pass3_title_menu_remake_vs_archive_labeling",
+		campaign.is_visible_in_tree() and "CAMPAIGN" in campaign.text
+		and museum_btn.is_visible_in_tree() and museum_btn.text == "PLAY ORIGINAL"
+		and museum_btn.get_node("Detail").text == "July 2000"
+		and "DigiPen Summer Camp" in caption.text and "Separate from Campaign" in caption.text,
+		caption.text
+	)
 	var cover := menu_root.find_child("TitlePoster", true, false) as TextureRect
 	_record(
 		"pass3_original_poster_visible",
@@ -480,6 +469,29 @@ func run(main_node: Node) -> void:
 	)
 	_add_milestone("pass3_museum_isolation_verified", museum_data)
 
+	# Practice Act 1 through normal inputs, then let the separate reopen
+	# process prove that Continue still starts the same Act 2 run.
+	await _tap_key(KEY_DOWN)
+	await _step_process(2)
+	await _tap_key(KEY_ENTER)
+	await _step_process(3)
+	await _tap_key(KEY_ENTER)
+	await _step_process(4)
+	var practice: Node = main_node.get("_active_scene")
+	var practice_ok := GameData.practice_mode and GameData.stage_index == 0 and practice != null
+	if practice_ok:
+		_set_key(KEY_D, true)
+		await _step_physics(25)
+		_set_key(KEY_D, false)
+		practice_ok = await _pause_and_return_to_menu(main_node, practice.get("_hud"))
+	_record(
+		"pass4_practice_keeps_campaign",
+		practice_ok and not GameData.practice_mode
+		and get_viewport().gui_get_focus_owner().name == "StageSelectActBtn_0"
+		and GameData.snapshot_modern_campaign_progress() == pre_museum_snapshot
+		and _read_text_file(GameData.save_path) == pre_museum_save_text,
+		"Played Act 1 practice before reopening Act 2"
+	)
 	await _finish(main_node, negative_twin_data, encounter_data, progression_data, museum_data)
 
 

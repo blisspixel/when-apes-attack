@@ -10,12 +10,16 @@ Version **0.6.0** builds on [v0.5.0](https://github.com/blisspixel/when-apes-att
 
 ## On main since 0.6.0
 
+Source and packaging now use Godot 4.8. See [migration and platform checks](RELEASE_REHEARSAL.md#source-toolchain-on-main) and [the timing and art study](ROUTE_STUDY.md). The published 0.6.0 packages have their original engine.
+
 - **Wave 1** has two point-free Special Delivery runs in Arcade / Field trials. Alternate Switch belt and Open belt with new players. Use Sound check to shuffle and hide the five delivery cues. The Original test checks pitch, three camp sounds and music isolation.
-- **Wave 2** adds Continue together, separate health and fuel gauges, stick dead zones and a hit flash toggle. The truck chase in Field trials offers the canopy shortcut and a low road. It is an early encounter test. Compare it with Act 1 before adding the Postmark Punch or committing to a longer chapter.
+- **Wave 2** adds Continue together, separate health and fuel gauges, stick dead zones and a hit flash toggle. The truck chase in Field trials offers the canopy shortcut and a low road. A visible orange throw precedes the roll. Board together and answer two knocks from crate 336. This remains an early encounter test. Compare it with Act 1 before adding the Postmark Punch or committing to a longer chapter.
 - **Wave 3** has solo and paired input runs through the current six acts, including the road, three power cores, final boss and victory screen. The new forest rescue, city interception, lift and playable escape still depend on the opening playtest.
-- **Wave 4** saves the fastest solo time trial as a local ghost. Compare voluntary retries against a second couch race. Lookout 3D is a separate 45-second experiment with optional webcam parallax. Check tracking comfort and whether leaning feels better than the keys.
+- **Wave 4** saves the fastest solo time trial as a local ghost. Compare voluntary retries against a second couch race. Lookout 3D has six planetary postcards, five objects to rotate and the 45-second Freight Watch. All unlocks work with keys or touch. Leave [camera hardware validation](https://github.com/blisspixel/when-apes-attack/issues/21) open. Observe whether people revisit the collection after unlocking an object.
 
 [What the checks prove and how to repeat them](PLAYTESTING.md). We still need in-person play, a hardware pass on each desktop and the decisions below.
+
+The three races now mark all ten service roads with mailbox flags. Four gold ramps on Night Shift Express carry recovering riders over continuous walls. The tram bench reappears in the final comic. The [world guide](LORE_AND_WORLD.md#the-copy-with-the-nick-in-it) traces its route.
 
 ## Changes in 0.6.0
 

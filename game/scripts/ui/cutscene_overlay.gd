@@ -8,6 +8,8 @@ extends CanvasLayer
 
 signal cutscene_finished
 
+const Art := preload("res://scripts/modes/kart_art.gd")
+
 const SCRIPTS: Dictionary = {
 	"intro_crash": [
 		{
@@ -64,7 +66,8 @@ const SCRIPTS: Dictionary = {
 			"title": "LAST TREE    /    ONE REAL DELIVERY",
 			"bg": "res://assets/bg/boss_arena.png",
 			"speaker": "FIG",
-			"text": "A bench! Now all three of you can sit down.",
+			"text": "That nick in the top slat. Just like the one at my stop. Scoot over, Pip.",
+			"delivered": true,
 			"stamp": "SIGNED BY FIG",
 			"accent": Color(0.45, 1.0, 0.35),
 		},
@@ -72,8 +75,7 @@ const SCRIPTS: Dictionary = {
 			"title": "FIRST BREAK SINCE JULY 2000",
 			"bg": "res://assets/bg/pause.png",
 			"speaker": "PIP",
-			"text": "Give us a hand with this sign before you fly home. The "
-				+ "one in the middle's been asleep for sixteen years.",
+			"text": "Somebody take the sign. Lou's been standing up in his sleep since July.",
 			"accent": Color(0.25, 1.0, 0.88),
 		},
 		{
@@ -98,6 +100,7 @@ var _speaker_lbl: Label
 var _text_lbl: Label
 var _frame_style: StyleBoxFlat
 var _stamp: Label
+var _delivery := Node2D.new()
 
 
 func _ready() -> void:
@@ -153,6 +156,8 @@ func _build_ui() -> void:
 	_img_rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_img_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frame.add_child(_img_rect)
+	_img_rect.add_child(_delivery)
+	_delivery.draw.connect(_rest_stop)
 
 	_stamp = Label.new()
 	_stamp.position = Vector2(347, 219)
@@ -212,6 +217,25 @@ func _build_ui() -> void:
 	vb.add_child(hint)
 
 
+func _rest_stop() -> void:
+	var center := Vector2(486, 221)
+	_delivery.draw_set_transform(center, 0, Vector2.ONE * 1.24)
+	Art.bench(_delivery)
+	for i in 3:
+		var id: int = [3, 4, 2][i]
+		var seat := center + Vector2((i - 1) * 75, -36)
+		_delivery.draw_set_transform(seat, 0)
+		Art.disc(_delivery, Vector2(0, -26), 25, Art.COLORS[id])
+		for side in [-1, 1]:
+			var foot := Vector2(side * 14, 8)
+			_delivery.draw_line(Vector2(side * 9, -18), foot, Art.INK, 14)
+			Art.disc(_delivery, foot, 9, Art.FUR[id])
+		var lean := 0.24 if id == 4 else -0.08
+		_delivery.draw_set_transform(seat + Vector2(0, -58), lean, Vector2.ONE * 0.66)
+		Art.pilot(_delivery, id, true)
+	_delivery.draw_set_transform(Vector2.ZERO, 0)
+
+
 func is_active() -> bool:
 	return _active
 
@@ -235,6 +259,8 @@ func _show_panel() -> void:
 	_title_lbl.add_theme_color_override("font_color", acc)
 	_frame_style.border_color = acc
 	_img_rect.texture = load(str(p["bg"]))
+	_delivery.visible = p.get("delivered", false)
+	_stamp.position.x = 32 if _delivery.visible else 347
 	var speaker: String = p.get("coop_speaker", p.speaker) if GameData.coop_mode else p.speaker
 	_speaker_lbl.text = "%s    /    %d of %d" % [speaker, _idx + 1, _panels.size()]
 	_text_lbl.text = p.get("coop_text", p.text) if GameData.coop_mode else p.text

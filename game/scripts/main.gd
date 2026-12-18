@@ -40,7 +40,7 @@ func _ready() -> void:
 		get_tree().quit(2)
 		return
 	if not GameData.Guard.safe_outputs(args, GameData.save_path):
-		printerr("Choose receipt paths separate from the player profile and scratch save.")
+		printerr("Choose receipt paths outside the profile with new, separate filenames.")
 		get_tree().quit(2)
 		return
 	_build_menu_ui()
@@ -685,7 +685,7 @@ func _open_arcade(target := "DeliverySoloBtn") -> void:
 				"LookoutBtn",
 				"Lookout 3D",
 				Field.lookout.bind(self),
-				"Peek around cargo in your browser. Use keys or an optional webcam."
+				"Turn the globe, collect 3D souvenirs or play Freight Watch in your browser."
 			],
 			[
 				"TrialsBtn",

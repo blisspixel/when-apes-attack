@@ -89,6 +89,11 @@ func _drive(game, pair: bool) -> void:
 	var missed_window := false
 	var last_window := false
 	var spills_before := 0
+	var warning := -1
+	var lead := -1
+	var first := -1
+	var second := -1
+	var held_through := false
 	for tick in 12000:
 		visited[game.stage] = true
 		if game.stage == game.Stage.HOME:
@@ -99,7 +104,16 @@ func _drive(game, pair: bool) -> void:
 		if boss and last_window and game.window == 0:
 			missed_window = true
 		last_window = game.window > 0
-		var answer: bool = lift and game.riders.all(func(r): return r.boarded)
+		if warning == -1 and game.windup > 0:
+			warning = tick
+		if second >= 0 and tick == second + 6 and lift:
+			held_through = true
+		if first == -1 and game.knocks == 1:
+			first = tick
+		if second == -1 and game.knocks == 2:
+			second = tick
+		# Hold through both knocks, release, then answer once.
+		var answer: bool = lift and (second < 0 or tick < second + 3 or tick > second + 7)
 		_key(KEY_D, true)
 		_key(KEY_RIGHT, answer or (boss and not pair))
 		if pair:
@@ -117,6 +131,8 @@ func _drive(game, pair: bool) -> void:
 			if lift and game.age > 3 and game.riders[0].boarded and not game.riders[1].boarded:
 				waiting = true
 		if game.spills > spills_before:
+			if not missed:
+				lead = tick - warning
 			spills_before = game.spills
 			missed = true
 		await physics_frame
@@ -124,6 +140,9 @@ func _drive(game, pair: bool) -> void:
 		_key(code, false)
 	_check(visited.size() == 6, "All five legs and exit in %.2f s" % game.clock)
 	_check(missed, "Recovered after a spill")
+	_check(warning >= 0 and lead >= 51 and lead <= 55, "Orange warning %d ticks" % lead)
+	_check(first >= 0 and second - first == 16, "Two distinct knocks")
+	_check(game.age == 0 and held_through, "Fresh reply required after knocks")
 	if pair:
 		_check(game.power_seat == 1 and game.shortcut > 0, "P2 powers belt for P1")
 		_check(game.stole and missed_window, "Wheelie after missed ring")

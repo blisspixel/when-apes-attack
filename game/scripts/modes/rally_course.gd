@@ -3,9 +3,9 @@ extends RefCounted
 const LENGTH := 1800.0
 const TITLES := ["Royal Freight Road", "Pip's Market Run", "Night Shift Express"]
 const TIPS := [
-	"Draft behind a rival on the forest road. Follow the flags to the city.",
+	"Draft behind a rival on the forest road. Mail flags mark shortcuts.",
 	"Cut through the market. Hop the cargo on the gold side roads.",
-	"Ride the tram bends after dark. Link jumps for a fast finish.",
+	"Ride the tram bends after dark. Take gold ramps over the walls.",
 ]
 const LANES := [-0.64, 0.0, 0.64]
 const GLYPHS := {"P": "parcel", ">": "ramp", "X": "crate"}
@@ -114,11 +114,20 @@ var gates: Array[Dictionary] = []
 
 func _init(index := 0) -> void:
 	route = index
-	for row in ROUTES[index]:
+	var rows: Array = ROUTES[index]
+	for j in rows.size():
+		var row: Array = rows[j]
+		var wall: bool = row[1] == "XXX"
+		var launch: bool = j + 1 < rows.size() and rows[j + 1][1] == "XXX"
 		for i in 3:
 			var glyph: String = row[1][i]
 			if glyph != ".":
-				gates.append({"z": float(row[0]), "x": LANES[i], "kind": GLYPHS[glyph]})
+				var gate := {"z": float(row[0]), "x": LANES[i], "kind": GLYPHS[glyph]}
+				if wall:
+					gate.wall = true
+				if launch and glyph == ">":
+					gate.launch = true
+				gates.append(gate)
 	for cut in CUTS[index]:
 		var x: float = 1.29 * cut[2]
 		gates.append({"z": cut[0] + 12.0, "x": x, "kind": "ramp"})
@@ -130,6 +139,14 @@ func _init(index := 0) -> void:
 
 func district(metres: float) -> int:
 	return DISTRICTS[route][clampi(floori(metres / 600.0), 0, 2)]
+
+
+# Scenery anchors are 25 m apart. Replace the nearest prop before the cut.
+func mailbox(metres: float) -> int:
+	for cut in CUTS[route]:
+		if metres == floorf(cut[0] / 25.0) * 25.0:
+			return cut[2]
+	return 0
 
 
 func side_road(metres: float) -> int:

@@ -1,6 +1,6 @@
 # Playthroughs and release checks
 
-Run from the repository root with Python 3.11+ and Godot 4.7.2. No network or account is needed once the engine is installed.
+Run from the repository root with Python 3.11+ and Godot 4.8. No network or account is needed once the engine is installed.
 
 ```sh
 python scripts/playthrough.py --godot godot
@@ -19,21 +19,28 @@ The runner imports a temporary project, redirects the user profile, gives each t
 | Smoke | Separate | Starts all six acts and exercises the boss, local co-op, secret and camp scene. No later-act completion claim. |
 | Original | 30 | Titles, inputs, early level progression, death, restart, isolation and the three camp sound selections at original pitch. Source comparison still matters. |
 | Silverback | 8 | A controlled encounter with a real return and second rider's wheelie. Also tests timeout and normal damage. |
-| Menu | 80 | Keyboard and pointer navigation, practice retry and return, confirmation, settings, backup recovery, driver select, item counters, benchmark route and timing math. Fixtures trigger practice clear and the forest shop. Continue reopens on the road and a complete race reaches Act 3. |
+| Menu | 104 on Windows, 106 on Linux | Keyboard and pointer navigation, practice retry and return, confirmation, settings, backup recovery, driver select, item counters, benchmark route and timing math. Fixtures trigger practice clear and the forest shop. Continue reopens on the road and a complete race reaches Act 3. |
 | Chapter | 19 | A failed gate attempt, actual Act 1 progression, shop, save, Original visit and return from Act 1 practice with the same save bytes. Captures the input sequence. |
 | Reopen | 9 | A separate process checks the save, Continue focus, solo and paired movement, independent fuel, unlocked stages and Original isolation. |
 | Co-op | 38 | Both controller seats, an unrelated pad, pause, replacement, one-pad choice and keyboard. |
 | Special Delivery | 50 | Two routes, assisted delivery, credits, a spill, retry, reconnection, both belt trials, save bytes, offline page inclusion and sound fallbacks. |
 | Last Tree Cup | 34 | A full solo win with a lob, drive and hover. Two-pad rally and controlled landings for scoring, rebound and rematch. |
 | Canopy Rally | 37 | Two complete time trials followed by a two-player race with a simulated controller and keyboard, a parcel, independent inputs, pause, rematch and unchanged save. |
-| Ghost | 13 | Read back a complete personal run. Reject older rules, invalid samples, partial records and a missing finish. |
-| Truck chase | 19 | Finish solo on the low road and together on the belt. Test a spill, a missed ring, normal damage, a wheelie steal, a late partner and retry. |
+| Ghost | 14 | Read back a complete personal run. Reject older rules, invalid samples, partial records and a missing finish. Replaying an identical tick count preserves the record. |
+| Truck chase | 25 | Finish solo on the low road and together on the belt. Test a spill, a missed ring, normal damage, a wheelie steal, a late partner, the orange warning, two knocks, a fresh answer and retry. |
 | Solo campaign | 15 | Start fresh. Reach each shop, finish the kart race, destroy all three cores, clear the bosses and return to the title from victory. |
 | Paired campaign | 16 | Play the same campaign with two simulated pads and require a finish for both drivers. |
 
-The source runner checks **368 assertions** plus smoke. Native packages exercise smoke, chapter, reopen, co-op, relay, Cup and rally for **187 assertions**, plus missing-data and archive checks. The campaign scripts read scene positions to drive simulated sticks. They never change health, spawn enemies or force objectives. The shop check takes the default next-act choice. The shorter chapter and reopen tests cover a purchase and a cross-process restart.
+The source runner checks **399 assertions on Windows** plus smoke. Linux adds two symbolic-link checks (401 total). The menu suite runs a [120-case grid of wall jumps](ROUTE_STUDY.md) and checks all ten mailbox locations. Campaign completion requires each checkpoint, objective, road finish and victory in order, even if a log contains a success banner. Native packages exercise smoke, chapter, reopen, co-op, relay, Cup and rally for **187 assertions**, plus missing-data and archive checks. The campaign scripts read scene positions to drive simulated sticks. They never change health, spawn enemies or force objectives. The shop check takes the default next-act choice. The shorter chapter and reopen tests cover a purchase and a cross-process restart.
 
-The ten Node tests use synthetic frames and mocked media streams for Lookout 3D. They run without permission prompts. To check the camera on a desktop, record browser and OS, test denial, tracking in uneven light, recentering, unplug, tab change and camera release at time out. Keep the hardware report separate from simulated results. No video is needed in a test report.
+### Lookout 3D
+
+The 18 Node tests run offline. They exercise the globe, projected objects, face occlusion, unlocks, keyboard and pointer input, blocked storage, narrow screens and mocked video streams. The synthetic shift test uses a generated pixel pattern. No test needs a real camera.
+
+1. Start with a new browser profile and leave the camera off. Turn the globe, inspect all six postcards and earn each stamp. Check the ring at two, stamp at four and bench at six. Revisit a stop. It should still have just one stamp.
+2. Rotate the battery. At the bench, check that the back supports stay behind both planks from the front. Rotate to see them from behind. Try narrow portrait view and reduced motion.
+3. Get three consecutive tags in Freight Watch, then look for the Night crown. Verify that a miss resets the streak. Reload in the same browser at the same address. With storage unavailable, check the session-only notice.
+4. Reserve camera tracking, permission prompts, varied lighting, unplugging, recentering and hardware release for [#21](https://github.com/blisspixel/when-apes-attack/issues/21). Include a room change and the 90-second timeout. Report browser, system and behavior in words. No video is needed.
 
 ### Field trials
 
@@ -61,6 +68,6 @@ Use [field notes](DESIGN_RESEARCH.md#playtest-field-notes) and [decision criteri
 
 1. Confirm the commit, read the [desktop results](RELEASE_REHEARSAL.md), verify checksums and inspect each archive. Never ship a developer profile, key, source archive or camp executable in the game packages.
 2. Check that the workflow has read-only permissions and does not persist checkout credentials. Windows and Mac packaging verify downloaded archives with SHA-512 before caching them and verify cache hits. See [GitHub's workflow security guidance](https://docs.github.com/en/actions/reference/security/secure-use).
-3. A direct chapter or reopen test without a separate save is refused. The automation intentionally writes to paths supplied on the command line. Use a fresh directory, and keep the real player profile out of all test arguments.
+3. A direct chapter or reopen test without a separate save is refused. The automation intentionally writes to paths supplied on the command line. Use fresh output filenames in a directory you own. Keep the real player profile out of all test arguments. Save and receipt arguments must use direct paths without parent traversal or links. Outputs must also avoid the save, its backup, temporary files and ghost. The checks guard against mistakes and existing aliases. A concurrent local process with write access to the folder could still replace a path after validation.
 4. Confirm the public download digest for each file against the reviewed manifest. Keep signing and OS trust separate from integrity checks. Document warnings without advising people to disable protections.
 5. Rehearse a physical controller handoff, focus loss, resume from sleep, audio output change and first launch on clean devices. Keep missing device evidence visible in [#11](https://github.com/blisspixel/when-apes-attack/issues/11).

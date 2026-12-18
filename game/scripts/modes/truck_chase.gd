@@ -12,6 +12,8 @@ const View := preload("res://scripts/modes/chase_view.gd")
 const LENGTH := [180.0, 540.0, 400.0]
 const BELT := 149.0
 const REACH := 565.0
+const WINDUP := 0.65
+const KNOCK_GAP := 0.26
 
 
 class Courier:
@@ -48,6 +50,9 @@ var power_seat := -1
 var fruit := -1.0
 var returning := -1
 var hazard := -1.0
+var windup := 0.0
+var knocks := 0
+var knock_time := 0.0
 var stamp := -1.0
 var drop := 0.0
 var boss_hp := 36
@@ -105,6 +110,8 @@ func _overlay(active: bool) -> void:
 	stopped = active
 	SeatInput.pause_overlay_active = active
 	SeatInput.clear_all_states()
+	_actions.position.x = 182 if stage == Stage.HOME else 228
+	_actions.size.x = 412 if stage == Stage.HOME else 504
 	_actions.update_choices(active, stage == Stage.HOME)
 
 
@@ -131,6 +138,9 @@ func _enter(next: Stage) -> void:
 	progress = 0
 	age = 0
 	hazard = -1
+	windup = 0
+	knocks = 0
+	knock_time = 0
 	stamp = -1
 	fruit = -1
 	returning = -1
@@ -173,6 +183,7 @@ func _physics_process(dt: float) -> void:
 	elif stage == Stage.LIFT:
 		metres += dt * 8
 		gate = maxf(0.0, 102.0 * sin(age * 1.5))
+		_signal_riders(dt)
 	if (stage == Stage.CANOPY and not canopy) or stage == Stage.SILVERBACK:
 		_toss(dt)
 	if stage == Stage.HEIST or stage == Stage.CANOPY:
@@ -204,7 +215,8 @@ func _ride(r: Courier, dt: float) -> void:
 	r.dash -= dt
 	r.recovery -= dt
 	if r.boarded:
-		if fire and not r.fire and riders.all(func(p): return p.boarded):
+		if fire and not r.fire and knocks == 2:
+			AudioEngine.play_synth("punch", 1.35, 1.35)
 			_enter(Stage.HOME)
 		r.fire = fire
 		return
@@ -244,13 +256,17 @@ func _ride(r: Courier, dt: float) -> void:
 		_enter(Stage.LIFT)
 	if stage == Stage.LIFT and age > 0.5 and r.x > 528 and r.height >= gate and r.velocity <= 0:
 		r.boarded = true
-		AudioEngine.play_synth("punch")
-		get_tree().create_timer(0.19).timeout.connect(_knock)
 
 
-func _knock() -> void:
-	if is_inside_tree() and stage == Stage.LIFT:
-		AudioEngine.play_synth("punch")
+func _signal_riders(dt: float) -> void:
+	if not riders.all(func(r): return r.boarded):
+		return
+	knock_time += dt
+	if knocks == 0 or (knocks == 1 and knock_time >= KNOCK_GAP):
+		knock_time = 0
+		knocks += 1
+		notice_time = 0
+		AudioEngine.play_synth("punch", 0.82, 0.82)
 
 
 func _shoot(r: Courier) -> void:
@@ -304,8 +320,13 @@ func _spill(r: Courier) -> void:
 
 
 func _oranges(dt: float) -> void:
-	if hazard < 0 and age >= _next_hazard:
-		hazard = 650
+	if windup > 0:
+		windup = maxf(0, windup - dt)
+		if windup == 0:
+			hazard = 650
+			AudioEngine.play_synth("punch", 1.4, 1.4, -13)
+	elif hazard < 0 and age >= _next_hazard:
+		windup = WINDUP
 		_next_hazard = age + (3.6 if stage == Stage.HEIST else 2.6)
 	if hazard >= 0:
 		hazard -= 223 * dt

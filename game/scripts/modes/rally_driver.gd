@@ -29,6 +29,7 @@ var notice_time := 0.0
 var drift := 0.0
 var draft := 0.0
 
+var _launch := false
 var _jump := 0.0
 var _next := 0
 var _parcels := 0
@@ -93,7 +94,11 @@ func use_item(pack: Array) -> void:
 
 
 func _cross(gate: Dictionary, pack: Array) -> void:
-	if absf(rider_x - gate.x) > 0.26:
+	# Three painted crates share a single hit. The verge stays open.
+	if gate.has("wall"):
+		if gate.x != 0 or absf(rider_x) > 1:
+			return
+	elif absf(rider_x - gate.x) > 0.26:
 		return
 	match gate.kind:
 		"parcel":
@@ -112,6 +117,7 @@ func _cross(gate: Dictionary, pack: Array) -> void:
 			_tell(ITEMS[item] + "!")
 		"ramp":
 			_jump = AIR_TIME
+			_launch = gate.has("launch")
 			_boost(1.45, "Express!" if absf(gate.x) > 1 else "Launch!")
 		"crate":
 			if lift < 0.32:
@@ -167,6 +173,8 @@ func drive(
 			hit()
 	_traffic(delta, pack)
 	_jump = maxf(0, _jump - delta)
+	if _jump == 0:
+		_launch = false
 	if hop and _jump == 0:
 		_jump = AIR_TIME
 	lift = 4 * (_jump / AIR_TIME) * (1 - _jump / AIR_TIME)
@@ -200,6 +208,10 @@ func drive(
 	if impact > 0:
 		cruise = 22
 	speed = move_toward(speed, cruise, (43 if id % 3 == 0 else 34) * delta)
+	# A spring-loaded ramp carries even a recovering kart over the wall.
+	# At least 52 m/s clears 35 m in 41 ticks, before lift drops below 0.32.
+	if _launch:
+		speed = maxf(speed, 52)
 	distance += speed * delta
 	while _next < course.gates.size() and distance >= course.gates[_next].z:
 		_cross(course.gates[_next], pack)

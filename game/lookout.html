@@ -7,26 +7,41 @@
 <style>
 * {box-sizing:border-box}
 body {background:#10182b;color:#fff2cd;font:600 16px system-ui,sans-serif;margin:0;min-height:100svh;display:grid;place-items:center}
-main {width:min(1180px,98vw,147vh);text-align:center}
+main {width:min(1180px,98vw,calc((100svh - 216px)*1.7778));text-align:center}
 canvas {display:block;width:100%;border-radius:8px;touch-action:none;outline:none}
-nav {display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+nav {display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0}
 button {cursor:pointer;font:inherit;border:2px solid #94ccb9;color:#d3ffec;border-radius:6px;padding:.55em 1.2em;background:#162e3b}
-button:first-child {background:#ffce55;color:#201832;border-color:#ffce55}
+button[aria-pressed=true],#play {background:#ffce55;color:#201832;border-color:#ffce55}
 button:focus-visible,button:hover {outline:3px solid white;outline-offset:2px}
-p {margin:6px auto;max-width:70ch}
+p {margin:6px auto;max-width:92ch}
+canvas:focus-visible{outline:2px solid #ffce55}
+#storage {display:block}
+@media(max-width:650px){body{font-size:14px} button{padding:.5em .65em} nav{gap:6px} main{width:98vw}}
 small {color:#b0c5ce;font-weight:500}
+#post {display:none}
+@media(max-width:650px){
+  #post:not([hidden]){display:block;background:#ffedc7;color:#17203b;margin:0 auto 12px;padding:12px 18px;border-block:4px dashed #cf4144;line-height:1.45}
+}
 @media(max-height:600px){body {font-size:13px} nav{margin:7px 0} main{width:min(96vw,130vh)}}
 </style>
 <main>
+<nav aria-label="Lookout modes">
+<button id="world">Globe</button>
+<button id="collection">Collection</button>
+<button id="watch">Freight Watch</button>
+</nav>
 <canvas width="1152" height="648" tabindex="0" aria-label="Lookout 3D. Lean past freight crates and hold the gold ring in view to tag it."></canvas>
+<p id="post" hidden></p>
 <nav>
-<button id="play">Play with keys</button>
+<button id="prev" aria-label="Previous stop or exhibit">Previous</button>
+<button id="next" aria-label="Next stop or exhibit">Next</button>
+<button id="play" hidden>Play with keys</button>
 <button id="camera">Use webcam</button>
 <button id="reset" hidden>Recenter</button>
 <button id="stop" hidden>Stop round</button>
 </nav>
 <p id="notice" role="status">Hold A or D, the arrow keys, or either side of the scene to peek.</p>
-<small>Optional camera. Video stays in memory on this page. No audio, recording or uploads. Close this tab to return to Arcade.</small>
+<small>Optional camera. Video stays in memory on this page. No audio, recording or uploads. Close this tab to return to Arcade. <span id="storage">Only collection progress is saved locally.</span></small>
 </main>
 <script>
 "use strict";
@@ -51,9 +66,11 @@ function release(){
   feed = reference = video.srcObject = null;
   scan.clearRect(0,0,96,72);
   keys.clear();
+  hold=0;drag=null;cameraEnd=0;
   pointer = targetLean = lean = 0;
   el("reset").hidden = el("stop").hidden = true;
-  el("camera").hidden = el("play").hidden = false;
+  el("camera").hidden = false;
+  el("play").hidden = section!=="watch";
 }
 function finish(message, completed=false){
   release();
@@ -70,6 +87,7 @@ function newTarget(){
   lock = 0;
 }
 function start(){
+  if(section!=="watch"){mode="explore";describe();return}
   mode = "play";
   count = missed = best = streak = cooldown = 0;
   remaining = 45;
@@ -107,6 +125,7 @@ async function webcam(){
       return;
     }
     feed = stream;
+    cameraEnd=performance.now()+90000;
     stream.getVideoTracks()[0].onended = () => {
       if(epoch === id) finish("Camera disconnected. You can play with keys.");
     };
@@ -147,7 +166,7 @@ function sample(now){
   const frame=scan.getImageData(0,0,96,72).data;
   if(!reference){
     reference=frame;
-    if(remaining>0){
+    if(section==="watch" && remaining>0){
       mode="play";
       el("notice").textContent="Recentered. Lean to follow the arrow or use A / D.";
     } else start();
@@ -160,6 +179,7 @@ function tick(dt){
                  Number(keys.has("ArrowLeft")||keys.has("KeyA"));
   const aim = manual || pointer || targetLean;
   lean += (aim-lean)*(1-Math.exp(-dt*10));
+  if(section!=="watch"){explore(dt);return}
   if(mode!=="play") return;
   remaining -= dt;
   if(remaining<=0){
@@ -171,7 +191,7 @@ function tick(dt){
   if(lean*side<.3) armed=true;
   lock = armed && lean*side>.67 ? lock+dt : Math.max(0,lock-dt*2);
   if(lock>=.32 || windowLeft<=0){
-    if(lock>=.32){count++;best=Math.max(best,++streak)}
+    if(lock>=.32){count++;best=Math.max(best,++streak);if(streak===3)award(64)}
     else {missed++;streak=0}
     cooldown=.35;
     newTarget();
@@ -270,7 +290,401 @@ function tag(x,y,fill){
   ctx.beginPath();ctx.arc(x,y,51,-Math.PI/2,-Math.PI/2+Math.PI*2*fill);
   ctx.strokeStyle=jade;ctx.lineWidth=9;ctx.stroke();
 }
+// The observatory uses the same lean input as Freight Watch. A saved value is
+// just six postmark bits and one streak award. File URLs can deny storage.
+const sites = [
+  ["Monkey Jungle",-12,16, "Dot knocked twice from", "inside crate 336. Someone", "on the truck knocked back.", -1],
+  ["Deep Alien Forest",46,-22,"Every bent trunk is an", "address. When a tree grows", "a new elbow, repaint the box.", 1],
+  ["Neo-Simian City",102,28,"Fig left a nick in the top", "slat of her tram bench.", "She orders an exact copy.", -1],
+  ["Banana Plant",154,-9,"The King signs every box.", "Three cores keep his stamp", "running through the night.", 1],
+  ["Orbital Elevator",219,32,"Two lights on the lift.", "One blink from a chair.", "Dot still knows the signal.", 1],
+  ["Last Tree",284,-27,"A moon, a tree and three", "off-duty apes. At last, a", "delivery signed by Fig.", -1]
+];
+const exhibits = [
+  ["Banana battery",0,"The peel is the insulation.","The Crown keeps the charge.","The couriers keep the peel."],
+  ["Ignition ring",2,"A red ring fell out of a pod.","It fits a socket in the","pyramid on the moon."],
+  ["Royal stamp",4,"The King used to sign by","hand. Now the factory runs","his signature in a loop."],
+  ["Fig’s bench",6,"Three orange slats, down","to the nick in the wood.","There’s room for one more."],
+  ["Night crown",-1,"The two zeroes in 100%","light the forest classrooms","after sunset."]
+];
+const narrow=matchMedia("(max-width:650px)");
+let phoneCopy="";
+const saveKey="waa.lookout.v1", tau=2*Math.PI, rad=Math.PI/180;
+let finds=0, persistent=true;
+try {
+  const raw=localStorage.getItem(saveKey);
+  if (/^\d{1,3}$/.test(raw) && Number(raw)<128) finds=Number(raw);
+} catch { persistent=false }
+let section="world", site=0, exhibit=0, yaw=sites[0][1]*rad, pitch=sites[0][2]*rad;
+let turn=0, hold=0, drag=null, pins=[], cameraEnd=0;
+const stamps=()=>sites.filter((_,i)=>finds & (1<<i)).length;
+const unlocked=i=>i===4 ? !!(finds&64) : stamps()>=exhibits[i][1];
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const time=()=>reduced?0:clock;
+function award(bit){
+  if(finds&bit) return;
+  const old=exhibits.map((_,i)=>unlocked(i));
+  finds |= bit;
+  try {localStorage.setItem(saveKey,String(finds))} catch {persistent=false}
+  const reward=exhibits.find((_,i)=>unlocked(i)&&!old[i]);
+  const text=reward?"Unlocked "+reward[0]+" in Collection.":"Stamped "+sites[site][0]+". Choose another stop.";
+  if(section!=="watch") el("notice").textContent=text;
+  el("collection").textContent="Collection  "+exhibits.filter((_,i)=>unlocked(i)).length+"/5";
+  el("storage").textContent=persistent?"Finds saved on this device.":"Finds last while this tab is open.";
+}
+function describe(){
+  const item=section==="world"?sites[site]:exhibits[exhibit];
+  const side=sites[site][6]>0?"right":"left";
+  let msg="Choose Play with keys or Use webcam for a 45-second round.";
+  if(section==="world"){
+    msg=item[0]+"  /  "+(finds&(1<<site)?"Stamped. ":("Hold "+side+" with A / D, arrows or the scene. "))+"Drag the globe or choose the next stop.";
+  }else if(section==="collection"){
+    msg=item[0]+"  /  "+(unlocked(exhibit)?"Drag or use A / D to turn the model.":goal());
+  }
+  if(!persistent) el("storage").textContent="Finds last while this tab is open.";
+  el("notice").textContent=msg;
+  scene.setAttribute("aria-label",msg);
+}
+function goal(){
+  return exhibit===4?"Tag three in a row in Freight Watch.":"Collect "+exhibits[exhibit][1]+" globe stamps.";
+}
+function visit(index){
+  if(section==="world") site=(index+sites.length)%sites.length;
+  else exhibit=(index+exhibits.length)%exhibits.length;
+  hold=turn=lean=pointer=0;
+  keys.clear();
+  describe();
+}
+function switchTo(next){
+  release();
+  mode="idle";
+  section=next;
+  for(const id of ["world","watch","collection"]){
+    el(id).setAttribute("aria-pressed",String(next===id));
+  }
+  el("play").hidden=next!=="watch";
+  el("prev").hidden=el("next").hidden=next==="watch";
+  el("stop").textContent=next==="watch"?"Stop round":"Camera off";
+  el("collection").textContent="Collection  "+exhibits.filter((_,i)=>unlocked(i)).length+"/5";
+  hold=turn=0;
+  describe();
+}
+function explore(dt){
+  if(drag?.moved || mode==="wait" || mode==="align") return;
+  if(section==="collection"){
+    turn+=dt*(lean*3+(reduced?0:.36));
+    return;
+  }
+  const stop=sites[site], delta=wrap(stop[1]*rad-yaw);
+  const k=reduced?1:1-Math.exp(-dt*8);
+  yaw+=delta*k;
+  pitch+=(stop[2]*rad-pitch)*k;
+  if(finds&(1<<site)) return;
+  const aligned=Math.abs(delta)<.09 && lean*stop[6]>.63;
+  hold=aligned?hold+dt:Math.max(0,hold-dt*2);
+  if(hold>=.48){award(1<<site);hold=0}
+}
+
+// Orthographic globe. A rigid rotation carries land, coast, and pin anchors.
+// A dot product with the camera axis tells us which hemisphere is visible.
+function sphere(lon,lat){
+  const r=Math.cos(lat);
+  return [r*Math.sin(lon),-Math.sin(lat),r*Math.cos(lon)];
+}
+function rotate([x,y,z],a,b){
+  const u=x*Math.cos(a)-z*Math.sin(a), v=x*Math.sin(a)+z*Math.cos(a);
+  return [u,y*Math.cos(b)+v*Math.sin(b),v*Math.cos(b)-y*Math.sin(b)];
+}
+function coast(lon,lat){
+  const islands=[[-16,14,36,29],[21,4,24,28],[47,-25,25,19],[85,31,55,20],
+    [112,10,25,31],[157,-16,34,27],[219,28,33,26],[246,4,22,14],[292,-40,40,15]];
+  const edge=.13*Math.cos(lon*.21+lat*.12)+.14*Math.sin(lat*.36-lon*.17);
+  return Math.min(...islands.map(([x,y,w,h])=>Math.hypot(wrap((lon-x)*rad)/rad/w,(lat-y)/h)))+edge;
+}
+const globe=[];
+for(let lat=-90;lat<90;lat+=6){
+  for(let lon=-180;lon<180;lon+=6){
+    const d=coast(lon+3,lat+3);
+    const shade=Math.abs(lat+3)>71?0:d<.62?1:d<.93?2:d<1.04?3:d<1.22?4:5;
+    const corners=[[0,0],[0,6],[6,6],[6,0]].map(([x,y])=>sphere((lon+x)*rad,(lat+y)*rad));
+    globe.push({corners,shade});
+  }
+}
+const palettes=[
+  ["#f6fadb","#329863","#85ce58","#ffda7c","#37c6bb","#2596ba"],
+  ["#bee9e1","#22755e","#5ab765","#f8b964","#1aa5ae","#217bb3"],
+  ["#91becf","#155668","#288975","#c98665","#187a9b","#235195"],
+  ["#777fbc","#223e68","#285974","#865577","#245985","#293e7e"]
+];
+function space(){
+  const bg=ctx.createLinearGradient(0,0,0,648);
+  bg.addColorStop(0,"#10152c");bg.addColorStop(.68,"#232049");bg.addColorStop(1,"#393061");
+  box(0,0,1152,648,bg);
+  for(let i=0;i<140;i++){
+    const x=(i*197.3+9)%1180-lean*(3+i%10), y=12+(i*i*2.89)%640;
+    const r=i%13===0?3:1.2;
+    box(x,y,r,r,i%4===0?gold:"#a7b5d1");
+    if(r===3){box(x-3,y+1,9,1,ivory);box(x+1,y-3,1,9,ivory)}
+  }
+}
+// Small billboard landmarks belong to the sphere. Keep their silhouettes
+// separate from the numbered pins, even as the globe turns under them.
+function landmark(p){
+  if(p.i===5||p.z<.44) return;
+  ctx.save();
+  ctx.translate(p.x+47*p.z,p.y-18*p.z);
+  ctx.scale(p.z,p.z);
+  oval(0,0,27,7,"#1139537d");
+  if(p.i<2){
+    const bent=p.i===1;
+    poly([-6,0,-9,-23,bent?4:-6,-47,10,-47,3,-22,6,0],bark);
+    for(let i=-1;i<=1;i++){
+      const x=i*19;
+      if(bent) oval(x,-47+8*Math.abs(i),19,20,i?"#115451":"#a2dc55");
+      else poly([0,-39,x*1.6-10,-43,x*1.7,-60+Math.abs(i)*14,0,-71,9,-49],i?"#15585e":"#ffde64");
+    }
+    oval(2,-38,5,6,gold);
+  }else if(p.i===2){
+    poly([-22,0,-29,-68,-18,-78,-3,-65,15,-78,29,-66,19,0],ink);
+    for(let i=0;i<5;i++) box(-14,-55+i*10,27,4,i%2?gold:jade);
+  }else if(p.i===3){
+    box(-22,-58,13,49,ink);box(-25,-59,19,8,gold);
+    poly([-29,0,-29,-33,-4,-46,-4,-31,24,-45,24,0],"#b74136");
+    for(let i=0;i<3;i++) box(-23+14*i,-23,9,12,gold);
+    for(let i=0;i<3;i++) oval(-17+9*i,-69-12*i,7+i*2,8,ivory);
+  }else{
+    poly([-23,0,-6,-84,5,-84,23,0],ink);
+    for(let i=0;i<4;i++) box(-5-i*3,-64+16*i,10+6*i,5,gold);
+    oval(0,-85,18,8,ivory);oval(0,-90,7,6,"#ef574a");
+  }
+  ctx.restore();
+}
+function planet(){
+  const cx=344-lean*15, cy=332, r=209, a=yaw+lean*.28;
+  oval(cx,cy,r+18,r+18,"#2863b055");
+  oval(cx,cy,r+8,r+8,"#59d6eb");
+  oval(cx,cy,r,r,"#235195");
+  const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(pitch),sb=Math.sin(pitch);
+  const project=([x,y,z])=>{
+    const v=x*sa+z*ca;
+    return [x*ca-z*sa,y*cb+v*sb,v*cb-y*sb];
+  };
+  for(const cell of globe){
+    const q=cell.corners.map(project);
+    const x=(q[0][0]+q[2][0])/2, y=(q[0][1]+q[2][1])/2, z=(q[0][2]+q[2][2])/2;
+    if(z<0) continue;
+    const light=-.48*x-.6*y+.63*z;
+    const color=palettes[light>.72?0:light>.32?1:light>-.08?2:3][cell.shade];
+    ctx.beginPath();
+    for(const p of q) ctx.lineTo(cx+r*p[0],cy+r*p[1]);
+    ctx.closePath();ctx.fillStyle=ctx.strokeStyle=color;ctx.lineWidth=1.3;ctx.fill();ctx.stroke();
+  }
+  // The last stop is on the moon. Its tether and orbit sit outside the ocean.
+  for(let i=0;i<100;i++){
+    const t=tau*i/100, x=286*Math.cos(t), y=76*Math.sin(t)-x*.27;
+    if(Math.hypot(x,y)>r || Math.sin(t)>0) oval(cx+x,cy+y,2,2,"#ffeeb99e");
+  }
+  const mx=cx+237-lean*16, my=137+Math.sin(time()*.7)*4;
+  oval(mx,my,46,46,ink);oval(mx,my,42,42,"#b097ad");
+  oval(mx-5,my-5,36,36,"#ffdb98");
+  oval(mx-18,my+8,10,8,"#dc987d");oval(mx+12,my+16,6,5,"#dc987d");
+  box(mx-4,my-55,7,23,bark);
+  oval(mx-2,my-61,19,16,"#6ed67f");oval(mx+12,my-63,13,12,jade);
+  pins=[];
+  sites.forEach((s,i)=>{
+    const [x,y,z]=project(sphere(s[1]*rad,s[2]*rad));
+    if(i===5) pins.push({i,x:mx,y:my,z:2});
+    else if(z>.1) pins.push({i,x:cx+x*r,y:cy+y*r,z});
+  });
+  pins.sort((p,q)=>Number(p.i===site)-Number(q.i===site));
+  for(const p of pins) landmark(p);
+  for(const p of pins){
+    const active=p.i===site, color=(finds&(1<<p.i))?jade:gold;
+    const size=active?26:17;
+    oval(p.x,p.y+6,size+3,size,ink);
+    oval(p.x,p.y,size+3,size+3,ink);
+    oval(p.x,p.y,size,size,active?color:ivory);
+    label(String(p.i+1),p.x,p.y+(active?9:6),active?26:17,ink);
+    if(active){
+      ctx.strokeStyle=ivory;ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(p.x,p.y,size+9,0,tau);ctx.stroke();
+    }
+  }
+  label("SIMIA-9",52,64,34,ivory,"left");
+  label("ROYAL POST   /   ROUTE 336",53,93,16,gold,"left");
+  for(let i=0;i<6;i++){
+    const x=164+i*71;
+    oval(x,600,23,23,site===i?gold:"#575779");
+    oval(x,600,20,20,finds&(1<<i)?jade:ink);
+    label(String(i+1),x,607,18,finds&(1<<i)?ink:ivory);
+  }
+}
+// The bench legs cross several long slats. Sorting faces by their centres
+// puts the far leg in front of the wood. Interpolate reciprocal depth per pixel.
+const layer=document.createElement("canvas");
+layer.width=664;layer.height=540;
+const brushes=layer.getContext("2d");
+const surface=brushes.createImageData(layer.width,layer.height);
+const depth=new Float32Array(layer.width*layer.height);
+function triangle(a,b,c,rgb){
+  const bx=b[0]-a[0],by=b[1]-a[1],cx=c[0]-a[0],cy=c[1]-a[1];
+  const det=bx*cy-by*cx;
+  if(Math.abs(det)<.001) return;
+  const left=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0])));
+  const top=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1])));
+  const right=Math.min(layer.width,Math.ceil(Math.max(a[0],b[0],c[0])));
+  const bottom=Math.min(layer.height,Math.ceil(Math.max(a[1],b[1],c[1])));
+  for(let y=top;y<bottom;y++){
+    const dy=y+.5-a[1];
+    let index=y*layer.width+left;
+    for(let x=left;x<right;x++,index++){
+      const dx=x+.5-a[0],u=(dx*cy-dy*cx)/det,v=(bx*dy-by*dx)/det;
+      if(u<0 || v<0 || u+v>1)continue;
+      const d=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
+      if(d<=depth[index])continue;
+      depth[index]=d;
+      const p=index*4;
+      surface.data[p]=rgb>>16;
+      surface.data[p+1]=(rgb>>8)&255;
+      surface.data[p+2]=rgb&255;
+      surface.data[p+3]=255;
+    }
+  }
+}
+
+// Extruded wooden slats, curved tubes and the crown share a perspective lens.
+function model(){
+  depth.fill(0);
+  surface.data.fill(0);
+  const brass=["#ffdf59","#ffb32d","#ffed92","#dc7828"],
+    wood=["#ff792d","#eb5127","#ffad48","#bd4526"],
+    red=["#ff5c53","#ed3351","#ff9680","#a02b49"],
+    steel=["#839bad","#435879","#c9e1df","#283759"];
+  function face(points,colors,i){
+    const rgb=parseInt(colors[i%colors.length].slice(1),16);
+    const v=points.map(point=>{
+      const [x,y,z]=rotate(point,turn-.42,.32+.1*lean);
+      const scale=1.1*920/(920-z);
+      return [335+(x-lean*(12+z*.24))*scale,259+y*scale,scale];
+    });
+    triangle(v[0],v[1],v[2],rgb);
+    triangle(v[2],v[3],v[0],rgb);
+  }
+  function block(x,y,z,w,h,d,palette){
+    const corner=i=>[x+(i&1?w:-w)/2,y+(i&2?h:-h)/2,z+(i&4?d:-d)/2];
+    [[4,5,7,6],[0,2,3,1],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]]
+      .forEach((indices,i)=>face(indices.map(corner),palette,i));
+  }
+  function tube(banana){
+    const segments=banana?18:32;
+    function point(i,j){
+      const u=i/segments, theta=banana?(u-.5)*2.5:u*tau, phi=j*tau/8;
+      const radius=banana?12+45*Math.pow(Math.max(0,Math.sin(Math.PI*u)),.5):33;
+      const distance=(banana?209:155)+Math.cos(phi)*radius;
+      return [distance*Math.sin(theta),distance*Math.cos(theta)-(banana?155:0),radius*Math.sin(phi)];
+    }
+    for(let i=0;i<segments;i++)for(let j=0;j<8;j++){
+      const palette=banana?(i===0||i===17?steel:brass):red;
+      face([point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)],palette,Math.floor(j/2)+1);
+    }
+    if(banana){
+      for(const i of [0,segments]) for(let j=0;j<8;j+=2){
+        const a=point(i,j),b=point(i,j+4);
+        const middle=a.map((x,n)=>(x+b[n])*.5);
+        face([middle,a,point(i,j+1),point(i,j+2)],steel,1);
+      }
+      block(201,-106,0,26,53,26,steel);
+      block(200,-135,0,34,16,32,brass);
+      block(-199,-94,0,22,27,27,steel);
+    }else block(0,-162,0,78,47,78,brass);
+  }
+  if(exhibit===0 || exhibit===1) tube(exhibit===0);
+  if(exhibit===2){
+    block(0,96,0,270,28,166,red);block(0,64,0,286,46,185,wood);
+    block(0,27,0,218,28,125,brass);block(0,-22,0,64,124,64,wood);
+    block(0,-109,0,141,72,115,red);block(0,-149,0,95,21,83,brass);
+  }
+  if(exhibit===3){
+    for(const x of [-120,120]){
+      block(x,94,0,21,114,134,steel);block(x,-31,-55,21,162,22,steel);
+    }
+    block(0,43,0,362,26,158,wood);block(0,-14,-47,362,43,24,wood);
+    block(-10,-76,-47,342,43,24,wood);
+    for(const x of [-120,120]) for(const y of [-14,-76]) block(x,y,-32,12,12,8,brass);
+  }
+  if(exhibit===4){
+    const point=(i,y,r)=>[Math.cos(i*tau/16)*r,y,Math.sin(i*tau/16)*r];
+    for(let i=0;i<16;i++){
+      const top=j=>point(j,j%2?-12:-156,j%2?153:188);
+      face([point(i,72,152),point(i+1,72,152),top(i+1),top(i)],brass,i);
+      face([point(i,72,154),point(i+1,72,154),point(i+1,113,154),point(i,113,154)],red,i);
+    }
+  }
+  oval(335,527,205,37,"#0e152c");oval(335,520,172,20,"#504c72");
+  brushes.putImageData(surface,0,0);
+  ctx.drawImage(layer,0,51);
+}
+function postcard(){
+  const world=section==="world", item=world?sites[site]:exhibits[exhibit];
+  const done=world?!!(finds&(1<<site)):unlocked(exhibit);
+  const n=world?site:exhibit;
+  const lines=world?item.slice(3,6):done?item.slice(2):["Still at the depot.",exhibit===4?"Tag three in a row":"Collect "+item[1]+" stamps",exhibit===4?"in Freight Watch.":"on the globe."];
+  const prompt=world?(done?"Delivered.":item[6]>0?"Hold right.":"Hold left."):(done?"On display.":"Sealed.");
+  const copy=item[0]+" / "+lines.join(" ")+" "+prompt;
+  if(phoneCopy!==copy){el("post").textContent=copy;phoneCopy=copy}
+  if(narrow.matches){
+    if(world && !done){
+      box(170,552,340,8,"#56557b");box(170,552,340*Math.min(1,hold/.48),8,gold);
+    }
+    return;
+  }
+  ctx.save();
+  ctx.translate(692-lean*6,108);
+  box(8,10,410,440,"#0c112688");box(0,0,410,440,"#ffedc7");
+  for(let i=0;i<14;i++){
+    for(const y of [7,424]) poly([7+i*29,y,22+i*29,y,15+i*29,y+9,i*29,y+9],i%2?"#25728a":"#cf4144");
+  }
+  const red="#ad3440";
+  label(world?"POSTMARK  0"+(n+1)+"   /   06":"OBJECT  0"+(n+1)+"   /   05",28,61,17,red,"left");
+  label(item[0],28,117,item[0].length>15?29:34,ink,"left");
+  box(28,140,350,2,"#cba97f");
+  lines.forEach((line,i)=>label(line,28,187+33*i,22,ink,"left"));
+  box(28,286,350,2,"#cba97f");
+  if(world&&!done){
+    label(item[6]===1?"HOLD RIGHT   >":"<   HOLD LEFT",204,346,25,ink);
+    box(36,368,338,12,"#d5b591");box(36,368,338*Math.min(1,hold/.48),12,red);
+  }else{
+    ctx.translate(202,355);ctx.rotate(-.065);
+    ctx.lineWidth=4;ctx.strokeStyle=red;ctx.strokeRect(-153,-32,306,64);
+    label(world?"DELIVERED":done?"ON DISPLAY":"AWAITING MAIL",0,10,28,red);
+  }
+  ctx.restore();
+  label(world?stamps()+" / 6   DELIVERED":exhibits.filter((_,i)=>unlocked(i)).length+" / 5   ON DISPLAY",895,600,18,jade);
+}
+function observatory(){
+  space();
+  if(section==="world") planet();
+  else{
+    label("LOST & FOUND",52,64,34,ivory,"left");
+    label("ROYAL POST   /   COLLECTION",53,93,16,gold,"left");
+    if(unlocked(exhibit)) model();
+    else{
+      ctx.save();ctx.translate(-239-lean*46,-18);crate(576);ctx.restore();
+      label("?",337-lean*46,242,58,gold);
+    }
+    label(unlocked(exhibit)?"DRAG TO TURN":"SEALED",335,600,18,gold);
+  }
+  postcard();
+  if(mode==="align"||mode==="wait"){
+    box(0,277,scene.width,88,ink);
+    label(mode==="wait"?"WAITING FOR CAMERA":"SIT CENTERED AND HOLD STILL",scene.width/2,333,28,gold);
+  }else if(feed) label("CAMERA ON",scene.width-32,44,17,jade,"right");
+}
 function paint(){
+  const width=section!=="watch"&&narrow.matches?682:1152;
+  if(scene.width!==width) scene.width=width;
+  el("post").hidden=section==="watch";
+  if(section!=="watch"){observatory();return}
   jungle();
   const playing=mode==="play", x=576+(lane-1)*340;
   const bob=reduced?0:Math.sin(clock*5)*4;
@@ -315,40 +729,84 @@ function paint(){
   box(195,148,762,238,"#151c34f5");
   box(195,148,762,6,gold);
   const text = mode==="idle" ? ["LOOKOUT 3D","Find Fig’s gold tags behind the King’s freight.","Lean past the crates. Hold each tag in sight to collect it."] :
-    mode==="result" ? [count+" TAGGED",best+" in a row    /    "+missed+" missed","The last truck has left the depot."] :
+    mode==="result" ? [count+" TAGGED",best+" in a row    /    "+missed+" missed",best>=3?"Night crown ready in Collection.":"Tag three in a row to earn the Night crown."] :
     [mode==="wait"?"CAMERA SETUP":"HOLD STILL","Face the camera from the center of the screen.","Keys will still work while the camera is on."];
   label(text[0],576,244,61,gold);label(text[1],576,302,26);label(text[2],576,348,21,jade);
   label("45 SECONDS     /     SOLO",576,625,21,ivory);
 }
+let lastWorldFrame="";
 function frame(now){
-  const dt=Math.min(.1,(now-lastTime)/1000);
+  const dt=Math.max(0,Math.min(.1,(now-lastTime)/1000));
+  if(feed&&now>=cameraEnd)finish("Viewing time ended. Camera off.");
   lastTime=now;
   try{sample(now)}catch{finish("Video stopped. You can play with keys.")}
-  tick(dt);paint();
+  tick(dt);
+  // Avoid rerasterizing a stationary planet between input events.
+  const key=section==="world"?[mode,site,finds,hold,yaw.toFixed(4),pitch.toFixed(4),
+    lean.toFixed(4),narrow.matches,Math.round(time()*10)].join("|"):"";
+  if(!key || key!==lastWorldFrame)paint();
+  lastWorldFrame=key;
   requestAnimationFrame(frame);
 }
+function step(d){
+  if(section!=="watch") visit((section==="world"?site:exhibit)+d);
+}
+for(const id of ["world","collection","watch"]) el(id).onclick=()=>switchTo(id);
+el("next").onclick=()=>step(1);
+el("prev").onclick=()=>step(-1);
 el("play").onclick=()=>{prepare();start()};
 el("camera").onclick=webcam;
-el("stop").onclick=()=>finish("Round stopped. Camera off.");
+el("stop").onclick=()=>finish("Camera off. Keyboard controls are available.");
 el("reset").onclick=recenter;
 addEventListener("keydown",e=>{
-  if(e.key==="Escape") finish("Round stopped. Camera off.");
+  if(e.key==="Escape") finish("Camera off. Keyboard controls are available.");
+  if(!e.repeat && ["KeyQ","KeyE"].includes(e.code)) step(e.code==="KeyE"?1:-1);
   if(["KeyA","KeyD","ArrowLeft","ArrowRight"].includes(e.code)){
     e.preventDefault();keys.add(e.code);
   }
 });
 addEventListener("keyup",e=>keys.delete(e.code));
+function canvasPoint(e){
+  const rect=scene.getBoundingClientRect();
+  return {x:scene.width*(e.clientX-rect.left)/scene.clientWidth,y:648*(e.clientY-rect.top)/scene.clientHeight};
+}
 scene.onpointerdown=e=>{
+  if(drag) return;
   scene.setPointerCapture(e.pointerId);
-  pointer=e.clientX<scene.getBoundingClientRect().left+scene.clientWidth/2?-1:1;
+  const {x,y}=canvasPoint(e);
+  if(section!=="watch"){
+    if(section==="world"){
+      const hit=pins.find(p=>Math.hypot(p.x-x,p.y-y)<32);
+      if(hit && hit.i!==site){visit(hit.i);return}
+      if(y>568 && x>126 && x<555){visit(Math.round((x-164)/71));return}
+    }
+    drag={id:e.pointerId,x,yaw,turn,moved:false};
+  }
+  pointer=x<scene.width/2?-1:1;
 };
-scene.onlostpointercapture=()=>{pointer=0};
+scene.onpointermove=e=>{
+  if(!drag || drag.id!==e.pointerId)return;
+  const dx=canvasPoint(e).x-drag.x;
+  if(!drag.moved && Math.abs(dx)<8)return;
+  drag.moved=true;pointer=hold=0;
+  if(section==="world") yaw=drag.yaw-dx*.007;
+  else turn=drag.turn-dx*.011;
+};
+scene.onlostpointercapture=()=>{
+  if(drag?.moved && section==="world"){
+    const distance=i=>Math.abs(wrap(sites[i][1]*rad-yaw));
+    visit(sites.reduce((best,_,i)=>distance(i)<distance(best)?i:best,0));
+  }
+  pointer=0;drag=null;
+};
 function leave(){
-  if(["wait","play","align"].includes(mode)) finish("You left the lookout. Camera off.");
+  if(["wait","play","align","explore"].includes(mode)) finish("You left the lookout. Camera off.");
+  keys.clear();pointer=lean=hold=0;drag=null;
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)leave()});
 addEventListener("pagehide",leave);
 addEventListener("blur",()=>{if(mode!=="wait")leave()});
+switchTo("world");
 requestAnimationFrame(frame);
 </script>
 </html>

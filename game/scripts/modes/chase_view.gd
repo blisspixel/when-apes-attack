@@ -116,10 +116,28 @@ func _truck() -> void:
 	_box(x + 313, y - 29, 25, 17, PAPER)
 	_wheel(x + 51, 398, 42)
 	_wheel(x + 259, 398, 42)
-	_crate(x + 135, y - 52)
-	if game.stage in [game.Stage.LIFT, game.Stage.HOME]:
-		_head(Vector2(x + 143, y - 135), 3, 0.77)
+	if game.stage == game.Stage.HOME:
+		_crate(x + 135, y - 52)
+		_box(x + 83, y - 108, 104, 18, INK)
+		_head(Vector2(x + 135, y - 145), 3, 0.86)
+		for i in 3:
+			var v := Vector2.from_angle(-PI * 0.5 + (i - 1) * 0.6)
+			var start := Vector2(x + 135, y - 160) + v * 42
+			draw_line(start, start + v * 16, GOLD, 5)
 		return
+	var knock: bool = game.stage == game.Stage.LIFT and game.knocks > 0
+	var kick := maxf(0, 1 - game.knock_time / 0.19) if knock else 0.0
+	_crate(x + 135, y - 52 - 12 * kick)
+	if game.stage == game.Stage.LIFT:
+		if knock:
+			_box(x + 42, y - 202, 186, 36, INK)
+			_word(x + 135, y - 177, "KNOCK   ".repeat(game.knocks).strip_edges(), 19, GOLD)
+			for i in game.knocks:
+				var p := Vector2(x + 124 + i * 34, y - 144)
+				draw_circle(p, 8 + kick * 5, PAPER)
+		return
+	if game.stage == game.Stage.SORTING:
+		_clerk(Vector2(x + 120, y - 143))
 	var ring := Vector2(x + 55, y - 64)
 	if game.stage == game.Stage.HEIST:
 		ring.y = lerpf(122, y - 64, minf(game.age / 1.6, 1))
@@ -136,7 +154,7 @@ func _truck() -> void:
 	draw_circle(ring, 36, INK)
 	draw_arc(ring, 25, 0, TAU, 36, RED, 12)
 	draw_arc(ring, 25, 3.75, 5.8, 18, PAPER, 4)
-	if game.stage in [game.Stage.SORTING, game.Stage.SILVERBACK]:
+	if game.stage == game.Stage.SILVERBACK:
 		var body := Vector2(x + 130, y - 112)
 		Art.disc(self, body, 52, Color("45516d"))
 		for side in [-1, 1]:
@@ -146,18 +164,62 @@ func _truck() -> void:
 			draw_line(body, hand, INK, 36)
 			draw_line(body, hand, Color("53658c"), 28)
 			Art.disc(self, hand, 16, Color("ffc37c"))
-		_head(Vector2(x + 130, y - 145), 4, 1.0)
-	if game.stage == game.Stage.SILVERBACK:
+		draw_set_transform(Vector2(x + 130, y - 145), 0)
+		Art.pilot(self, 4, true, false)
+		# The Silverback wears a swept silver crest. Lou keeps his hard hat.
+		draw_colored_polygon(
+			PackedVector2Array(
+				[
+					Vector2(-34, -33),
+					Vector2(-18, -63),
+					Vector2(-9, -52),
+					Vector2(13, -71),
+					Vector2(34, -32)
+				]
+			),
+			Color("d6e3ef")
+		)
+		draw_set_transform(Vector2.ZERO, 0)
 		_box(590, 70, 285, 17, INK)
 		_box(594, 74, 277 * game.boss_hp / 36.0, 9, RED)
 
 
+func _clerk(p: Vector2) -> void:
+	# A low visor, round spectacles and a square stamp above the truck bed.
+	Art.disc(self, p + Vector2(0, 41), 34, Color("197c79"))
+	draw_set_transform(p, 0, Vector2.ONE * 0.75)
+	Art.pilot(self, 5, true, false)
+	draw_set_transform(p, 0)
+	_box(-43, -42, 82, 18, INK)
+	_box(-59, -32, 91, 7, MINT)
+	for side in [-1, 1]:
+		draw_arc(Vector2(side * 12, -2), 11, 0, TAU, 20, INK, 4)
+	var hand := Vector2(-77, 17 if game.stamp < 0 else -31)
+	draw_line(Vector2(-26, 22), hand, INK, 16)
+	Art.disc(self, hand, 13, GOLD)
+	draw_line(hand, hand + Vector2(0, 18), INK, 10)
+	draw_rect(Rect2(hand.x - 23, hand.y + 15, 46, 16), INK)
+	draw_rect(Rect2(hand.x - 19, hand.y + 24, 38, 5), RED)
+	draw_set_transform(Vector2.ZERO, 0)
+
+
+func _orange(p: Vector2) -> void:
+	Art.disc(self, p, 21, Color("ff802b"))
+	draw_circle(p - Vector2(6, 6), 5, GOLD)
+	draw_line(p - Vector2(3, 20), p - Vector2(13, 29), MINT, 6)
+
+
 func _hazards() -> void:
+	if game.windup > 0:
+		var t: float = 1 - game.windup / game.WINDUP
+		var p := Vector2(701 - t * 51, lerpf(300, 413, t) - 340 * t * (1 - t))
+		_box(610, 427, 81, 8, INK)
+		_box(610, 427, 81 * t, 8, GOLD)
+		_box(587, 130, 95, 34, INK)
+		_word(635, 154, "ROLL!", 19, GOLD)
+		_orange(p)
 	if game.hazard >= 0:
-		var p := Vector2(game.hazard, 413)
-		Art.disc(self, p, 21, Color("ff802b"))
-		draw_circle(p - Vector2(6, 6), 5, GOLD)
-		draw_line(p - Vector2(3, 20), p - Vector2(13, 29), MINT, 6)
+		_orange(Vector2(game.hazard, 413))
 	if game.fruit >= 0:
 		var dest := Rect2(game.fruit - 28, 348, 56, 56)
 		if game.returning >= 0:
@@ -174,10 +236,12 @@ func _hazards() -> void:
 
 
 func _rider(r) -> void:
-	var x: float = 638 + 72 * r.seat if r.boarded else r.x
+	var x: float = 657 + 68 * r.seat if r.boarded else r.x
 	var y: float = 316 if r.boarded else 432 - r.height
+	# Keep the wheels centred on the collision point, even in a wheelie.
+	var tag := y - 146
 	if r.seat == 1 and not r.boarded and absf(game.riders[0].x - r.x) < 72:
-		x -= 62
+		tag -= 33
 	var paint: Color = Art.COLORS[r.seat]
 	if r.recovery > 0:
 		paint = PAPER
@@ -192,12 +256,16 @@ func _rider(r) -> void:
 		draw_line(Vector2(x + 52, y - 44), Vector2(x + 115, y - 44), GOLD, 4)
 	_wheel(x - 15, y - 26, 27)
 	_wheel(x + 29, y - (33 if r.dash > 0.83 else 12), 13)
-	_box(x - 21, y - 146, 42, 25, INK)
-	_word(x, y - 128, "P%d" % (r.seat + 1), 15, paint.lightened(0.4))
-	_box(x - 21, y - 122, 42 * r.fuel, 4, MINT)
+	if r.boarded:
+		return
+	_box(x - 21, tag, 42, 25, INK)
+	_word(x, tag + 18, "P%d" % (r.seat + 1), 15, paint.lightened(0.4))
+	_box(x - 21, tag + 24, 42 * r.fuel, 4, MINT)
 
 
 func _hint() -> String:
+	if game.stage == game.Stage.HOME:
+		return "Dot   /   I knew someone would knock back."
 	if game.notice_time > 0:
 		return game.notice
 	var hint := "Dot is free!"
@@ -217,8 +285,10 @@ func _hint() -> String:
 			else:
 				hint = "Return a banana to expose the ring or keep firing."
 		game.Stage.LIFT:
-			if game.riders.all(func(r): return r.boarded):
-				hint = "Two knocks! Tap fire to answer Dot."
+			if game.knocks == 2:
+				hint = "Two knocks! Tap fire once to answer Dot."
+			elif game.knocks == 1:
+				hint = "Listen to crate 336..."
 			else:
 				hint = "Roll right onto the lift. It lowers for both riders."
 	return hint
@@ -241,21 +311,23 @@ func _hud() -> void:
 		help = "P2   J / L   Roll      I   Hover      U   Fire      O   Wheelie      Esc   Pause"
 	_word(480, 525, help, 15, MINT)
 	if game.stopped:
-		_box(156, 154, 648, 228, INK)
+		var home: bool = game.stage == game.Stage.HOME
+		_box(156, 154, 464 if home else 648, 228, INK)
 		if SeatInput.reassign_mode:
+			_box(156, 154, 648, 228, INK)
 			_word(480, 232, "Controller lost", 25, GOLD)
 			_word(480, 275, "A on a pad or Enter for keyboard", 19)
 			return
 		var title := "CHASE PAUSED"
 		if game.stage == game.Stage.HOME:
 			title = "DOT IS FREE   /   " + ("RING STOLEN" if game.stole else "RING RECOVERED")
-		_word(480, 213, title, 24, GOLD)
+		_word(388 if home else 480, 213, title, 22, GOLD)
 		_word(
-			480,
+			388 if home else 480,
 			264,
 			(
 				"%05.2f s   /   %.1f s on the belt   /   %d spills"
 				% [game.clock, game.shortcut, game.spills]
 			),
-			19
+			17
 		)

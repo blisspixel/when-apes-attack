@@ -8,9 +8,9 @@ const LOOKOUT := "res://lookout.html"
 static func lookout(main: Node) -> void:
 	var box: VBoxContainer = main._page("Lookout 3D", 630)
 	main._back_action = main._open_arcade.bind("LookoutBtn")
-	Menu.label(box, "Spot Fig's tags behind the King's cargo. One player, 45 seconds.", 17)
-	Menu.label(box, "Opens an offline page in your browser. Close the tab to return.", 17)
-	Menu.label(box, "Use A / D or choose webcam on that page. No video leaves it.", 17)
+	Menu.label(box, "Visit six stops on Simia-9. Collect five 3D souvenirs.", 17)
+	Menu.label(box, "Play Freight Watch for 45 seconds to win the crown.", 17)
+	Menu.label(box, "Offline in your browser. Use keys, touch or optional video.", 17)
 	var note := Menu.label(box, "", 15, Menu.GOLD)
 	var play := Menu.option(box, "LaunchBtn", "Open in browser", launch.bind(note))
 	Menu.column([play, Menu.option(box, "BackBtn", "Back", main._close_sub_panel)])
@@ -21,12 +21,17 @@ static func local_page() -> String:
 	if page.is_empty():
 		return ""
 	var path := ProjectSettings.globalize_path("user://lookout-3d.html")
-	var file := FileAccess.open(path, FileAccess.WRITE)
+	var pending := path + ".tmp"
+	if not GameData.Guard.direct_path(path) or not GameData.Guard.prepare_temp(pending):
+		return ""
+	var file := FileAccess.open(pending, FileAccess.WRITE)
 	if not file:
 		return ""
 	file.store_buffer(page)
 	file.close()
-	return path if FileAccess.get_file_as_bytes(path) == page else ""
+	if FileAccess.get_file_as_bytes(pending) != page:
+		return ""
+	return path if DirAccess.rename_absolute(pending, path) == OK else ""
 
 
 static func launch(note: Label) -> void:

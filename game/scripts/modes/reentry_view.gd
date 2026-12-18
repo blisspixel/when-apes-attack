@@ -211,8 +211,20 @@ func _stop() -> void:
 		draw_rect(Rect2(x - 6, -243, 12, 243), INK)
 	draw_rect(Rect2(-125, -258, 250, 30), INK)
 	draw_rect(Rect2(-120, -257, 240, 16), SEA)
-	draw_rect(Rect2(-94, -93, 188, 42), SEED)
-	draw_rect(Rect2(-103, -41, 206, 15), GOLD)
+	Art.bench(self)
+
+
+# Turbo's old postal flag points to the opening before the yellow shoulder.
+func _mailbox() -> void:
+	draw_rect(Rect2(-10, -155, 20, 155), INK)
+	draw_rect(Rect2(-84, -212, 168, 112), INK)
+	draw_rect(Rect2(-76, -204, 152, 96), GOLD)
+	_path([Vector2(-76, -193), Vector2(0, -141), Vector2(76, -193)], INK, 10)
+	_path([Vector2(-73, -111), Vector2(-19, -154)], INK, 8)
+	_path([Vector2(73, -111), Vector2(19, -154)], INK, 8)
+	draw_rect(Rect2(58, -301, 12, 146), INK)
+	draw_rect(Rect2(68, -301, 86, 54), INK)
+	draw_rect(Rect2(70, -293, 76, 38), HOT)
 
 
 func _flag() -> void:
@@ -270,7 +282,9 @@ func _track() -> void:
 			draw_set_transform(base, 0, Vector2(side * line.z, scale_y))
 			_ellipse(Vector2.ZERO, 142, 23, Color("12263877"))
 			var variation := posmod(n + (5 if side < 0 else 0), 20)
-			if variation == 0 or variation == 10:
+			if field and field.course.mailbox(n * STEP) == side:
+				_mailbox()
+			elif variation == 0 or variation == 10:
 				match _district(n * STEP):
 					0:
 						_palm()
@@ -318,14 +332,17 @@ func _pack() -> void:
 		var base := _at(line, obj.x)
 		match obj.kind:
 			"ramp":
-				_ramp(z, obj.x)
+				_ramp(z, obj.x, obj.has("launch"))
 			"kart":
 				_kart(obj.driver, base, size)
 			"finish":
 				draw_set_transform(base, 0, Vector2(line.z, size))
 				_finish()
 			"crate":
-				if z < 42 and absf(_side - obj.x) < 0.30:
+				if obj.has("wall"):
+					if obj.x == 0:
+						_wall(line, z)
+				elif z < 42 and absf(_side - obj.x) < 0.30:
 					_ribbon(line, _section(-6), obj.x - 0.26, obj.x + 0.26, Color(HOT, 0.48))
 				draw_set_transform(base, 0, Vector2.ONE * size)
 				_crate()
@@ -415,16 +432,36 @@ func _obstacles() -> void:
 		draw_set_transform(Vector2.ZERO, 0)
 
 
-func _ramp(z: float, x: float) -> void:
+func _wall(line: Vector3, z: float) -> void:
+	# Join the three crates so no apparent lane opens between them.
+	var top := 40.0 if _split else 58.0
+	for i in 18:
+		var left := -1 + i / 9.0
+		var a := _at(line, left, top)
+		var b := _at(line, left + 1.0 / 9.0, top)
+		draw_line(a, b, HOT if i % 2 else WHITE, maxf(3, line.z * top))
+	if z < 42 and race.lift < 0.32:
+		_ribbon(line, _section(-6), -1, 1, Color(HOT, 0.25))
+
+
+func _ramp(z: float, x: float, launch := false) -> void:
+	var paint := GOLD if launch else SEA
+	if launch:
+		for i in 4:
+			var near := _section(z - 12 - i * 5)
+			var far := _section(z - 10 - i * 5)
+			for side in [-1, 1]:
+				var edge: float = x + side * 0.24
+				_ribbon(far, near, edge - 0.025, edge + 0.025, paint)
 	var a := _section(z + 9)
 	var b := _section(z - 6)
 	_ribbon(a, b, x - 0.255, x + 0.255, INK)
-	_ribbon(a, b, x - 0.23, x + 0.23, SEA)
-	_ribbon(a, b, x - 0.20, x + 0.20, Color("00758c"))
+	_ribbon(a, b, x - 0.23, x + 0.23, paint)
+	_ribbon(a, b, x - 0.20, x + 0.20, Color("794527") if launch else Color("00758c"))
 	for i in 3:
 		var base := _section(z + i * 4 - 4)
 		var tip := _section(z + i * 4 - 1)
-		var light := WHITE if int(_time * 8) % 3 == i else SEA
+		var light := WHITE if int(_time * 8) % 3 == i else paint
 		_path(
 			[_at(base, x - 0.163), _at(tip, x), _at(base, x + 0.163)], light, maxf(2.0, 12 * tip.z)
 		)
@@ -434,7 +471,7 @@ func _ramp(z: float, x: float) -> void:
 		var arm := Vector2(54, 28) * a.z
 		var points := [p + Vector2(-arm.x, arm.y), p, p + arm]
 		_path(points, INK, 21 * a.z)
-		_path(points, SEA, 13 * a.z)
+		_path(points, paint, 13 * a.z)
 
 
 func _ring() -> void:

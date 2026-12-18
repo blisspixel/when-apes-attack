@@ -12,6 +12,10 @@ These are hypotheses for the modern game. The July 2000 Museum stays
 separate. The [field notes](#playtest-field-notes) are a plan for human
 tests. We have no player results to report here.
 
+## What changed after the first prototypes
+
+The [route study](ROUTE_STUDY.md) works through two timing failures using the actual integrators, documents the globe projection and depth buffer, and connects environmental storytelling with a playtest that allows comic skip. See the [current controls and rewards](../README.md#lookout-3d-and-field-trials). Freight Watch, the planetary viewer and the collection share one offline page. Keep camera comfort separate from the test of whether someone wants to inspect a second souvenir.
+
 ## What the current game rewards
 
 The first [five stages][data] require [kill quotas][campaign] before their

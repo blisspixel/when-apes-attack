@@ -35,7 +35,22 @@ static func _shape(c: CanvasItem, path: Array, shade: Color) -> void:
 	c.draw_polyline(PackedVector2Array(path), INK, 4.0, true)
 
 
-static func pilot(c: CanvasItem, id: int, front: bool) -> void:
+# Fig ordered a copy of the tram bench. Three slats, two iron legs and
+# a missing corner on the top plank make the same shape at both scales.
+static func bench(c: CanvasItem) -> void:
+	for side in [-1, 1]:
+		c.draw_rect(Rect2(68 * side - 6, -83, 12, 83), INK)
+	for i in 3:
+		var y := -85 + 26 * i
+		var width := 186 if i == 0 else 196
+		c.draw_rect(Rect2(-98, y, width, 24), INK)
+		c.draw_rect(Rect2(-94, y + 4, width - 8, 16), Color("ff7725"))
+		c.draw_rect(Rect2(-94, y + 4, width - 8, 4), GOLD)
+		for side in [-1, 1]:
+			c.draw_circle(Vector2(side * 68, y + 12), 3, INK)
+
+
+static func pilot(c: CanvasItem, id: int, front: bool, headgear := true) -> void:
 	var fur: Color = FUR[id]
 	var radius := 36 if id < 4 else 41
 	var skin := Color("ffc37c") if id != 5 else Color("e298a0")
@@ -59,6 +74,8 @@ static func pilot(c: CanvasItem, id: int, front: bool) -> void:
 			c.draw_circle(Vector2(4, 4), 2, INK)
 		c.draw_arc(Vector2(-1, 6), 16, 0.35, 2.55, 12, INK, 7, true)
 		c.draw_arc(Vector2(-1, 6), 16, 0.51, 2.4, 12, CREAM, 3, true)
+	if not headgear:
+		return
 	match id:
 		0:
 			_shape(

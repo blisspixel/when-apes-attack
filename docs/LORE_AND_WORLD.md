@@ -20,6 +20,18 @@ The Palm-Cannon Silverback guards the crash site. The Vine-Stalker Mecha-Chimp h
 
 [Special Delivery](../game/scripts/modes/special_delivery.gd) already lets one or two couriers move three parcels across the factory. The Cup lives in Arcade. Canopy Rally runs between the forest and the city, with extra roads and a full driver grid in Arcade. **The full story below is the proposal for the [next campaign](GAME_DESIGN_2026.md).** It gives those boxes a destination and changes how the King loses his crown.
 
+## The copy with the nick in it
+
+Fig lived on the city tram line before she took the job on the moon. She used to meet the last tram with a tin of soup for the conductor. One cold evening the tin rolled off the bench. The opener took a little bite out of the top board. Fig spent the ride home working out how to tell the story without admitting she had been trying to open the soup with her teeth.
+
+When she ordered a bench for the Last Tree Cup she sent the factory a rubbing of that board. The clerk wrote back **DEFECT MARKED FOR REMOVAL**. Fig circled the nick and sent the form straight back.
+
+> Please leave this bit out exactly as shown.
+
+That is why the [tram shelters](../game/scripts/modes/reentry_view.gd), the [model in Lookout](../game/lookout.html) and the [final comic](../game/scripts/ui/cutscene_overlay.gd) have the same short top slat. The crew finally gets to sit down. The sign still needs someone to hold it.
+
+**What the player can find now.** In Arcade / Lookout 3D, turn the globe to read six postcards. The first five stops belong to Simia-9. The sixth travels on its moon. The stamp book follows the delivery order. The road runs on the ground between the forest and city. The elevator handles the climb. The separate truck rehearsal lets one or two players give the answer to Dot's knock. A saved postmark never changes a campaign checkpoint.
+
 ## The royal guarantee
 
 > **EVERY PARCEL DELIVERED BEFORE IT LEAVES THE FACTORY.**
@@ -54,9 +66,9 @@ In the city, apartment doors still have the shapes of the trees people moved awa
 
 ### 1. Monkey Jungle
 
-A salvage claw plucks the red ignition ring from Frodo's pod. The truck rolls away with the ring in a box. The box is already marked **DELIVERED**. Dot glances over her shoulder and slips the rider a live banana. When the belt starts, the Silverback's lunch goes by first.
+A salvage claw plucks the red ignition ring from Frodo's pod. The truck rolls away with the ring on the bed, beside crate 336. A live banana sails over the tailgate. Send it back to start the belt. In the longer version, the Silverback's lunch goes by first.
 
-On the truck, two little knocks come from inside another crate. Frodo knocks back. A very relieved mail carrier climbs out.
+On the truck, two little knocks come from inside crate 336. Frodo or Turbo knocks back once. A very relieved mail carrier climbs out.
 
 ### 2. Deep Alien Forest
 

@@ -9,6 +9,16 @@ The [July 2000 art](../archive-2000/frodo/data/) is the design reference. Keep t
 | [The smiling banana on the factory sack](../game/assets/bg/inside_bp.png) | A crowned battery with a bolt on its peel. The relay adds two prongs and a matching socket. |
 | [The molehill, tree and pyramid](../game/assets/bg/boss_arena.png) | A distant landmark from the intro becomes the final destination. Keep the empty sky. |
 
+## A prop with three jobs
+
+At the [tram stop](../game/scripts/modes/reentry_view.gd) the thin orange slats make the shelter recognizable at speed. Keep the iron legs dark. In [Lost & Found](../game/lookout.html), let the player turn the bench until the rear supports and the short top plank are obvious. In the [last comic](../game/scripts/ui/cutscene_overlay.gd), seat Dot, Lou and Pip in their positions from the camp sign. Move Fig's signature clear of their feet. The original moon drawing stays intact underneath.
+
+| A letter on the workbench | Delivery at the Last Tree |
+| --- | --- |
+| ![Fig's bench rotated to show its slats and fasteners](screenshots/20-bench.png) | ![Dot, Lou and Pip sitting on the bench under the tree](screenshots/21-delivery.png) |
+
+The truck clerk lifts a square stamp above a flat visor. The Silverback's crest breaks the skyline with three points. Only Dot gets the goggles. Keep her out of sight until the reply. In split screen, check the shape of the gold launch rails and the connected barrier in grayscale. The [route study](ROUTE_STUDY.md) connects each mark to a decision.
+
 ## The new cover and the first crash
 
 | [Modern cover](../game/assets/arcade/cover.png) | [Salvage claw](../game/assets/arcade/crash.png) |

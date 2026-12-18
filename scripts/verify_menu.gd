@@ -256,7 +256,14 @@ func _checkpoint() -> void:
 		_data.has_resumable_checkpoint() and _data.campaign_checkpoint.score == 2300,
 		"Interrupted replacement reopens the last checkpoint"
 	)
+	var broken := FileAccess.open(_path, FileAccess.WRITE)
+	broken.store_string("[campaign_checkpoint]\n")
+	broken.close()
+	_data.campaign_checkpoint = {}
+	_data._load_save()
+	_check(_data.has_resumable_checkpoint(), "Truncated section uses backup")
 	_data.save_settings()
+	_check(FileAccess.get_sha256(_path + ".bak") == digest, "Keep good backup after recovery")
 	_check(FileAccess.get_sha256(_path) == digest, "Settings rewrite retains recovered campaign")
 	await _choose("CampaignStartBtn")
 	await _press([KEY_DOWN, KEY_ENTER])
@@ -395,6 +402,77 @@ func _extras() -> void:
 	await _press([KEY_ESCAPE])
 
 
+func _wall_jumps() -> void:
+	var course_type = load("res://scripts/modes/rally_course.gd")
+	var course = course_type.new(2)
+	var driver = load("res://scripts/modes/rally_driver.gd")
+	for index in 3:
+		var road = course_type.new(index)
+		var signs := 0
+		for z in range(0, 1800, 25):
+			var side: int = road.mailbox(z)
+			if side and road.side_road(z + 25) == side:
+				signs += 1
+		_check(signs == road.CUTS[index].size(), "Postal flags on " + road.TITLES[index])
+	var runs := 0
+	var lowest := 1.0
+	var highest := 0.0
+	var safe := true
+	var dt := 1.0 / 60
+	for i in course.gates.size():
+		var ramp: Dictionary = course.gates[i]
+		if not ramp.has("launch"):
+			continue
+		var wall: int = i + 1
+		while not course.gates[wall].has("wall"):
+			wall += 1
+		for id in 6:
+			for speed in [10.0, 22.0, 43.0, 61.0, 66.0]:
+				var kart = driver.new(id, 0, 1)
+				kart._next = i
+				kart.distance = ramp.z - 0.1
+				kart.speed = speed
+				kart.rider_x = ramp.x
+				if speed < 30:
+					kart.impact = 0.65
+				for tick in 60:
+					kart.drive(dt, course, [kart], 0, false, false, false)
+					if kart.distance >= course.gates[wall].z:
+						runs += 1
+						lowest = minf(lowest, kart.lift)
+						highest = maxf(highest, kart.lift)
+						safe = safe and kart.notice == "Clean jump!"
+						break
+		for x in [-1.01, -1.0, -0.32, 0.0, 0.32, 1.0, 1.01]:
+			var rider = driver.new(0, 0, 1)
+			rider.rider_x = x
+			rider.shield = 3
+			for n in 3:
+				rider._cross(course.gates[wall + n], [rider])
+			safe = safe and (rider.shield == 0) == (absf(x) <= 1) and rider.impact == 0
+	_check(safe and runs == 120, "All four walls, no seams or double hits")
+	_check(lowest >= 0.32, "%d launches, lift %.3f to %.3f" % [runs, lowest, highest])
+
+
+func _links(guard) -> void:
+	var folder := _path.get_base_dir()
+	var dir := DirAccess.open(folder)
+	var link := _path + ".test-link"
+	var ok := dir.create_link(folder, link) == OK
+	if ok:
+		var alias := link.path_join("out.json")
+		ok = not guard.safe_outputs(["--receipt-out", alias], _path)
+		ok = ok and not guard.writable_save(alias)
+		dir.remove(link)
+	_check(ok, "Refuse linked scratch parent")
+	var pending := _path + ".tmp"
+	ok = dir.create_link(_path, pending) == OK
+	if ok:
+		ok = not guard.prepare_temp(pending)
+		dir.remove(pending)
+	_check(ok, "Refuse dangling links")
+
+
 func _guard() -> void:
 	var guard = _data.Guard
 	var profile := ProjectSettings.globalize_path("user://")
@@ -402,9 +480,46 @@ func _guard() -> void:
 		_check(guard.profile(file), "Recognize player file")
 		_check(not guard.safe_outputs(["--receipt-out=" + file], _path), "Refuse profile output")
 	_check(not guard.safe_outputs(["--reopen-out", _path + ".bak"], _path), "Protect backup")
+	_check(
+		not ProjectSettings.get_setting("display/window/size/enable_toggle_fullscreen_shortcut"),
+		"Only the game handles Alt+Enter"
+	)
+	for suffix in [".tmp", ".ghost", ".ghost.tmp", ".bak.", ".bak "]:
+		_check(
+			not guard.safe_outputs(["--receipt-out", _path + suffix], _path), "Protect " + suffix
+		)
+	var folder := _path.get_base_dir()
+	_check(
+		not guard.safe_outputs(["--receipt-dir", folder], folder.path_join("chapter_replay.json")),
+		"Replays cannot alias saves"
+	)
+	_check(guard.safe_outputs(["--receipt-dir", folder], _path), "Scratch siblings allowed")
+	for text in [
+		"[stats]",
+		"[stats]\nfoo=1\n[settings]",
+		"[campaign_checkpoint]\nscore=42",
+		"[stats]\na=2\na=1",
+		"[stats]\na=1\n[stats]\nb=2",
+		"[unknown]\na=0"
+	]:
+		_check(not guard.valid_ini(text), "Reject incomplete or ambiguous save")
+	_check(guard.valid_ini("[campaign_checkpoint]\nstage_index=1"), "Legacy checkpoint")
+	if OS.get_name() == "Linux":
+		_links(guard)
 	var scratch := FileAccess.create_temp(FileAccess.READ_WRITE, "check", "cfg")
+	_check(
+		not guard.safe_outputs(["--receipt-out", scratch.get_path_absolute()], _path),
+		"Refuse existing reports"
+	)
+	_check(
+		not guard.safe_outputs(
+			["--receipt-dir", folder, "--capture-visuals"],
+			folder.path_join("05-museum-isolated.png")
+		),
+		"Protect scratch save at visual output path"
+	)
 	var raw := "[settings]\ncrt_enabled=[]\n[stats]\nhigh_score=nan\n"
-	raw += "[campaign_checkpoint]\nscore=[1]\nbananas=false\nlives=inf\n"
+	raw += "[campaign_checkpoint]\nstage_index=1\nscore=[1]\nbananas=false\nlives=inf\n"
 	scratch.store_string(raw)
 	scratch.flush()
 	var result: Dictionary = _data.parse_save_from_path(scratch.get_path_absolute())
@@ -444,6 +559,7 @@ func _run() -> void:
 	await process_frame
 	_check(_focused("CampaignStartBtn"), "Fresh title focuses Campaign")
 	_guard()
+	_wall_jumps()
 	await _extras()
 	_main._show_menu()
 	await _practice()

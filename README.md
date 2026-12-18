@@ -6,7 +6,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week. A gr
 
 **Original Mode** keeps the game they finished. **Campaign and Arcade** explore the game those drawings suggest.
 
-[Roadmap and GitHub issues](docs/ROADMAP.md) · [Game direction](docs/GAME_DESIGN_2026.md) · [Research and playtests](docs/DESIGN_RESEARCH.md) · [Camp archive](docs/ARCHIVE_2000_ANALYSIS.md) · [Studio review and next levels](docs/STUDIO_REVIEW.md)
+[Roadmap and GitHub issues](docs/ROADMAP.md) · [Game direction](docs/GAME_DESIGN_2026.md) · [Research and playtests](docs/DESIGN_RESEARCH.md) · [Road physics, perception and art](docs/ROUTE_STUDY.md) · [Camp archive](docs/ARCHIVE_2000_ANALYSIS.md) · [Studio review and next levels](docs/STUDIO_REVIEW.md)
 
 ![Title menu with Campaign selected beside the modern cover](docs/screenshots/01-title-menu.png)
 
@@ -14,11 +14,13 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week. A gr
 
 **[Download the latest release](https://github.com/blisspixel/when-apes-attack/releases/latest)**. Version 0.6.0 adds Canopy Rally, split-screen kart racing, a redesigned title menu, Stage Practice and a benchmark. Choose the archive for your system. The Windows build is unsigned and the Mac build uses an ad hoc signature without notarization. See [verification and launch guidance](docs/RELEASE_REHEARSAL.md) before opening a download.
 
-| System | From an extracted release | From source with Godot 4.7.2 |
+| System | From an extracted release | From source with Godot 4.8 |
 | --- | --- | --- |
 | Windows x86_64 | Open `play-windows.bat` with the EXE and PCK together | Double-click `play.bat` or `open-editor.bat` |
 | macOS, Apple silicon or Intel | Open `When Apes Attack.app` or use `play-macos.command` | Open `game/project.godot` in Godot and press F5 |
 | Linux x86_64 | Run `./play-linux.sh` in the extracted directory | Run `godot --path game` from the repository root |
+
+For source builds on Linux, use glibc 2.34 or later. On Windows, set `GODOT_BIN` to select a specific executable. The launchers also recognize a verified local 4.8 cache, WinGet and `godot.exe` on PATH.
 
 For a new source checkout, run `godot --headless --path game --import` first or let the editor import resources. Godot is unnecessary for an exported build.
 
@@ -35,7 +37,7 @@ The table describes `main`. The [0.6.0 download](https://github.com/blisspixel/w
 | **Arcade / Canopy Rally** | 1 or 2 local rivals | Pick one of six drivers and three roads. Race a field of six solo or on split screen. |
 | **Arcade / Time trial** | 1 | Beat the last post over 1,800 m in under 42 seconds. Chain rings, ride the blue strips and hop cargo. |
 | **Arcade / Endless Horde** | 1 or 2 local | Hold the Banana Plant floor for as long as you can. No exit objective. |
-| **Arcade / Lookout 3D** | 1 | Lean past the King's freight to spot Fig's missing tags in a 45-second round. Keyboard, pointer or optional webcam. |
+| **Arcade / Lookout 3D** | 1 | Turn the globe, find six postmarks, inspect 3D souvenirs or play Freight Watch. All rewards are available with keys or touch. |
 | **Arcade / Field trials** | 1 or 2 local | Catch the ring truck, compare two factory routes or try a listening test. |
 | **Arcade / Benchmark** | Automatic | Watch Frodo take the ring line and measure frame times on this machine. |
 | **Stage Practice** | 1 | Jump into any of the six acts, retry it or choose another. Your campaign and records stay intact. |
@@ -52,11 +54,23 @@ Special Delivery, the Cup and Arcade races leave campaign progress alone. Relay 
 
 ### Lookout 3D and Field trials
 
-Open **Arcade / Lookout 3D / Open in browser** or open [game/lookout.html](game/lookout.html) from a local checkout. The browser runs the included page offline. Hold A or D, an arrow or either side of the scene until the gold ring fills. Return to the middle between tags.
+Choose **Arcade / Lookout 3D / Open in browser** or open [game/lookout.html](game/lookout.html) locally. It works offline.
 
-For motion controls, choose **Use webcam** and sit centered until play starts. The scenery shifts with your movement while the counters stay fixed. Use **Recenter** if the view drifts. The page compares a small patch of video in memory. It requests video only, stores no images and sends no data. A browser may deny camera access to local files. Keyboard controls remain available. Esc, Stop round, switching away or finishing the round releases the camera. Close the tab to return to Arcade.
+| Stop | Controls | Reward |
+| --- | --- | --- |
+| Globe | Drag to turn Simia-9. Choose a pin, Previous / Next or Q / E. Hold A / D, an arrow key or the indicated side of the scene. | Two postmarks earn the ignition ring. Four earn the King's stamp. All six earn Fig's bench. |
+| Collection | Drag a model or hold A / D to turn it. Choose Previous or Next to see what's missing. | The banana battery is yours from the start. |
+| Freight Watch | Choose Play with keys. Peek around the freight and hold each tag in view. Center between tags. | Tag three in a row in 45 seconds to earn the Night crown. |
 
-In **Arcade / Field trials**, the King's driver has stolen the ignition ring. Roll right, dodge oranges and move off the clerk's striped drop zone. Take the low road or fire at a banana to power the canopy belt. At the truck, return a toss and wheelie into the loose ring, or keep firing. Get both riders onto the lift, then release and tap fire to answer Dot's knocks. This short rehearsal has no saves.
+The page saves only the collection flags in local browser storage when available. Another browser or a different file path may have a separate collection. If storage is blocked, keep the tab open to keep your finds.
+
+**Use webcam** is optional in each room. Sit centered until the scene responds. Choose Recenter to try again. Video stays in memory. There is no microphone, recording or upload. Esc, stopping, changing rooms or leaving the page releases the camera. A camera session ends at round completion or after 90 seconds. Hardware checks are [pending in #21](https://github.com/blisspixel/when-apes-attack/issues/21).
+
+| Simia-9 | Collection |
+| --- | --- |
+| ![A raised postal route on the globe and Dot's first postcard](docs/screenshots/18-globe.png) | ![The 3D banana battery in Lost and Found](docs/screenshots/19-battery.png) |
+
+In **Arcade / Field trials**, the King's driver has stolen the ignition ring. Roll right, dodge oranges and move off the clerk's striped drop zone. Take the low road or fire at a banana to power the canopy belt. At the truck, return a toss and wheelie into the loose ring, or keep firing. Board the lift together. Wait for two knocks from crate 336, then tap fire once. This short rehearsal has no saves.
 
 | Lookout 3D | Truck chase |
 | --- | --- |
@@ -66,7 +80,7 @@ In **Arcade / Field trials**, the King's driver has stolen the ignition ring. Ro
 
 After the Act 2 shop, take the apes' freight road from the forest through the market to Neo-Simian City. The race gets its own Continue point. Finish anywhere to enter Act 3. The best human finish earns 30, 20 or 10 bananas for first, second or third, paid once when you leave for the city.
 
-In **Arcade**, choose **1P race** or **2P race**. Pick Royal Freight Road to learn the turns, Pip's Market Run for the gold service lanes or Night Shift Express for jumps over full rows of cargo. Choose a driver each. Frodo and Dot accelerate quickly, Turbo and Lou get longer boosts, and Pip and Bananalator steer more sharply.
+In **Arcade**, choose **1P race** or **2P race**. Pick Royal Freight Road to learn the turns, Pip's Market Run for the gold service lanes or Night Shift Express for jumps over full rows of cargo. Look for raised red mailbox flags at shortcuts. Take the gold ramps with two painted tracks to clear cargo walls. Choose a driver each. Frodo and Dot accelerate quickly, Turbo and Lou get longer boosts, and Pip and Bananalator steer more sharply.
 
 | Action | Player 1 | Player 2 | Controller |
 | --- | --- | --- | --- |
@@ -121,7 +135,7 @@ Press F11 or Alt+Enter for fullscreen. Settings include stick dead zones, hit fl
 
 ## Verify from source
 
-Run the [automated playthroughs](docs/PLAYTESTING.md) with Python 3.11 or newer and Godot 4.7.2. Use the console executable on Windows.
+Run the [automated playthroughs](docs/PLAYTESTING.md) with Python 3.11 or newer and Godot 4.8. Use the console executable on Windows.
 
 ```sh
 python scripts/playthrough.py --godot godot

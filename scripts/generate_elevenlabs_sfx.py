@@ -4,7 +4,7 @@ Generate bespoke 2026+ Deluxe arcade sound effects for WHEN APES ATTACK
 using the ElevenLabs Sound Generation API (POST /v1/sound-generation).
 
 Zero external pip dependencies (uses Python stdlib urllib).
-Reads ELEVENLABS_API_KEY from the environment — never hardcode secrets!
+Reads ELEVENLABS_API_KEY from the environment. Never hardcode secrets!
 
 Usage:
     $env:ELEVENLABS_API_KEY = "sk_..."
@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -105,6 +106,14 @@ SFX_CUES = [
 ]
 
 
+MAX_AUDIO_BYTES = 4 * 1024 * 1024
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def generate_cue(api_key: str, cue: dict, out_path: Path) -> None:
     payload = {
         "text": cue["text"],
@@ -118,33 +127,65 @@ def generate_cue(api_key: str, cue: dict, out_path: Path) -> None:
         data=data,
         method="POST",
         headers={
-            "xi-api-key": api_key,
             "Content-Type": "application/json",
             "Accept": "audio/mpeg",
         },
     )
-    with urllib.request.urlopen(req, timeout=45) as resp:
-        audio_bytes = resp.read()
-    out_path.write_bytes(audio_bytes)
+    req.add_unredirected_header("xi-api-key", api_key)
+    with urllib.request.build_opener(NoRedirect()).open(req, timeout=45) as resp:
+        if resp.headers.get_content_type() != "audio/mpeg":
+            raise ValueError("Expected audio/mpeg")
+        audio = resp.read(MAX_AUDIO_BYTES + 1)
+        declared = resp.headers.get("Content-Length")
+        if declared and int(declared) != len(audio):
+            raise ValueError("Truncated response")
+        if not 4 <= len(audio) <= MAX_AUDIO_BYTES or not (
+            audio.startswith(b"ID3") or (audio[0] == 255 and audio[1] & 224 == 224)
+        ):
+            raise ValueError("Invalid MP3 header or size")
+
+    with tempfile.NamedTemporaryFile(dir=out_path.parent, delete=False) as pending:
+        temp = Path(pending.name)
+        try:
+            pending.write(audio)
+            pending.close()
+            temp.replace(out_path)
+        finally:
+            pending.close()
+            temp.unlink(missing_ok=True)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate Deluxe SFX via ElevenLabs API")
-    parser.add_argument("--only", type=str, default="", help="Comma-separated cue names to generate")
-    parser.add_argument("--overwrite", action="store_true", help="Regenerate files that already exist")
+    parser = argparse.ArgumentParser(
+        description="Generate Deluxe SFX via ElevenLabs API"
+    )
+    parser.add_argument(
+        "--only", type=str, default="", help="Comma-separated cue names to generate"
+    )
+    parser.add_argument(
+        "--overwrite", action="store_true", help="Regenerate files that already exist"
+    )
     args = parser.parse_args()
 
     api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
     if not api_key:
-        print("ERROR: ELEVENLABS_API_KEY environment variable is not set.", file=sys.stderr)
-        print('In PowerShell, run:  $env:ELEVENLABS_API_KEY = "sk_your_key_here"', file=sys.stderr)
+        print(
+            "ERROR: ELEVENLABS_API_KEY environment variable is not set.",
+            file=sys.stderr,
+        )
+        print(
+            'In PowerShell, run:  $env:ELEVENLABS_API_KEY = "sk_your_key_here"',
+            file=sys.stderr,
+        )
         return 1
 
     repo_root = Path(__file__).resolve().parent.parent
     out_dir = repo_root / "game" / "assets" / "sfx_deluxe"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    filter_names = {n.strip() for n in args.only.split(",") if n.strip()} if args.only else None
+    filter_names = (
+        {n.strip() for n in args.only.split(",") if n.strip()} if args.only else None
+    )
 
     generated = 0
     skipped = 0
@@ -153,7 +194,9 @@ def main() -> int:
             continue
         out_path = out_dir / f"{cue['name']}.mp3"
         if out_path.exists() and not args.overwrite:
-            print(f"[SKIP] {out_path.name} already exists (use --overwrite to regenerate)")
+            print(
+                f"[SKIP] {out_path.name} already exists (use --overwrite to regenerate)"
+            )
             skipped += 1
             continue
         print(f"[GEN ] {out_path.name} ({cue['duration']}s)...")
@@ -163,15 +206,17 @@ def main() -> int:
             print(f"       Saved {out_path} ({size_kb:.1f} KB)")
             generated += 1
         except urllib.error.HTTPError as e:
-            err_body = e.read().decode("utf-8", errors="replace")
-            print(f"[FAIL] HTTP {e.code} for {cue['name']}: {err_body}", file=sys.stderr)
+            e.close()
+            print(f"[FAIL] HTTP {e.code} for {cue['name']}", file=sys.stderr)
             return 1
         except Exception as e:
-            print(f"[FAIL] {cue['name']}: {e}", file=sys.stderr)
+            print(f"[FAIL] {cue['name']}: {type(e).__name__}", file=sys.stderr)
             return 1
 
     print(f"\nDone! Generated: {generated}, Skipped: {skipped}")
-    print("Next step: run  godot --headless --path game --import  (or open in Godot Editor)")
+    print(
+        "Next step: run  godot --headless --path game --import  (or open in Godot Editor)"
+    )
     return 0
 
 

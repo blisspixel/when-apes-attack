@@ -6,6 +6,8 @@ game/original-test.cfg
 rehearsal/
 .godot-downloads/
 .coverage
+.env
+.env.local
 builds/
 *.translation
 

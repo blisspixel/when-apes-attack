@@ -96,6 +96,7 @@ if [ ! -x "$GODOT_BIN" ]; then
     unzip -q -o "$GODOT_ZIP" -d "$GODOT_DIR"
     chmod +x "$GODOT_BIN"
 fi
+echo "ac9f3af3d8b62237694bc03e7422b8f7b1a39095cf4eeaa8361b7465f13bc9dbaad47f60ac0ac217c9f0b2b3712be207039cd83953f4c72087214bd0357cabbc  $GODOT_BIN" | sha512sum -c -
 ENGINE_BANNER="$("$GODOT_BIN" --version | head -n 1 | tr -d '\r')"
 echo "[REHEARSAL] Engine version: $ENGINE_BANNER"
 
@@ -113,13 +114,11 @@ if [ ! -f "$TEMPLATES_DIR/linux_release.x86_64" ]; then
     chmod +x "$TEMPLATES_DIR/linux_release.x86_64" "$TEMPLATES_DIR/linux_debug.x86_64"
 fi
 
-# Ensure Godot resolves $TEMPLATES_DIR via XDG_DATA_HOME during export
-EXPORT_XDG_DATA_HOME="$(dirname "$(dirname "$(dirname "$TEMPLATES_DIR")")")"
-if [ ! -f "$EXPORT_XDG_DATA_HOME/godot/export_templates/${GODOT_TEMPLATE_DIR_VERSION}/linux_release.x86_64" ]; then
-    EXPORT_XDG_DATA_HOME="$WORK_TMP/export_xdg_data"
-    mkdir -p "$EXPORT_XDG_DATA_HOME/godot/export_templates"
-    ln -s "$TEMPLATES_DIR" "$EXPORT_XDG_DATA_HOME/godot/export_templates/${GODOT_TEMPLATE_DIR_VERSION}"
-fi
+# Verify even a warm cache, then point Godot at exactly the checked templates.
+echo "08be8a6ab54c9dbadad046ab526f22e351bed43a92b3ad19436f53a9dd44267a8a96338252ebc28f31047dd23d3e27a89a9dd0a7aefede0b3a61fb2ac66fb08c  $TEMPLATES_DIR/linux_release.x86_64" | sha512sum -c -
+EXPORT_XDG_DATA_HOME="$WORK_TMP/export_xdg_data"
+mkdir -p "$EXPORT_XDG_DATA_HOME/godot/export_templates"
+ln -s "$(realpath "$TEMPLATES_DIR")" "$EXPORT_XDG_DATA_HOME/godot/export_templates/${GODOT_TEMPLATE_DIR_VERSION}"
 
 echo "[REHEARSAL] Importing Godot project resources..."
 env XDG_DATA_HOME="$EXPORT_XDG_DATA_HOME" \

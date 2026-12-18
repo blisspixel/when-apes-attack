@@ -43,6 +43,13 @@ func _run() -> void:
 	race._unhandled_input(input)
 	_check(ghost.sample().x > 0 and not ghost.promote(), "Incomplete run ignored")
 	_check(FileAccess.get_sha256(ghost.path) == digest, "Best survives")
+	ghost.attempt = ghost.frames.duplicate()
+	race.clock = race.best_time - 1e-10
+	race._cross({"kind": "finish", "x": 0.0})
+	_check(
+		not ghost.is_record() and race.saved and FileAccess.get_sha256(ghost.path) == digest,
+		"Identical tick count is a tie after reload"
+	)
 	var original := FileAccess.get_file_as_bytes(ghost.path)
 	for index in [0, 4, 8, 12, 16]:
 		var changed := original.duplicate()

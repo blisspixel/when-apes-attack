@@ -207,10 +207,13 @@ func _cross(gate: Dictionary) -> void:
 				AudioEngine.play_synth("punch")
 				Juice.rumble_all(0.25, 0.18, 0.15)
 		"finish":
-			if not best_time or clock < best_time:
+			# Compare complete physics ticks. Summing delta can move a tie
+			# a few ulps either side of the best loaded from disk.
+			if ghost and ghost.is_record():
+				saved = ghost.promote()
+				best_time = float(ghost.frames.size()) / Engine.physics_ticks_per_second
+			elif not ghost and (not best_time or clock < best_time):
 				best_time = clock
-				if ghost:
-					saved = ghost.promote()
 			_set_state(State.FINISHED)
 			AudioEngine.play_synth("unlock")
 

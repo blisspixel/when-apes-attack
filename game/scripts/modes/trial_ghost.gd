@@ -2,6 +2,7 @@ extends RefCounted
 
 ## Per-physics-tick samples, never deserialized as engine objects. Bump COURSE
 ## when gates change and PHYSICS when movement, timing or pickups change.
+const Guard := preload("res://scripts/autoload/save_guard.gd")
 const COURSE := 1
 const PHYSICS := 1
 const MAGIC := 0x57414147
@@ -56,15 +57,23 @@ func record(metres: float, lane: float, height: float) -> void:
 		attempt.append(Vector3(metres, lane, height))
 
 
+func is_record() -> bool:
+	return (
+		not attempt.is_empty()
+		and attempt[-1].x == 1800.0
+		and (frames.is_empty() or attempt.size() < frames.size())
+	)
+
+
 func promote() -> bool:
-	if attempt.is_empty() or attempt[-1].x != 1800.0:
-		return false
-	if not frames.is_empty() and attempt.size() >= frames.size():
+	if not is_record():
 		return false
 	frames = attempt.duplicate()
 	if path.is_empty():
 		return true
 	var pending := path + ".tmp"
+	if not Guard.direct_path(path) or not Guard.prepare_temp(pending):
+		return false
 	var f := FileAccess.open(pending, FileAccess.WRITE)
 	if not f:
 		return false

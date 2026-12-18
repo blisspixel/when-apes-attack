@@ -867,7 +867,7 @@ func _is_valid_upgrade_id(uid: String) -> bool:
 
 
 func is_player_save() -> bool:
-	return Guard.profile(save_path)
+	return Guard.profile(save_path) or not Guard.writable_save(save_path)
 
 
 func _should_skip_disk_save() -> bool:
@@ -911,8 +911,12 @@ func parse_save_from_path(path: String) -> Dictionary:
 		f.close()
 		out["status"] = "corrupt_size"
 		return out
-	var raw_text := f.get_as_text()
+	var bytes := f.get_buffer(f.get_length())
 	f.close()
+	if 0 in bytes:
+		out["status"] = "corrupt_syntax"
+		return out
+	var raw_text := bytes.get_string_from_utf8()
 	if raw_text.strip_edges() == "":
 		out["status"] = "corrupt_empty"
 		return out
@@ -1118,6 +1122,8 @@ func _replace_save(cfg: ConfigFile) -> bool:
 	# Verify the complete write before touching either recoverable copy.
 	var temp := save_path + ".tmp"
 	var backup := save_path + ".bak"
+	if not Guard.writable_save(save_path) or not Guard.prepare_temp(temp):
+		return false
 	if cfg.save(temp) != OK or FileAccess.get_file_as_string(temp) != cfg.encode_to_text():
 		return false
 	var rotate: bool = (

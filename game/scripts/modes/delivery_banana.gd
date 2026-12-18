@@ -48,6 +48,8 @@ func _physics_process(delta: float) -> void:
 		charged.emit(_deflector)
 		queue_free()
 		return
+	if not _returning and _life <= delta:
+		AudioEngine.play_synth("near_miss", 1.0, 1.0)
 	super(delta)
 
 

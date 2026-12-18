@@ -158,7 +158,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_flash_timer = maxf(0.0, _flash_timer - delta)
 	_hover_bob += delta * 4.0
-	_shader_mat.set_shader_parameter("flash_amount", 1.0 if _flash_timer > 0.0 else 0.0)
+	var flashing := GameData.hit_flash and _flash_timer > 0.0
+	_shader_mat.set_shader_parameter("flash_amount", 1.0 if flashing else 0.0)
 
 	# Let a staggered Silverback land. Neither contact nor another salvo can
 	# punish the rider who rolls in to grab the exposed ignition ring.

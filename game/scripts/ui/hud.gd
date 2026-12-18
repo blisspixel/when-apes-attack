@@ -13,6 +13,9 @@ signal disconnect_continue_keyboard_pressed
 var _hp_bar: ProgressBar
 var _hp_lbl: Label
 var _jet_bar: ProgressBar
+var _partner_hp: ProgressBar
+var _partner_jet: ProgressBar
+var _partner_label: Label
 var _lives_lbl: Label
 var _score_lbl: Label
 var _banana_lbl: Label
@@ -124,7 +127,7 @@ func _build_hud() -> void:
 
 	# Left: HP + Jetpack + Lives
 	var vitals := VBoxContainer.new()
-	vitals.custom_minimum_size = Vector2(185, 0)
+	vitals.custom_minimum_size = Vector2(211 if GameData.coop_mode else 185, 0)
 	vitals.add_theme_constant_override("separation", 3)
 	hbox.add_child(vitals)
 
@@ -138,8 +141,12 @@ func _build_hud() -> void:
 	_lives_lbl = _make_label("LIVES x3", 12, Color(0.35, 0.75, 1.0))
 	hp_row.add_child(_lives_lbl)
 
+	var health_row := HBoxContainer.new()
+	health_row.add_theme_constant_override("separation", 8)
+	vitals.add_child(health_row)
 	_hp_bar = _make_bar(Color(0.95, 0.2, 0.25), 11)
-	vitals.add_child(_hp_bar)
+	_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	health_row.add_child(_hp_bar)
 
 	var jet_row := HBoxContainer.new()
 	jet_row.add_theme_constant_override("separation", 6)
@@ -148,6 +155,21 @@ func _build_hud() -> void:
 	_jet_bar = _make_bar(Color(0.0, 0.9, 1.0), 8)
 	_jet_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jet_row.add_child(_jet_bar)
+	if GameData.coop_mode:
+		_hp_lbl.add_theme_color_override("font_color", Color("ffe633"))
+		_partner_label = _make_label("P2 100", 12, Color("44f8ff"))
+		_partner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hp_row.add_child(gap)
+		hp_row.add_child(_partner_label)
+		_partner_hp = _make_bar(Color("ff5368"), 11)
+		_partner_hp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		health_row.add_child(_partner_hp)
+		_partner_jet = _make_bar(Color("49e8fc"), 8)
+		_partner_jet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		jet_row.add_child(_partner_jet)
+		jet_row.add_child(_make_label("JET", 10, Color("49e8fc")))
 
 	# Center: 4 Weapon Slots (Nick Seal's weapons.cpp!)
 	var w_hbox := HBoxContainer.new()
@@ -709,6 +731,12 @@ func set_jet_fuel(cur: float, max_f: float) -> void:
 	_jet_bar.value = cur
 
 
+func set_partner_fuel(cur: float, max_f: float) -> void:
+	if _partner_jet:
+		_partner_jet.max_value = max_f
+		_partner_jet.value = cur
+
+
 func set_objective(text: String, show_go_right: bool = false) -> void:
 	_obj_lbl.text = text
 	_go_arrow.visible = show_go_right
@@ -891,8 +919,11 @@ func show_victory() -> void:
 func refresh_hud() -> void:
 	_hp_bar.max_value = GameData.max_health
 	_hp_bar.value = GameData.health
-	if GameData.coop_mode:
-		_hp_lbl.text = "P1 %d · P2 %d" % [GameData.health, GameData.p2_health]
+	if _partner_hp:
+		_hp_lbl.text = "P1 %d" % GameData.health
+		_partner_label.text = "P2 %d" % GameData.p2_health
+		_partner_hp.max_value = GameData.max_health
+		_partner_hp.value = GameData.p2_health
 	else:
 		_hp_lbl.text = "HP %d/%d" % [GameData.health, GameData.max_health]
 	_lives_lbl.text = "LIVES x%d" % GameData.lives

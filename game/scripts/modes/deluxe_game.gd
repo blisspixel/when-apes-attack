@@ -459,6 +459,8 @@ func _process(delta: float) -> void:
 
 	# Update HUD jetpack fuel gauge
 	_hud.set_jet_fuel(_player.jet_fuel, _player.max_jet_fuel)
+	if is_instance_valid(_player2):
+		_hud.set_partner_fuel(_player2.jet_fuel, _player2.max_jet_fuel)
 
 	# Conveyor belt push in Act 4 & 5 for ALL active players!
 	for p_node in get_tree().get_nodes_in_group("player"):

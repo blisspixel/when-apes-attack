@@ -320,6 +320,16 @@ func _build_synth_sfx() -> void:
 		var f := 587.0 if t < dur * 0.5 else 880.0
 		return (1.0 if sin(TAU * f * t) >= 0.0 else -1.0) * 0.35 * env
 	)
+	# A falling whistle distinguishes an expired toss from the rising return.
+	_synth_cache["near_miss"] = _make_pcm(0.15, func(t: float, dur: float) -> float:
+		return sin(TAU * (760.0 - 1500.0 * t) * t) * sin(PI * t / dur) * 0.31
+	)
+	# Two short impacts for a stamp, distinct from the sustained motor chord.
+	_synth_cache["stamp"] = _make_pcm(0.22, func(t: float, _dur: float) -> float:
+		var strike := t if t < 0.11 else t - 0.11
+		var hz := 146.0 if t < 0.11 else 220.0
+		return (sin(TAU * hz * strike) + 0.35 * sin(TAU * 1350 * strike)) * exp(-39 * strike) * 0.6
+	)
 	_synth_cache["banana_parry"] = _make_pcm(0.18, func(t: float, dur: float) -> float:
 		var env := pow(1.0 - t / dur, 1.4)
 		var f := 740.0 if t < dur * 0.35 else (1108.73 if t < dur * 0.7 else 1480.0)

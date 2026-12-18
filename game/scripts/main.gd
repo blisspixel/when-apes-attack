@@ -1,5 +1,6 @@
 extends Node
 
+const Field := preload("res://scripts/ui/field_tests.gd")
 const Menu := preload("res://scripts/ui/menu_style.gd")
 const Preview := preload("res://scripts/ui/rally_preview.gd")
 const Rally := preload("res://scripts/modes/kart_race.gd")
@@ -36,6 +37,10 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if ("--verify-chapter" in args or "--verify-reopen" in args) and GameData.is_player_save():
 		printerr("Supply a scratch --save-path outside the player profile.")
+		get_tree().quit(2)
+		return
+	if not GameData.Guard.safe_outputs(args, GameData.save_path):
+		printerr("Choose receipt paths separate from the player profile and scratch save.")
 		get_tree().quit(2)
 		return
 	_build_menu_ui()
@@ -107,97 +112,9 @@ func _run_reentry_verifier() -> void:
 
 
 func _run_screenshot_capture() -> void:
-	var out_dir := ProjectSettings.globalize_path("res://../docs/screenshots")
-	DirAccess.make_dir_recursive_absolute(out_dir)
-
-	# 1. Title Menu
-	for _i in range(6):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out_dir.path_join("01-title-menu.png"))
-
-	# 2. Act 1: Monkey Jungle gameplay
-	_start_deluxe(0, false)
-	var g1 := _active_scene
-	g1.get("_hud").get("_intro_panel").visible = false
-	g1.call("_spawn_enemy", Vector2(480, 350))
-	g1.call("_spawn_enemy", Vector2(640, 290))
-	for _i in range(8):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out_dir.path_join("02-act1-jungle.png"))
-
-	# 3. Act 4: Inside the Banana Plant (Bananalator 336!)
-	_show_menu()
-	_start_deluxe(3, false)
-	var g4 := _active_scene
-	g4.get("_hud").get("_intro_panel").visible = false
-	GameData.unlock_all_weapons()
-	GameData.select_weapon("lasergun")
-	var p4: Node2D = g4.get("_player")
-	p4.global_position = Vector2(1040, 360)
-	g4.get("_camera").global_position = Vector2(1200, 270)
-	g4.get("_camera").reset_smoothing()
-	g4.call("_spawn_enemy", Vector2(1420, 350))
-	g4.call("_spawn_enemy", Vector2(1540, 340))
-	for _i in range(8):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out_dir.path_join("03-act4-banana-plant.png"))
-
-	# 4. Final Act: Space Banana Citadel Boss (KING BANANALATOR!)
-	_show_menu()
-	_start_deluxe(5, false, false)
-	var g5 := _active_scene
-	g5.get("_hud").get("_intro_panel").visible = false
-	var p5: Node2D = g5.get("_player")
-	p5.global_position = Vector2(360, 355)
-	var boss_nodes := get_tree().get_nodes_in_group("boss")
-	if not boss_nodes.is_empty():
-		(boss_nodes[0] as Node2D).global_position = Vector2(820, 310)
-	g5.get("_camera").global_position = Vector2(590, 270)
-	g5.get("_camera").reset_smoothing()
-	for _i in range(6):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out_dir.path_join("04-act5-boss.png"))
-
-	# 5. Local 2-Player Couch Co-Op vs Cyber-Ape Hover-Tank Mid-Boss!
-	_show_menu()
-	_start_deluxe(2, false, true)
-	var gc := _active_scene
-	gc.get("_hud").get("_intro_panel").visible = false
-	GameData.unlock_all_weapons()
-	GameData.select_weapon("minigun")
-	var cp1: Node2D = gc.get("_player")
-	var cp2: Node2D = gc.get("_player2")
-	cp1.global_position = Vector2(360, 355)
-	if cp2 != null:
-		cp2.global_position = Vector2(455, 290)
-	gc.call("_spawn_mid_boss", "cyber_tank")
-	gc.get("_camera").global_position = Vector2(520, 270)
-	gc.get("_camera").reset_smoothing()
-	for _i in range(8):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out_dir.path_join("06-coop-midboss.png"))
-
-	# 6. July 2000 Original Mode
-	_show_menu()
-	_start_museum()
-	var m := _active_scene
-	m.set("_mode", 2)
-	m.set("_new_guy", 25)
-	for _i in range(8):
-		m.call("_step_2000_frame")
-	m.queue_redraw()
-	for _i in range(4):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out_dir.path_join("05-og-2000-mode.png"))
-
-	print("[SHOTS] Captured 6 screenshots to ", out_dir)
-	get_tree().quit(0)
+	var shots := preload("res://scripts/tests/screenshot_capture.gd").new()
+	add_child(shots)
+	await shots.run(self)
 
 
 func _run_smoke_test() -> void:
@@ -295,7 +212,7 @@ func _build_menu_ui() -> void:
 	_hint_lbl.size = Vector2(440, 32)
 
 	_titles = _options_beside(_home)
-	_continue_btn = _title_option("ContinueCampaignBtn", "CONTINUE", "", _start_deluxe_checkpoint)
+	_continue_btn = _title_option("ContinueCampaignBtn", "CONTINUE", "", _resume_options)
 	_play_btn = _title_option("CampaignStartBtn", "CAMPAIGN", "1 player", _new_campaign.bind(false))
 	_coop_btn = _title_option("CoopStartBtn", "COUCH CO-OP", "2 players", _new_campaign.bind(true))
 	_modes_btn = _title_option("ModeSelectBtn", "ARCADE", "1 or 2 players", _open_arcade)
@@ -367,7 +284,7 @@ func _describe_title(b: Button) -> void:
 	match b.name:
 		"ContinueCampaignBtn":
 			var cp := GameData.campaign_checkpoint
-			_caption.text = "%s\nSolo checkpoint   /   Score %d" % [cp.stage_name, cp.score]
+			_caption.text = "%s\n1 or 2 players   /   Score %d" % [cp.stage_name, cp.score]
 		"CampaignStartBtn", "CoopStartBtn":
 			_caption.text = "Chase the King from the jungle to orbit."
 			if b == _coop_btn:
@@ -512,8 +429,18 @@ func _start_deluxe(start_stage: int, is_endless: bool, is_coop: bool = false) ->
 	_launch_deluxe()
 
 
-func _start_deluxe_checkpoint() -> void:
-	GameData.resume_campaign_checkpoint()
+func _resume_options() -> void:
+	var cp := GameData.campaign_checkpoint
+	var box := _page("Continue   /   " + cp.stage_code)
+	Menu.label(box, "%s    /    Score %d" % [cp.stage_name, cp.score], 18)
+	var solo := Menu.option(box, "SoloBtn", "Continue solo", _start_deluxe_checkpoint.bind(false))
+	var play := _choose_coop_seat.bind(_start_deluxe_checkpoint.bind(true))
+	var pair := Menu.option(box, "TogetherBtn", "Continue together", play)
+	Menu.column([solo, pair, Menu.option(box, "BackBtn", "Back", _close_sub_panel)])
+
+
+func _start_deluxe_checkpoint(together: bool) -> void:
+	GameData.resume_campaign_checkpoint(together)
 	if GameData.campaign_checkpoint.get("on_road", false):
 		_start_campaign_rally()
 	else:
@@ -571,9 +498,10 @@ func _return_from_original() -> void:
 	_titles.get_node("MuseumStartBtn").grab_focus()
 
 
-func _start_special_delivery(is_coop: bool) -> void:
+func _start_special_delivery(is_coop: bool, trial := 0) -> void:
 	var delivery := preload("res://scripts/modes/special_delivery.gd").new()
 	delivery.coop_mode = is_coop
+	delivery.trial = trial
 	delivery.return_to_menu.connect(_return_to_arcade)
 	_start_scene(delivery)
 
@@ -635,6 +563,8 @@ func _choose_coop_seat(start: Callable) -> void:
 	var box := _page("Who has the controller?")
 	if _title_focus == _modes_btn:
 		_back_action = _open_arcade.bind(_arcade_focus)
+	elif _title_focus == _continue_btn:
+		_back_action = _resume_options
 	elif GameData.has_resumable_checkpoint():
 		_back_action = _new_campaign.bind(true)
 	Menu.label(box, "Both players can also use the shared keyboard.", 16)
@@ -669,7 +599,7 @@ func _open_arcade(target := "DeliverySoloBtn") -> void:
 	var list := _options_beside(_sub_panel)
 	list.name = "Arcade"
 	_update_hint_strip(GameData.using_gamepad)
-	list.add_theme_constant_override("separation", 10)
+	list.add_theme_constant_override("separation", 5)
 	var heading := Menu.label(list, "ARCADE", 30, Menu.GOLD)
 	heading.add_theme_font_override("font", Menu.lettering())
 	var rows := []
@@ -749,6 +679,21 @@ func _open_arcade(target := "DeliverySoloBtn") -> void:
 				"Frodo drives for 31 seconds with VSync off. See your FPS and frame times."
 			]
 		],
+		[
+			"",
+			[
+				"LookoutBtn",
+				"Lookout 3D",
+				Field.lookout.bind(self),
+				"Peek around cargo in your browser. Use keys or an optional webcam."
+			],
+			[
+				"TrialsBtn",
+				"Field trials",
+				Field.trials.bind(self),
+				"Chase the truck, compare delivery routes or listen to the crew's signals."
+			]
+		],
 	]:
 		var group := VBoxContainer.new()
 		group.add_theme_constant_override("separation", 2)
@@ -762,7 +707,7 @@ func _open_arcade(target := "DeliverySoloBtn") -> void:
 		for choice in game.slice(1):
 			var b := Menu.option(row, choice[0], choice[1], choice[2])
 			b.focus_entered.connect(_describe_arcade.bind(b, caption, choice[3]))
-			b.focus_entered.connect(preview.set_visible.bind(rows.size() >= 3))
+			b.focus_entered.connect(preview.set_visible.bind(rows.size() in [3, 4]))
 			pair.append(b)
 		rows.append(pair)
 	var back := Menu.option(list, "ArcadeBackBtn", "Back", _close_sub_panel)
@@ -877,13 +822,15 @@ func _open_settings() -> void:
 		["hitstop_enabled", "Freeze on impact"],
 		["aim_assist", "Aim assist"],
 		["rumble_enabled", "Controller vibration"],
+		["stick_profile", "Stick dead zones"],
+		["hit_flash", "Hit flashes"],
 		["music_volume", "Music"],
 		["sfx_volume", "Sound effects"],
 		["audio_pack", "Sound style"],
 	]:
 		var key: String = item[0]
 		var btn := Menu.option(box, key, item[1], _change_setting.bind(key), 16)
-		if key in ["shake_intensity", "music_volume", "sfx_volume"]:
+		if key in ["shake_intensity", "music_volume", "sfx_volume", "stick_profile"]:
 			btn.gui_input.connect(_adjust_level.bind(key))
 		Menu.detail(btn, _setting_text(key))
 		choices.append(btn)
@@ -899,6 +846,8 @@ func _setting_text(key: String) -> String:
 				if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
 				else "On"
 			)
+		"stick_profile":
+			return ["Small", "Standard", "Large"][GameData.stick_profile]
 		"audio_pack":
 			if GameData.audio_pack == "classic_2000":
 				return "Camp recordings"
@@ -920,6 +869,8 @@ func _change_setting(key: String, step := 1) -> void:
 		"fullscreen":
 			_toggle_fullscreen()
 			return
+		"stick_profile":
+			GameData.stick_profile = posmod(GameData.stick_profile + step, 3)
 		"audio_pack":
 			GameData.audio_pack = "classic_2000" if GameData.audio_pack == "deluxe" else "deluxe"
 		"shake_intensity":

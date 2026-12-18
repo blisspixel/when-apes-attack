@@ -21,7 +21,15 @@ SUITES = {
     "cup": "tree_cup_verifier",
     "reentry": "reentry_verifier",
 }
-SCRIPTS = {"original": "ORIGINAL-VERIFY", "silverback": "SILVERBACK", "menu": "MENU"}
+SCRIPTS = {
+    "original": "ORIGINAL-VERIFY",
+    "silverback": "SILVERBACK",
+    "menu": "MENU",
+    "ghost": "GHOST",
+    "chase": "CHASE",
+    "campaign_solo": "CAMPAIGN",
+    "campaign_pair": "CAMPAIGN",
+}
 ERRORS = (
     "ERROR:",
     "Parse Error:",
@@ -43,9 +51,14 @@ def command(name, godot, work, out):
         return [*args, "--import"]
     args.extend(["--fixed-fps", "60"])
     if name in SCRIPTS:
-        args.extend(["--script", f"../scripts/verify_{name}.gd"])
+        script = name.split("_")[0]
+        args.extend(["--script", f"../scripts/verify_{script}.gd"])
     save = "campaign" if name in ("chapter", "reopen") else name
+    if name == "ghost":
+        save = "reentry"
     args.extend(["--", f"--seed={SEED}", f"--save-path={work.as_posix()}/{save}.cfg"])
+    if name == "campaign_pair":
+        args.append("--pair")
     if name == "smoke":
         args.append("--smoke-test")
     elif name in SUITES:
@@ -138,7 +151,7 @@ def play(godot, work, out):
         ROOT / "game", work / "game", ignore=shutil.ignore_patterns(".godot", "builds")
     )
     (work / "scripts").mkdir()
-    for name in SCRIPTS:
+    for name in sorted({run.split("_")[0] for run in SCRIPTS}):
         shutil.copyfile(
             ROOT / f"scripts/verify_{name}.gd", work / f"scripts/verify_{name}.gd"
         )
@@ -158,10 +171,13 @@ def play(godot, work, out):
         env[key] = str(profile)
     (out / "chapter").mkdir()
     results = {}
-    for name in ("import", "smoke", *SCRIPTS, *SUITES):
+    for name in ("import", "smoke", *SUITES, *SCRIPTS):
         if name == "reopen" and not results["chapter"]["passed"]:
             results[name] = {"passed": False, "skipped": "Chapter failed"}
             continue
+        if name == "delivery" and (work / "campaign.cfg").is_file():
+            # Packaged checks cover an empty profile. Also run with a real checkpoint.
+            shutil.copyfile(work / "campaign.cfg", work / "delivery.cfg")
         log = out / f"{name}.log"
         result = results[name] = {"passed": False, "log": log.name}
         start = time.monotonic()

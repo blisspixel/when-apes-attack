@@ -103,9 +103,7 @@ func _dash() -> void:
 
 func _run() -> void:
 	_data = root.get_node("GameData")
-	var path := ProjectSettings.globalize_path(_data.save_path).simplify_path()
-	var live := ProjectSettings.globalize_path(_data.SAVE_PATH).simplify_path()
-	if _data.save_path.begins_with("user://") or path.nocasecmp_to(live) == 0:
+	if _data.is_player_save():
 		printerr("[SILVERBACK] Supply a scratch --save-path")
 		quit(2)
 		return

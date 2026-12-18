@@ -13,10 +13,13 @@ var _room: Relay
 
 
 func run(main: Node) -> void:
+	_check_audio()
 	GameData.score = 9841
 	GameData.owned_upgrades["twin_jet"] = true
 	GameData.grant_weapon("shotgun", 21)
 	GameData.select_weapon("shotgun")
+	var path := GameData.save_path
+	var digest := FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""
 	var before := GameData.snapshot_persisted_campaign_state()
 	var progress := GameData.snapshot_modern_campaign_progress()
 	SeatInput.assign_seat_device(0, PAD_ONE, true)
@@ -36,9 +39,65 @@ func run(main: Node) -> void:
 		await _coop_route(main)
 		main.call("_show_menu")
 		await _steps(3)
+		await _comparison(main)
+		var after := FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""
+		_check("no campaign bytes changed or created", digest == after)
 		_check("campaign untouched", GameData.snapshot_persisted_campaign_state() == before
 			and GameData.snapshot_modern_campaign_progress() == progress)
 	_finish()
+
+
+func _check_audio() -> void:
+	var old := AudioEngine._deluxe_sfx
+	var style := GameData.audio_pack
+	var volume := GameData.sfx_volume
+	GameData.audio_pack = "deluxe"
+	GameData.sfx_volume = 1.0
+	AudioEngine._deluxe_sfx = {}
+	var waveforms := {}
+	for key in ["punch", "banana_parry", "unlock", "near_miss", "stamp"]:
+		AudioEngine.play_synth(key)
+		var stream := AudioEngine._sfx_pool[AudioEngine._sfx_idx - 1].stream
+		if stream is AudioStreamWAV and stream.get_length() > 0:
+			waveforms[hash(stream.data)] = true
+	_check("five distinct fallback cues", waveforms.size() == 5)
+	AudioEngine._deluxe_sfx = {"unlock": AudioEngine._synth_cache.stamp}
+	AudioEngine.play_synth("unlock")
+	var custom := AudioEngine._sfx_pool[AudioEngine._sfx_idx - 1].stream
+	AudioEngine.play_synth("banana_parry")
+	var fallback := AudioEngine._sfx_pool[AudioEngine._sfx_idx - 1].stream
+	_check("partial pack", custom == AudioEngine._synth_cache.stamp
+		and fallback == AudioEngine._synth_cache.banana_parry)
+	GameData.audio_pack = "classic_2000"
+	AudioEngine.play_synth("unlock")
+	var classic := AudioEngine._sfx_pool[AudioEngine._sfx_idx - 1].stream
+	_check("sound style bypasses pack", classic == AudioEngine._synth_cache.unlock)
+	GameData.audio_pack = style
+	GameData.sfx_volume = volume
+	AudioEngine._deluxe_sfx = old
+
+
+func _comparison(main: Node) -> void:
+	for trial in [Relay.Trial.SWITCH, Relay.Trial.OPEN]:
+		main.call("_start_special_delivery", false, trial)
+		_room = main.get("_active_scene")
+		await _steps(45)
+		_check("trial start %d" % trial, _room.elapsed == 0 and _room.trial == trial)
+		if trial == Relay.Trial.OPEN:
+			for leg in 3:
+				var direction := "move_left" if leg == 1 else "move_right"
+				Input.action_press(direction)
+				for tick in 210:
+					if _room.delivered > leg:
+						break
+					await _steps(1)
+				Input.action_release(direction)
+				_check("open crossing %d" % leg, _room.powered and _room.delivered == leg + 1)
+			_check("no score in trial", _room.best_score == 0 and _room.charges == 0)
+		else:
+			_check("switch starts closed", _room.shutter_closed() and not _room.powered)
+		main.call("_show_menu")
+		await _steps(3)
 
 
 func _launch_with_pad(main: Node) -> void:
@@ -48,6 +107,7 @@ func _launch_with_pad(main: Node) -> void:
 			break
 		_tap(PAD_ONE, JOY_BUTTON_DPAD_DOWN)
 		await _steps(2)
+	_check("offline lookout bundled", FileAccess.file_exists("res://lookout.html"))
 	_check("arcade menu reachable", get_viewport().gui_get_focus_owner() == main.get("_modes_btn"))
 	_tap(PAD_ONE, JOY_BUTTON_A)
 	await _steps(4)

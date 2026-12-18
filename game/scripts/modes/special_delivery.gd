@@ -5,6 +5,7 @@ extends Node2D
 signal return_to_menu
 
 enum State { RUNNING, PAUSED, DELIVERED }
+enum Trial { NORMAL, SWITCH, OPEN }
 
 const Actions := preload("res://scripts/ui/arcade_actions.gd")
 const Rider = preload("res://scripts/entities/player.gd")
@@ -33,6 +34,8 @@ var charges := 0
 var spills := 0
 var elapsed := 0.0
 var clock := 0.0
+
+var trial := Trial.NORMAL
 var best_score := 0
 var state := State.RUNNING
 var _actions: Actions
@@ -125,9 +128,11 @@ func _platform(bounds: Rect2, one_way := false) -> StaticBody2D:
 
 
 func _reset_machine() -> void:
-	powered = false
+	powered = trial == Trial.OPEN
 	powered_by = -1
-	_belt.collision_layer = 0
+	_belt.collision_layer = int(powered)
+	if powered:
+		_gate.collision_layer = 0
 	_next_toss = clock + 0.25
 	if is_instance_valid(battery):
 		battery.queue_free()
@@ -170,7 +175,7 @@ func _physics_process(delta: float) -> void:
 	if state != State.RUNNING:
 		return
 	clock += delta
-	if elapsed > 0 or carrier or powered:
+	if elapsed > 0 or carrier or (powered and trial != Trial.OPEN):
 		elapsed += delta
 	_update_machine()
 	for rider in riders:
@@ -208,9 +213,10 @@ func _deliver() -> void:
 	delivered += 1
 	Juice.spawn_burst(_world, dispatch, Plant.GOLD, 24)
 	Juice.rumble_all(0.22, 0.35, 0.16)
-	AudioEngine.play_synth("unlock", 1.1, 1.3)
+	AudioEngine.play_synth("stamp", 1.0, 1.0)
 	if delivered == LOADS:
-		best_score = maxi(best_score, score())
+		if trial == Trial.NORMAL:
+			best_score = maxi(best_score, score())
 		_set_state(State.DELIVERED)
 		return
 	# Either rider can claim the return parcel at the edge of the loading dock.

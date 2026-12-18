@@ -245,6 +245,7 @@ func run(main_node: Node) -> void:
 	var resumed_returned := false
 	if reached_continue:
 		await _tap_key(KEY_ENTER)
+		await _tap_key(KEY_ENTER)
 		await _step_process(6)
 		var g2: Node = main_node.get("_active_scene")
 		var h2: Node = g2.get("_hud") if g2 != null else null
@@ -284,10 +285,17 @@ func run(main_node: Node) -> void:
 		]
 	)
 
+	await _verify_together(main_node)
+
 	# 7. Missing, corrupt-syntax, and malformed-value save recovery checks (isolated scratch files)
 	var scratch_base := save_path.get_base_dir()
 	if scratch_base == "":
 		scratch_base = "."
+	scratch_base = scratch_base.path_join(Crypto.new().generate_random_bytes(16).hex_encode())
+	if DirAccess.make_dir_absolute(scratch_base) != OK:
+		printerr("Could not reserve a private verifier directory.")
+		get_tree().quit(1)
+		return
 	var missing_path := scratch_base.path_join("_reopen_probe_missing.cfg")
 	var corrupt_path := scratch_base.path_join("_reopen_probe_corrupt.cfg")
 	var malformed_path := scratch_base.path_join("_reopen_probe_malformed.cfg")
@@ -322,6 +330,7 @@ func run(main_node: Node) -> void:
 
 	_remove_file_if_exists(corrupt_path)
 	_remove_file_if_exists(malformed_path)
+	DirAccess.remove_absolute(scratch_base)
 
 	var malformed_cp: Dictionary = malformed_res.get("campaign_checkpoint", {})
 	var sanitized_fields: Array = malformed_res.get("sanitized_fields", [])
@@ -403,6 +412,37 @@ func _finish(
 	else:
 		print("[REOPEN-VERIFY] FAILED (%d/%d passed, %d failed) in %.2fs!" % [passed_count, total, _failed, elapsed_sec])
 		get_tree().quit(1)
+
+
+func _verify_together(main: Node) -> void:
+	var cp := GameData.campaign_checkpoint.duplicate(true)
+	await _tap_key(KEY_ENTER)
+	await _tap_key(KEY_DOWN)
+	await _tap_key(KEY_ENTER)
+	await _step_process(5)
+	var game: Node = main.get("_active_scene")
+	var ok := GameData.coop_mode and game != null and game.get("_player2") != null
+	if ok:
+		var first: Node2D = game.get("_player")
+		var second: Node2D = game.get("_player2")
+		var starts := Vector2(first.position.x, second.position.x)
+		_set_key(KEY_D, true)
+		_set_key(KEY_L, true)
+		_set_key(KEY_I, true)
+		await _step_physics(44)
+		var hud: Node = game.get("_hud")
+		var fuel: ProgressBar = hud.get("_partner_jet")
+		var first_fuel: ProgressBar = hud.get("_jet_bar")
+		var second_hp: ProgressBar = hud.get("_partner_hp")
+		_record("independent_gauges", fuel.value < first_fuel.value
+			and second_hp.value == GameData.p2_health, "P2 hover drains only P2's gauge.")
+		_release_all_keys()
+		ok = first.position.x > starts.x and second.position.x > starts.y
+		ok = ok and GameData.score == cp.score and GameData.stage_index == cp.stage_index
+		ok = ok and GameData.campaign_checkpoint == cp
+		var back := await _pause_and_return_to_menu(main, game.get("_hud"))
+		ok = ok and back
+	_record("reopen_together", ok, "Both seats move and pause from the same Act 2 checkpoint.")
 
 
 func _focus_control_by_down(target_name: String, max_steps: int) -> bool:

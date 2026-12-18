@@ -7,6 +7,7 @@ signal return_to_menu
 
 enum State { READY, RACING, PAUSED, FINISHED }
 
+const Ghost := preload("res://scripts/modes/trial_ghost.gd")
 const Actions := preload("res://scripts/ui/arcade_actions.gd")
 const INK := Color("#101331")
 const GOLD := Color("#ffdf51")
@@ -31,6 +32,8 @@ var impact := 0.0
 var rings := 0
 var crashes := 0
 var best_time := 0.0
+var ghost: Ghost
+var saved := true
 
 var _hud := Node2D.new()
 var _font := ThemeDB.fallback_font
@@ -48,6 +51,9 @@ var _splits: Array[float] = []
 
 
 func _ready() -> void:
+	var path := "" if GameData._should_skip_disk_save() else GameData.save_path + ".ghost"
+	ghost = Ghost.new(path)
+	best_time = float(ghost.frames.size()) / Engine.physics_ticks_per_second
 	_was_coop = GameData.coop_mode
 	GameData.coop_mode = false
 	SeatInput.register_gameplay_owner(self)
@@ -100,7 +106,15 @@ func _course() -> void:
 	gates.append({"z": track_length, "x": 0.0, "kind": "finish"})
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
+		ghost.visible = not ghost.visible
+		get_viewport().set_input_as_handled()
+
+
 func _restart() -> void:
+	if ghost:
+		ghost.attempt.clear()
 	clock = 0
 	distance = 0
 	speed = 0
@@ -154,6 +168,8 @@ func _advance(delta: float, turn: float, jump: bool, brake: bool) -> void:
 	lean = move_toward(lean, turn, delta * (11 if turn else 15))
 	rider_x = clampf(rider_x + lean * delta * (1.9 if lift else 2.3), -0.95, 0.95)
 	distance = minf(track_length, distance + speed * delta)
+	if ghost:
+		ghost.record(distance, rider_x, lift)
 	while _next < gates.size() and distance >= float(gates[_next].z):
 		_cross(gates[_next])
 		_next += 1
@@ -193,6 +209,8 @@ func _cross(gate: Dictionary) -> void:
 		"finish":
 			if not best_time or clock < best_time:
 				best_time = clock
+				if ghost:
+					saved = ghost.promote()
 			_set_state(State.FINISHED)
 			AudioEngine.play_synth("unlock")
 
@@ -249,11 +267,17 @@ func _overlay() -> void:
 	var help := "A / D   Steer          Space   Hop          S   Brake          Esc   Pause"
 	if GameData.using_gamepad:
 		help = "Left stick   Steer          A   Hop          B   Brake          Start   Pause"
+	if best_time and not GameData.using_gamepad:
+		help += "          G   Ghost " + ("on" if ghost.visible else "off")
 	_label(480, 525, help, 16)
 	if state == State.READY:
 		_hud.draw_rect(Rect2(183, 105, 594, 135), INK)
 		_label(480, 146, "LAST POST TO THE CITY", 28, GOLD)
-		_label(480, 179, "Beat 42 s. Chain gold rings and ride the blue arrows.", 18)
+		var hint := "Beat 42 s. Chain gold rings and ride the blue arrows."
+		if best_time:
+			var status := "on" if ghost.visible else "off"
+			hint = "Personal best   %05.2f s     /     Ghost %s" % [best_time, status]
+		_label(480, 179, hint, 18)
 		var start := "A" if GameData.using_gamepad else "Space"
 		_label(480, 216, "%s   /   Start the time trial" % start, 20, ICE)
 	elif state == State.RACING and clock < _notice_until:
@@ -275,6 +299,8 @@ func _result() -> void:
 		title = "EXPRESS MAIL" if clock < TARGET else "DELIVERED"
 	_label(480, 180, title, 29, GOLD)
 	var best := "Best   %05.2f s" % best_time if best_time else "Target   42 s"
+	if not saved:
+		best += "   (session only)"
 	_label(480, 218, "%05.2f s      /      %s" % [clock, best], 22)
 	_label(480, 250, "%d rings      /      %d bumps" % [rings, crashes], 17, ICE)
 	_label(480, 352, "Left / Right     Select with A or Enter", 15)

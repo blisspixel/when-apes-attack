@@ -111,6 +111,7 @@ func _compare_runs() -> void:
 	if not await _drive(false, passive):
 		return
 	var first_best := _race.best_time
+	_check("first ghost complete", _race.ghost.frames.size() == roundi(_race.clock * 60))
 	_check("coasting hits a crate", _race.crashes >= passive.min_bumps)
 	_check("coasting collects a ring", _race.rings >= passive.min_rings)
 	_check("coasting misses express", _race.clock >= passive.min_seconds)
@@ -126,6 +127,7 @@ func _compare_runs() -> void:
 	_check("avoid more collisions", _race.crashes <= active.max_bumps)
 	_check("beat passive time", _race.clock < first_best)
 	_check("earn express", _race.clock < active.under_seconds)
+	_check("faster ghost replaces first", _race.ghost.frames.size() == roundi(_race.clock * 60))
 	_check("faster time recorded", is_equal_approx(_race.best_time, _race.clock))
 	_tap(JOY_BUTTON_DPAD_DOWN)
 	_tap(JOY_BUTTON_A)

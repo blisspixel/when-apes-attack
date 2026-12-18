@@ -101,7 +101,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_flash_timer = maxf(0.0, _flash_timer - delta)
 	_stun_timer = maxf(0.0, _stun_timer - delta)
-	_shader_mat.set_shader_parameter("flash_amount", 1.0 if _flash_timer > 0.0 else 0.0)
+	var flashing := GameData.hit_flash and _flash_timer > 0.0
+	_shader_mat.set_shader_parameter("flash_amount", 1.0 if flashing else 0.0)
 
 	var player: Node2D = null
 	var best_d := 99999.0

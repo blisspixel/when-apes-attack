@@ -222,7 +222,8 @@ func _draw() -> void:
 	if GameData.coop_mode:
 		var tag := "P1" if player_id == 0 else "P2"
 		var col := Color(1.0, 0.9, 0.2) if player_id == 0 else Color(0.0, 0.96, 1.0)
-		draw_string(fnt, Vector2(-10, -44), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+		draw_rect(Rect2(-16, -61, 32, 21), Color("10142bf2"))
+		draw_string(fnt, Vector2(-16, -45), tag, HORIZONTAL_ALIGNMENT_CENTER, 32, 14, col)
 	if is_downed:
 		var prog := clampf(_revive_progress / 1.4, 0.0, 1.0)
 		draw_arc(Vector2.ZERO, 44.0, 0.0, TAU, 32, Color(1.0, 0.25, 0.3, 0.75), 3.0)
@@ -408,16 +409,13 @@ func _update_aim_and_fire(inp: Dictionary) -> void:
 	var pad_fire := bool(inp["fire_held"])
 	if player_id == 1:
 		var fire2 := false
-		if r_stick.length() > 0.35:
+		if r_stick != Vector2.ZERO:
 			aim_dir = r_stick.normalized()
 			if absf(aim_dir.x) > 0.12:
 				facing = signf(aim_dir.x)
 			fire2 = true
 		elif pad_fire or bool(inp["kb_fire"]):
-			if r_stick.length() > 0.2:
-				aim_dir = r_stick.normalized()
-			else:
-				aim_dir = Vector2(facing, 0.0)
+			aim_dir = Vector2(facing, 0.0)
 			fire2 = true
 		else:
 			aim_dir = Vector2(facing, 0.0)
@@ -435,7 +433,7 @@ func _update_aim_and_fire(inp: Dictionary) -> void:
 	var wants_fire := false
 	var apply_assist := false
 
-	if r_stick.length() > 0.35:
+	if r_stick != Vector2.ZERO:
 		_using_mouse_aim = false
 		aim_dir = r_stick.normalized()
 		if absf(aim_dir.x) > 0.12:
@@ -444,10 +442,7 @@ func _update_aim_and_fire(inp: Dictionary) -> void:
 		apply_assist = true
 	elif pad_fire:
 		_using_mouse_aim = false
-		if r_stick.length() > 0.2:
-			aim_dir = r_stick.normalized()
-		else:
-			aim_dir = Vector2(facing, 0.0)
+		aim_dir = Vector2(facing, 0.0)
 		wants_fire = true
 		apply_assist = true
 	elif k_aim.length_squared() > 0.1:
@@ -716,8 +711,11 @@ func _update_visuals(delta: float, move_x: float) -> void:
 	_jet_particles.emitting = is_jetpacking or is_dashing
 
 	# Hit flash & invulnerability blink
-	_shader_mat.set_shader_parameter("flash_amount", 1.0 if _flash_timer > 0.0 else 0.0)
-	if _invuln_timer > 0.0 and not is_dashing:
+	var flashing := GameData.hit_flash and _flash_timer > 0.0
+	_shader_mat.set_shader_parameter("flash_amount", 1.0 if flashing else 0.0)
+	if not GameData.hit_flash and _invuln_timer > 0.0:
+		_sprite.modulate.a = 0.72
+	elif _invuln_timer > 0.0 and not is_dashing:
 		_sprite.modulate.a = 0.45 if int(_invuln_timer * 20.0) % 2 == 0 else 1.0
 	else:
 		_sprite.modulate.a = 1.0

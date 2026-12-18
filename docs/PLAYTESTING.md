@@ -4,29 +4,42 @@ Run from the repository root with Python 3.11+ and Godot 4.7.2. No network or ac
 
 ```sh
 python scripts/playthrough.py --godot godot
-python -m unittest scripts.test_playthrough
+python -m unittest discover -s scripts
+node --test scripts/test_lookout.cjs
 ```
 
 On Windows use the full path to the Godot console executable or `--godot godot_console` if it is on PATH. Supply `--out builds/review-01` to select an empty destination. A nonempty destination is rejected. The default creates its own directory under `builds/`.
 
-The runner imports a temporary project, redirects the user profile, gives each test a scratch save, runs at 60 fixed frames per second and removes the temporary project. Only chapter and reopen share a save. A missing marker, engine error, timeout or invalid receipt fails the run. Inspect `report.json`, the per-suite logs, `chapter/chapter_replay.json` and `reentry_receipt.json`. The command outputs a nonzero status on failure.
+The runner imports a temporary project, redirects the user profile, gives each test a scratch save, runs at 60 fixed frames per second and removes the temporary project. Chapter and reopen share a save. Delivery receives a copy of that checkpoint, while package checks start with an empty profile. The ghost test reopens the separate time-trial record in another process. A missing marker, engine error, timeout or invalid receipt fails the run. Inspect `report.json`, the per-suite logs, `chapter/chapter_replay.json` and `reentry_receipt.json`. The command outputs a nonzero status on failure.
 
 ## What the source checks do
 
 | Run | Checks | Evidence and limits |
 | --- | ---: | --- |
 | Smoke | Separate | Starts all six acts and exercises the boss, local co-op, secret and camp scene. No later-act completion claim. |
-| Original | 27 | Titles, inputs, early level progression, death, restart and isolation. Source comparison still matters. |
+| Original | 30 | Titles, inputs, early level progression, death, restart, isolation and the three camp sound selections at original pitch. Source comparison still matters. |
 | Silverback | 8 | A controlled encounter with a real return and second rider's wheelie. Also tests timeout and normal damage. |
-| Menu | 62 | Keyboard and pointer navigation, practice retry and return, confirmation, settings, backup recovery, driver select, item counters, benchmark route and timing math. Fixtures trigger practice clear and the forest shop. Continue reopens on the road and a complete race reaches Act 3. |
+| Menu | 80 | Keyboard and pointer navigation, practice retry and return, confirmation, settings, backup recovery, driver select, item counters, benchmark route and timing math. Fixtures trigger practice clear and the forest shop. Continue reopens on the road and a complete race reaches Act 3. |
 | Chapter | 19 | A failed gate attempt, actual Act 1 progression, shop, save, Original visit and return from Act 1 practice with the same save bytes. Captures the input sequence. |
-| Reopen | 7 | A separate process checks the save, Continue focus, unlocked stages and Original isolation. |
+| Reopen | 9 | A separate process checks the save, Continue focus, solo and paired movement, independent fuel, unlocked stages and Original isolation. |
 | Co-op | 38 | Both controller seats, an unrelated pad, pause, replacement, one-pad choice and keyboard. |
-| Special Delivery | 38 | Two routes, power, assisted delivery, credit, a spill, retry and reconnection. |
+| Special Delivery | 50 | Two routes, assisted delivery, credits, a spill, retry, reconnection, both belt trials, save bytes, offline page inclusion and sound fallbacks. |
 | Last Tree Cup | 34 | A full solo win with a lob, drive and hover. Two-pad rally and controlled landings for scoring, rebound and rematch. |
-| Canopy Rally | 35 | Two complete time trials followed by a two-player race with a simulated controller and keyboard, a parcel, independent inputs, pause, rematch and unchanged save. |
+| Canopy Rally | 37 | Two complete time trials followed by a two-player race with a simulated controller and keyboard, a parcel, independent inputs, pause, rematch and unchanged save. |
+| Ghost | 13 | Read back a complete personal run. Reject older rules, invalid samples, partial records and a missing finish. |
+| Truck chase | 19 | Finish solo on the low road and together on the belt. Test a spill, a missed ring, normal damage, a wheelie steal, a late partner and retry. |
+| Solo campaign | 15 | Start fresh. Reach each shop, finish the kart race, destroy all three cores, clear the bosses and return to the title from victory. |
+| Paired campaign | 16 | Play the same campaign with two simulated pads and require a finish for both drivers. |
 
-There are **268 assertions** in the source run. Native packages run the smoke check and the last six suites, **171 assertions**, plus missing-data and archive checks. In a temporary instrumented copy, the source tests executed 1,330 of 1,393 changed GDScript statement lines in game code (95.5%). This measure excludes verifier code, unchanged lines and branch coverage. The Python runner reached 98% line coverage in its unit tests.
+The source runner checks **368 assertions** plus smoke. Native packages exercise smoke, chapter, reopen, co-op, relay, Cup and rally for **187 assertions**, plus missing-data and archive checks. The campaign scripts read scene positions to drive simulated sticks. They never change health, spawn enemies or force objectives. The shop check takes the default next-act choice. The shorter chapter and reopen tests cover a purchase and a cross-process restart.
+
+The ten Node tests use synthetic frames and mocked media streams for Lookout 3D. They run without permission prompts. To check the camera on a desktop, record browser and OS, test denial, tracking in uneven light, recentering, unplug, tab change and camera release at time out. Keep the hardware report separate from simulated results. No video is needed in a test report.
+
+### Field trials
+
+In Arcade, select **Field trials**. Alternate the order of **Switch belt** and **Open belt** between participants. Both hide points and leave the low path available. Give no tips before the first attempt. Record intentional returns, jobs, retries and which rider recovered a missed pickup. Use **Sound check** to compare the five hidden calls.
+
+Try **Truck chase** without coaching. In a second run, compare the lower path and the powered canopy. Check whether the group can explain the red ring, anticipate a falling crate, help a second rider board and answer Dot. This prototype deliberately writes no checkpoint. A boss checkpoint and a longer route await the opening comparison.
 
 ### Benchmark checks
 

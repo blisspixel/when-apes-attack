@@ -138,6 +138,24 @@ func _movement() -> void:
 	_check(_museum._monkeys.filter(active).size() == 1, "First spawn on tick 25")
 
 
+func _camp_audio(expected: String) -> bool:
+	var audio = root.get_node("AudioEngine")
+	if audio._current_track != "none":
+		return false
+	var heard := false
+	for player in audio._sfx_pool:
+		if player.stream == null:
+			continue
+		if player.pitch_scale != 1.0:
+			return false
+		var key = audio._wavs.find_key(player.stream)
+		if key not in ["pistolshot", "herohit", "monkeydie"]:
+			return false
+		if key == expected:
+			heard = true
+	return heard
+
+
 func _play_to_replay() -> void:
 	for code in ARROWS:
 		_key(code, true)
@@ -146,6 +164,7 @@ func _play_to_replay() -> void:
 		_museum._bullets.size() == 3 and _museum._bullet_count == 1,
 		"Four simultaneous arrows wrap the three slots"
 	)
+	_check(_camp_audio("pistolshot"), "Camp shot at original pitch without music")
 	_key(KEY_UP, false)
 	_key(KEY_DOWN, false)
 	for _i in range(5400):
@@ -155,11 +174,13 @@ func _play_to_replay() -> void:
 	_key(KEY_LEFT, false)
 	_key(KEY_RIGHT, false)
 	_check(_museum._level == 2 and _museum._kills == 10, "Level 2 after ten kills")
+	_check(_camp_audio("monkeydie"), "Camp defeat recording")
 	for _i in range(30000):
 		if _museum.get_museum_mode() != Mode.PLAY:
 			break
 		await process_frame
 	_check(_museum.get_museum_mode() == Mode.GAME_OVER and _museum._lives == 0, "Game over")
+	_check(_camp_audio("herohit"), "Camp impact and no healing cue")
 	for _i in range(125):
 		if _museum.get_museum_mode() == Mode.MENU:
 			break
@@ -203,9 +224,8 @@ func _check_secret(before: Dictionary) -> void:
 func _run() -> void:
 	_data = root.get_node("GameData")
 	var path: String = ProjectSettings.globalize_path(_data.save_path).simplify_path()
-	var live := ProjectSettings.globalize_path(_data.SAVE_PATH).simplify_path()
 	if (
-		path.nocasecmp_to(live) == 0 or _data.save_path.begins_with("user://")
+		_data.is_player_save()
 		or not _data.deterministic_seed_enabled or _data.deterministic_seed != 20000728
 	):
 		printerr("[ORIGINAL-VERIFY] Supply --seed=20000728 and an isolated --save-path")

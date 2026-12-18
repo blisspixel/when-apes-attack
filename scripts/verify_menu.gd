@@ -190,6 +190,8 @@ func _options() -> void:
 		"hitstop_enabled",
 		"aim_assist",
 		"rumble_enabled",
+		"stick_profile",
+		"hit_flash",
 		"music_volume",
 		"sfx_volume",
 		"audio_pack"
@@ -209,6 +211,8 @@ func _options() -> void:
 			and save.campaign_checkpoint.is_empty()
 			and save.music_volume == 1.0
 			and save.sfx_volume == 0
+			and not save.hit_flash
+			and save.stick_profile == 2
 			and not save.crt_enabled
 		),
 		"Settings persist without a campaign"
@@ -288,7 +292,7 @@ func _story_rally() -> void:
 	await _press([KEY_ESCAPE, KEY_LEFT, KEY_ENTER])
 	_check(_focused("ContinueCampaignBtn"), "Title from road pause")
 	_data._load_save()
-	await _press([KEY_ENTER])
+	await _press([KEY_ENTER, KEY_ENTER])
 	race = _main._active_scene
 	if not race or not race.has_method("place"):
 		_check(false, "Continue goes to road")
@@ -363,6 +367,66 @@ func _solo_rally() -> void:
 	await _press([KEY_ESCAPE])
 
 
+func _extras() -> void:
+	await _choose("ModeSelectBtn")
+	await _choose("LookoutBtn")
+	_check(_focused("LaunchBtn"), "Browser choice before camera")
+	var page: String = _main.Field.local_page()
+	_check(
+		(
+			not page.is_empty()
+			and FileAccess.get_sha256(page) == FileAccess.get_sha256("res://lookout.html")
+		),
+		"Exact offline page"
+	)
+	await _press([KEY_ESCAPE, KEY_RIGHT, KEY_ENTER])
+	_check(_focused("ChaseSolo"), "Field trials")
+	await _choose("CueBtn")
+	for i in 5:
+		await _press([KEY_ENTER, KEY_DOWN])
+	await _press([KEY_ENTER])
+	_check(_focused("BlindBtn") and root.gui_get_focus_owner().text == "Reveal names", "Blind cues")
+	await _press([KEY_ENTER, KEY_ESCAPE])
+	await _choose("Relay2Solo")
+	var room = _main._active_scene
+	_check(room != null and room.powered, "Trial menu opens powered relay")
+	await _press([KEY_ESCAPE, KEY_LEFT, KEY_ENTER])
+	_check(_focused("TrialsBtn"), "Return to trials")
+	await _press([KEY_ESCAPE])
+
+
+func _guard() -> void:
+	var guard = _data.Guard
+	var profile := ProjectSettings.globalize_path("user://")
+	for file in ["user://file", profile + "sub/../a.bak", profile.to_upper() + "file.tmp"]:
+		_check(guard.profile(file), "Recognize player file")
+		_check(not guard.safe_outputs(["--receipt-out=" + file], _path), "Refuse profile output")
+	_check(not guard.safe_outputs(["--reopen-out", _path + ".bak"], _path), "Protect backup")
+	var scratch := FileAccess.create_temp(FileAccess.READ_WRITE, "check", "cfg")
+	var raw := "[settings]\ncrt_enabled=[]\n[stats]\nhigh_score=nan\n"
+	raw += "[campaign_checkpoint]\nscore=[1]\nbananas=false\nlives=inf\n"
+	scratch.store_string(raw)
+	scratch.flush()
+	var result: Dictionary = _data.parse_save_from_path(scratch.get_path_absolute())
+	_check(
+		(
+			result.status == "ok"
+			and result.high_score == 0
+			and result.crt_enabled
+			and result.campaign_checkpoint.lives == 3
+			and result.sanitized_fields.size() == 5
+		),
+		"Invalid primitive fields"
+	)
+	_check(not guard.valid_ini("[stats]\nkey=Resource(123)"), "Reject resource syntax")
+	scratch.resize(guard.LIMIT + 1)
+	scratch.flush()
+	_check(
+		_data.parse_save_from_path(scratch.get_path_absolute()).status == "corrupt_size",
+		"Bound save bytes"
+	)
+
+
 func _run() -> void:
 	_data = root.get_node("GameData")
 	_path = ProjectSettings.globalize_path(_data.save_path)
@@ -379,6 +443,9 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(_focused("CampaignStartBtn"), "Fresh title focuses Campaign")
+	_guard()
+	await _extras()
+	_main._show_menu()
 	await _practice()
 	await _solo_rally()
 	await _benchmark()

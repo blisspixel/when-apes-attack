@@ -25,7 +25,7 @@ class PlaythroughTest(unittest.TestCase):
         (self.root / "game/.godot").mkdir(parents=True)
         (self.root / "game/project.godot").touch()
         (self.root / "scripts").mkdir()
-        for name in playthrough.SCRIPTS:
+        for name in {run.split("_")[0] for run in playthrough.SCRIPTS}:
             (self.root / f"scripts/verify_{name}.gd").touch()
         self.enterContext(patch.object(playthrough, "ROOT", self.root))
         self.runner = self.enterContext(
@@ -60,7 +60,9 @@ class PlaythroughTest(unittest.TestCase):
             text = "".join(f"[SMOKE] Stage {n} OK: Jungle\n" for n in range(1, 7))
             text += "[SMOKE] ALL SYSTEMS GREEN!"
         elif name in playthrough.SCRIPTS:
-            self.assertIn(f"../scripts/verify_{name}.gd", command)
+            script = name.split("_")[0]
+            self.assertIn(f"../scripts/verify_{script}.gd", command)
+            self.assertEqual("--pair" in command, name == "campaign_pair")
             tag = playthrough.SCRIPTS[name]
             text = f"[{tag}] PASS test\n[{tag}] ALL CHECKS PASSED"
         else:
@@ -108,11 +110,12 @@ class PlaythroughTest(unittest.TestCase):
     def test_complete_and_isolated(self):
         self.assertEqual(playthrough.main(self.args), 0)
         self.assertFalse(self.work.exists())
-        self.assertEqual(self.runner.call_count, 11)
-        self.assertEqual(len(set(self.saves.values())), 9)
+        self.assertEqual(self.runner.call_count, 15)
+        self.assertEqual(len(set(self.saves.values())), 12)
         report = json.loads((self.out / "report.json").read_text())
         self.assertTrue(report["passed"])
-        self.assertEqual(report["checks_passed"], 9)
+        self.assertEqual(report["checks_passed"], 13)
+        self.assertEqual(self.saves["ghost"], self.saves["reentry"])
         self.assertEqual(report["results"]["chapter"]["progression"]["score"], 42)
         self.assertEqual(report["results"]["cup"]["actions"], ["rally"])
         self.assertEqual(

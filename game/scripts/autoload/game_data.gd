@@ -10,6 +10,7 @@ signal andrew_mode_triggered
 signal settings_changed
 signal input_device_changed(is_gamepad: bool)
 
+const Guard := preload("res://scripts/autoload/save_guard.gd")
 const WEAPON_ORDER: Array[String] = ["pistol", "shotgun", "minigun", "lasergun"]
 
 const WEAPONS: Dictionary = {
@@ -372,6 +373,8 @@ const LORE_LOGS: Dictionary = {
 
 # Persistent / 2026+ QoL settings
 var crt_enabled: bool = true
+var hit_flash := true
+var stick_profile := 1
 var shake_intensity: float = 1.0 # 0.0, 0.5, 1.0
 var hitstop_enabled: bool = true
 var rumble_enabled: bool = true
@@ -765,12 +768,12 @@ func has_resumable_checkpoint() -> bool:
 	return int(campaign_checkpoint.get("stage_index", 0)) > 0
 
 
-func resume_campaign_checkpoint() -> int:
+func resume_campaign_checkpoint(together := false) -> int:
 	if campaign_checkpoint.is_empty():
 		reset_run(0, false, false)
 		return 0
 	var cp_stage := clampi(int(campaign_checkpoint.get("stage_index", 0)), 0, STAGES.size() - 1)
-	reset_run(cp_stage, false, false)
+	reset_run(cp_stage, false, together)
 	score = maxi(0, int(campaign_checkpoint.get("score", 0)))
 	bananas = maxi(0, int(campaign_checkpoint.get("bananas", 0)))
 	lives = maxi(1, int(campaign_checkpoint.get("lives", 3)))
@@ -864,9 +867,7 @@ func _is_valid_upgrade_id(uid: String) -> bool:
 
 
 func is_player_save() -> bool:
-	var live := ProjectSettings.globalize_path(SAVE_PATH).simplify_path()
-	var path := ProjectSettings.globalize_path(save_path).simplify_path()
-	return save_path.begins_with("user://") or path.nocasecmp_to(live) == 0
+	return Guard.profile(save_path)
 
 
 func _should_skip_disk_save() -> bool:
@@ -884,6 +885,8 @@ func parse_save_from_path(path: String) -> Dictionary:
 		"high_score": 0,
 		"best_combo": 0,
 		"crt_enabled": true,
+		"stick_profile": 1,
+		"hit_flash": true,
 		"shake_intensity": 1.0,
 		"hitstop_enabled": true,
 		"rumble_enabled": true,
@@ -904,12 +907,16 @@ func parse_save_from_path(path: String) -> Dictionary:
 	if f == null:
 		out["status"] = "unreadable"
 		return out
+	if f.get_length() > Guard.LIMIT:
+		f.close()
+		out["status"] = "corrupt_size"
+		return out
 	var raw_text := f.get_as_text()
 	f.close()
 	if raw_text.strip_edges() == "":
 		out["status"] = "corrupt_empty"
 		return out
-	if not _looks_like_config_ini(raw_text):
+	if not Guard.valid_ini(raw_text):
 		out["status"] = "corrupt_syntax"
 		return out
 
@@ -920,30 +927,36 @@ func parse_save_from_path(path: String) -> Dictionary:
 
 	var sanitized: Array[String] = out["sanitized_fields"]
 	var raw_hs = cfg.get_value("stats", "high_score", 0)
-	var hs_val := int(raw_hs) if (typeof(raw_hs) == TYPE_INT or typeof(raw_hs) == TYPE_FLOAT) else 0
-	if hs_val < 0 or (typeof(raw_hs) != TYPE_INT and typeof(raw_hs) != TYPE_FLOAT):
+	var hs_val := int(raw_hs) if Guard.number(raw_hs) else 0
+	if hs_val < 0 or not Guard.number(raw_hs):
 		sanitized.append("stats.high_score")
 		hs_val = maxi(0, hs_val)
 	out["high_score"] = hs_val
 
 	var raw_bc = cfg.get_value("stats", "best_combo", 0)
-	var bc_val := int(raw_bc) if (typeof(raw_bc) == TYPE_INT or typeof(raw_bc) == TYPE_FLOAT) else 0
-	if bc_val < 0 or (typeof(raw_bc) != TYPE_INT and typeof(raw_bc) != TYPE_FLOAT):
+	var bc_val := int(raw_bc) if Guard.number(raw_bc) else 0
+	if bc_val < 0 or not Guard.number(raw_bc):
 		sanitized.append("stats.best_combo")
 		bc_val = maxi(0, bc_val)
 	out["best_combo"] = bc_val
 
-	out["crt_enabled"] = bool(cfg.get_value("settings", "crt_enabled", true))
+	var profile: Variant = cfg.get_value("settings", "stick_profile", 1)
+	if profile is int and profile >= 0 and profile <= 2:
+		out["stick_profile"] = profile
+	else:
+		sanitized.append("settings.stick_profile")
+	for key in ["crt_enabled", "hitstop_enabled", "rumble_enabled", "aim_assist", "hit_flash"]:
+		var setting: Variant = cfg.get_value("settings", key, true)
+		if setting is bool:
+			out[key] = setting
+		else:
+			sanitized.append("settings." + key)
 	var raw_shake = cfg.get_value("settings", "shake_intensity", 1.0)
-	var shake_val := float(raw_shake) if (typeof(raw_shake) == TYPE_INT or typeof(raw_shake) == TYPE_FLOAT) else 1.0
-	if shake_val < 0.0 or shake_val > 1.0 or (typeof(raw_shake) != TYPE_INT and typeof(raw_shake) != TYPE_FLOAT):
+	var shake_val := float(raw_shake) if Guard.number(raw_shake) else 1.0
+	if shake_val < 0.0 or shake_val > 1.0 or not Guard.number(raw_shake):
 		sanitized.append("settings.shake_intensity")
 		shake_val = clampf(shake_val, 0.0, 1.0)
 	out["shake_intensity"] = shake_val
-
-	out["hitstop_enabled"] = bool(cfg.get_value("settings", "hitstop_enabled", true))
-	out["rumble_enabled"] = bool(cfg.get_value("settings", "rumble_enabled", true))
-	out["aim_assist"] = bool(cfg.get_value("settings", "aim_assist", true))
 
 	var pack_val := str(cfg.get_value("settings", "audio_pack", "deluxe"))
 	if pack_val != "deluxe" and pack_val != "classic_2000":
@@ -952,15 +965,15 @@ func parse_save_from_path(path: String) -> Dictionary:
 	out["audio_pack"] = pack_val
 
 	var raw_sfx = cfg.get_value("settings", "sfx_volume", 1.0)
-	var sfx_val := float(raw_sfx) if (typeof(raw_sfx) == TYPE_INT or typeof(raw_sfx) == TYPE_FLOAT) else 1.0
-	if sfx_val < 0.0 or sfx_val > 1.0 or (typeof(raw_sfx) != TYPE_INT and typeof(raw_sfx) != TYPE_FLOAT):
+	var sfx_val := float(raw_sfx) if Guard.number(raw_sfx) else 1.0
+	if sfx_val < 0.0 or sfx_val > 1.0 or not Guard.number(raw_sfx):
 		sanitized.append("settings.sfx_volume")
 		sfx_val = clampf(sfx_val, 0.0, 1.0)
 	out["sfx_volume"] = sfx_val
 
 	var raw_mus = cfg.get_value("settings", "music_volume", 0.8)
-	var mus_val := float(raw_mus) if (typeof(raw_mus) == TYPE_INT or typeof(raw_mus) == TYPE_FLOAT) else 0.8
-	if mus_val < 0.0 or mus_val > 1.0 or (typeof(raw_mus) != TYPE_INT and typeof(raw_mus) != TYPE_FLOAT):
+	var mus_val := float(raw_mus) if Guard.number(raw_mus) else 0.8
+	if mus_val < 0.0 or mus_val > 1.0 or not Guard.number(raw_mus):
 		sanitized.append("settings.music_volume")
 		mus_val = clampf(mus_val, 0.0, 1.0)
 	out["music_volume"] = mus_val
@@ -981,7 +994,7 @@ func parse_save_from_path(path: String) -> Dictionary:
 	var highest_val := 0
 	if cfg.has_section("campaign"):
 		var raw_high = cfg.get_value("campaign", "highest_unlocked_stage", 0)
-		if typeof(raw_high) == TYPE_INT or typeof(raw_high) == TYPE_FLOAT:
+		if Guard.number(raw_high):
 			var h_int := int(raw_high)
 			if h_int < 0 or h_int > max_stage_idx:
 				sanitized.append("campaign.highest_unlocked_stage")
@@ -991,7 +1004,7 @@ func parse_save_from_path(path: String) -> Dictionary:
 		var raw_cleared = cfg.get_value("campaign", "cleared_stages", [])
 		if raw_cleared is Array:
 			for c_idx in raw_cleared:
-				if typeof(c_idx) == TYPE_INT or typeof(c_idx) == TYPE_FLOAT:
+				if Guard.number(c_idx):
 					var ci := int(c_idx)
 					if ci >= 0 and ci <= max_stage_idx and not (ci in cleared_list):
 						cleared_list.append(ci)
@@ -1006,7 +1019,7 @@ func parse_save_from_path(path: String) -> Dictionary:
 	if cfg.has_section("campaign_checkpoint"):
 		var raw_cp_stage = cfg.get_value("campaign_checkpoint", "stage_index", 0)
 		var cp_stage := 0
-		if typeof(raw_cp_stage) == TYPE_INT or typeof(raw_cp_stage) == TYPE_FLOAT:
+		if Guard.number(raw_cp_stage):
 			var st_int := int(raw_cp_stage)
 			if st_int < 0 or st_int > max_stage_idx:
 				sanitized.append("campaign_checkpoint.stage_index")
@@ -1038,10 +1051,10 @@ func parse_save_from_path(path: String) -> Dictionary:
 			sanitized.append("campaign_checkpoint.upgrades")
 
 		var canonical_stage: Dictionary = STAGES[cp_stage]
-		var cp_score := maxi(0, int(cfg.get_value("campaign_checkpoint", "score", 0)))
-		var cp_bananas := maxi(0, int(cfg.get_value("campaign_checkpoint", "bananas", 0)))
-		var cp_lives := maxi(1, int(cfg.get_value("campaign_checkpoint", "lives", 3)))
-		var cp_kills := maxi(0, int(cfg.get_value("campaign_checkpoint", "total_kills", 0)))
+		var cp_score := Guard.counter(cfg, "score", sanitized)
+		var cp_bananas := Guard.counter(cfg, "bananas", sanitized)
+		var cp_lives := Guard.counter(cfg, "lives", sanitized)
+		var cp_kills := Guard.counter(cfg, "total_kills", sanitized)
 		out["campaign_checkpoint"] = {
 			"stage_index": cp_stage,
 			"stage_code": str(canonical_stage["code"]),
@@ -1053,7 +1066,8 @@ func parse_save_from_path(path: String) -> Dictionary:
 			"unlocked_weapons": cp_weapons,
 			"upgrades": cp_upgs,
 		}
-		if cp_stage == 1 and cfg.get_value("campaign_checkpoint", "on_road", false) == true:
+		var road: Variant = cfg.get_value("campaign_checkpoint", "on_road", false)
+		if cp_stage == 1 and road is bool and road:
 			_set_road_checkpoint(out.campaign_checkpoint)
 		# Backward compatibility with older saves that recorded a checkpoint without [campaign]
 		highest_val = maxi(highest_val, cp_stage)
@@ -1067,22 +1081,6 @@ func parse_save_from_path(path: String) -> Dictionary:
 	return out
 
 
-func _looks_like_config_ini(raw_text: String) -> bool:
-	var saw_section := false
-	for raw_line in raw_text.split("\n"):
-		var line := raw_line.strip_edges()
-		if line == "" or line.begins_with(";") or line.begins_with("#"):
-			continue
-		if line.begins_with("[") and line.ends_with("]") and line.length() >= 3:
-			saw_section = true
-			continue
-		if not saw_section:
-			return false
-		if line.find("=") <= 0:
-			return false
-	return saw_section
-
-
 func _save_data() -> void:
 	if _should_skip_disk_save():
 		return
@@ -1092,6 +1090,8 @@ func _save_data() -> void:
 	cfg.set_value("stats", "best_combo", best_combo)
 	cfg.set_value("stats", "discovered_lore", discovered_lore.keys())
 	cfg.set_value("settings", "crt_enabled", crt_enabled)
+	cfg.set_value("settings", "hit_flash", hit_flash)
+	cfg.set_value("settings", "stick_profile", stick_profile)
 	cfg.set_value("settings", "shake_intensity", shake_intensity)
 	cfg.set_value("settings", "hitstop_enabled", hitstop_enabled)
 	cfg.set_value("settings", "rumble_enabled", rumble_enabled)
@@ -1142,6 +1142,8 @@ func _load_save() -> void:
 	high_score = int(parsed["high_score"])
 	best_combo = int(parsed["best_combo"])
 	crt_enabled = bool(parsed["crt_enabled"])
+	hit_flash = parsed["hit_flash"]
+	stick_profile = parsed["stick_profile"]
 	shake_intensity = float(parsed["shake_intensity"])
 	hitstop_enabled = bool(parsed["hitstop_enabled"])
 	rumble_enabled = bool(parsed["rumble_enabled"])

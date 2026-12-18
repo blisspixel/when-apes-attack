@@ -1,20 +1,16 @@
 # Audio Direction & ElevenLabs Sound Effects Pipeline
 
-## 1. Dual Audio Philosophy
-*When Apes Attack* supports **two distinct soundscapes** so both nostalgia and 2026+ arcade punch shine:
+## Sound check
 
-1. **2000 Camp Museum Mode (Strictly Authentic):**
-   - The archive contains four WAV files. Original Mode plays `monkeydie.wav`, `pistolshot.wav` and `herohit.wav` without music or pitch variation. The 2000 program loaded `healthup.wav` but never triggered it. The modern game uses it for healing.
-2. **2026+ Deluxe Mode (Switchable in Settings → Audio Pack):**
-   - **`2026+ DELUXE` (Default):** Automatically uses high-impact custom SFX from `game/assets/sfx_deluxe/*.mp3` (generated via ElevenLabs Sound Generation API!) whenever present, falling back seamlessly to our layered procedural synth + original WAVs.
-   - **`2000 CLASSIC MIC`:** Plays the iconic July 2000 teenage mic screams (*"AAAH!"*, *"OWW!"*) and desk-mic gunshots right inside the 2026+ Deluxe campaign!
+Open **Arcade / Field trials / Sound check**. Try the throw, return, belt start, near miss and delivery stamp. Shuffle and hide the labels, identify each one, then reveal the names. Repeat with music, on small speakers and with sound muted in Special Delivery. Log any event the player cannot distinguish. The near miss falls in pitch and the delivery stamp has two short impacts.
 
----
+**Original Mode** plays `monkeydie.wav`, `pistolshot.wav` and `herohit.wav` at their recorded pitch without music. The modern game uses the fourth recording, `healthup.wav`, for healing.
 
-## 2. Generating High-Impact SFX with Your ElevenLabs Quota
-We included a zero-dependency Python generator script at `scripts/generate_elevenlabs_sfx.py` that calls `POST https://api.elevenlabs.io/v1/sound-generation` (`model_id: eleven_text_to_sound_v2`) to generate **13 bespoke arcade SFX** into `game/assets/sfx_deluxe/`.
+In **Settings / Sound style**, choose **Camp recordings** to bypass the optional pack. **Classic + synth** uses the built-in fallback when no pack is installed. **Deluxe** loads available cues from `game/assets/sfx_deluxe/` and falls back for individual missing cues.
 
-Generation is optional and uses paid quota. Audition the timing and mix first. See [the roadmap](ROADMAP.md) and [issue #1](https://github.com/blisspixel/when-apes-attack/issues/1).
+## Optional generation
+
+The Python helper requests up to 13 sounds from ElevenLabs. Generation consumes paid quota. Audition the mix first. See [the roadmap](ROADMAP.md) and [issue #1](https://github.com/blisspixel/when-apes-attack/issues/1). The helper refuses redirects, checks the response type, size and MP3 header, and replaces a cue only after the response has been written. Keep credentials in the environment.
 
 ### How to Run
 ```powershell

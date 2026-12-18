@@ -225,6 +225,8 @@ func _draw_overlay() -> void:
 		tip = "Hold %s to hover to the lit dock" % key
 	elif game.powered:
 		tip = "Ride the belt to dispatch" if game.carrier else "Pick up the parcel"
+	if game.trial != game.Trial.NORMAL:
+		tip = "Reach the lit dock" if game.carrier else "Pick up the parcel"
 	_label(486, 35, tip, 20, MINT if game.powered else MILK, _hud)
 	_label(748, 34, "%d / 3" % game.delivered, 23, GOLD, _hud)
 	_label(874, 35, "%05.2f s" % game.elapsed, 22, MILK, _hud)
@@ -248,7 +250,7 @@ func _team_credits() -> void:
 		_label(x, 258, "%02d" % (leg + 1), 15, MILK, _hud)
 		if leg < game.credits.size():
 			var record: Dictionary = game.credits[leg]
-			_credit(x, 286, record.power, "BYPASS")
+			_credit(x, 286, record.power, "OPEN" if game.trial == game.Trial.OPEN else "BYPASS")
 			_credit(x, 314, record.delivery, "-")
 		elif leg == game.delivered:
 			_credit(x, 286, game.powered_by, "-")
@@ -283,6 +285,8 @@ func _results() -> void:
 	var info := "Roll into the parcel, then reach the lit dock."
 	if done:
 		info = "%d POINTS      /      BEST  %d" % [game.score(), game.best_score]
+		if game.trial != game.Trial.NORMAL:
+			info = "Dispatch received all three parcels."
 	_label(480, 277 - extra, info, 21, MINT, _hud)
 	if game.coop_mode:
 		_team_credits()

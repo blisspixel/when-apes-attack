@@ -42,7 +42,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m py_compile scripts/*.py
-          python3 -m unittest scripts.test_playthrough
+          python3 -m unittest discover -s scripts
+          node --test scripts/test_lookout.cjs
           for script in scripts/*.sh; do bash -n "$script"; done
 
       - name: Verify required archive, assets, presets, scripts, and docs
@@ -100,6 +101,7 @@ jobs:
 
       - name: Import Godot project resources
         run: |
+          echo "ac9f3af3d8b62237694bc03e7422b8f7b1a39095cf4eeaa8361b7465f13bc9dbaad47f60ac0ac217c9f0b2b3712be207039cd83953f4c72087214bd0357cabbc  $HOME/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64" | sha512sum -c -
           ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
             --headless --audio-driver Dummy --path game --import
 
@@ -114,7 +116,13 @@ jobs:
             test "$rc" = 2
             grep -Fq 'Supply a scratch --save-path' "$XDG_DATA_HOME/$mode.log"
           done
-          test -z "$(find "$XDG_DATA_HOME" -name when_apes_attack_save.cfg -print -quit)"
+          for output in --receipt-out --reopen-out --receipt-dir; do
+            rc=0
+            "$godot" --headless --path game -- --verify-coop "$output=user://player.cfg" > "$XDG_DATA_HOME/output.log" 2>&1 || rc=$?
+            test "$rc" = 2
+            grep -Fq 'Choose receipt paths' "$XDG_DATA_HOME/output.log"
+          done
+          test -z "$(find "$XDG_DATA_HOME" -name when_apes_attack_save.cfg -o -name player.cfg)"
 
       - name: Run isolated automated playthroughs and record outcomes
         run: |

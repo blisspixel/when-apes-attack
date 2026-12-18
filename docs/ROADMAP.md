@@ -8,6 +8,15 @@ Version **0.6.0** builds on [v0.5.0](https://github.com/blisspixel/when-apes-att
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
 
+## On main since 0.6.0
+
+- **Wave 1** has two point-free Special Delivery runs in Arcade / Field trials. Alternate Switch belt and Open belt with new players. Use Sound check to shuffle and hide the five delivery cues. The Original test checks pitch, three camp sounds and music isolation.
+- **Wave 2** adds Continue together, separate health and fuel gauges, stick dead zones and a hit flash toggle. The truck chase in Field trials offers the canopy shortcut and a low road. It is an early encounter test. Compare it with Act 1 before adding the Postmark Punch or committing to a longer chapter.
+- **Wave 3** has solo and paired input runs through the current six acts, including the road, three power cores, final boss and victory screen. The new forest rescue, city interception, lift and playable escape still depend on the opening playtest.
+- **Wave 4** saves the fastest solo time trial as a local ghost. Compare voluntary retries against a second couch race. Lookout 3D is a separate 45-second experiment with optional webcam parallax. Check tracking comfort and whether leaning feels better than the keys.
+
+[What the checks prove and how to repeat them](PLAYTESTING.md). We still need in-person play, a hardware pass on each desktop and the decisions below.
+
 ## Changes in 0.6.0
 
 - [#16 Menu](https://github.com/blisspixel/when-apes-attack/issues/16) uses the crowned banana and one yellow selection shape. Play Original keeps the poster switch. Arcade now pairs each game with its options. Compare the menu at desktop and handheld sizes and check selection from the couch with a second person.
@@ -62,7 +71,7 @@ Recruit five first-time solo players and three pairs, including different levels
 [The crash-site heist, #12](https://github.com/blisspixel/when-apes-attack/issues/12) follows the relay test. Target a 6 to 9 minute first clear, with a shorter line for experienced players. Ship one chapter privately for feedback before replacing the remaining acts.
 
 1. Extract a reusable room objective with start, changed, complete and retry states. Keep player movement in one controller. Separate run state, per-seat equipment and profile settings. Use authored spawn points and allow room-specific camera boundaries.
-2. Keep Continue protected as checkpoints evolve. Practice, interrupted replacement and failed-write tests now cover the existing save format. Continue still resumes solo. Test versioned migration, including a failed migration, before adding boss checkpoints and two-player resume.
+2. Keep Continue protected as checkpoints evolve. Practice, interrupted replacement and failed-write tests now cover the existing save format. Continue supports both team sizes. Test versioned migration, including a failed migration, before adding boss checkpoints.
 3. Build the jungle chase, two approaches, Silverback and moving exit described in the [campaign plan](GAME_DESIGN_2026.md). Use ordinary play for each objective. Test a missed catch, a blocked exit and a full restart. Save before the boss, restore quickly, and keep the existing chapter test until its replacement proves the entire new path.
 4. Finish [#11](https://github.com/blisspixel/when-apes-attack/issues/11). During the first two-player climb, both riders must remain readable. One person can fall, recover and rejoin while the other keeps moving.
 
@@ -78,7 +87,7 @@ Recruit five first-time solo players and three pairs, including different levels
 
 ## Wave 4 | Earn repeat visits
 
-[Replay and multiplayer experiments, #14](https://github.com/blisspixel/when-apes-attack/issues/14) build on the Cup and Canopy Rally already available in Arcade. Test a local ghost using recorded inputs, timing splits and a course version. Compare with a second couch run on the lunar court. Keep the experiment people request again. Test a private networked relay separately before committing the campaign to online play.
+[Replay and multiplayer experiments, #14](https://github.com/blisspixel/when-apes-attack/issues/14) build on the Cup and Canopy Rally already available in Arcade. Test the local ghost with its recorded path, tick rate, course and physics versions. Compare with a second couch run on the lunar court. Keep the experiment people request again. Test a private networked relay separately before committing the campaign to online play.
 
 For online tests, isolate a host-owned session with versioned input, parcel ownership, belt state and score. Predict local steering, reconcile to the host and make deliveries idempotent. Try a late packet during handoff, a simultaneous claim, a reconnect, a departed host and incompatible versions. Verify a clean return to solo and untouched guest progress. Use [Godot's multiplayer API](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html) for a LAN experiment. Internet invitations need their own connectivity, privacy, moderation and cost decisions.
 

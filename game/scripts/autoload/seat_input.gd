@@ -13,8 +13,8 @@ signal seat_controller_reassigned(seat: int, new_device_id: int)
 signal reassign_wrong_seat_attempt(target_seat: int, owner_seat: int, device_id: int)
 
 const SEAT_COUNT := 2
-const STICK_DEADZONE := 0.22
-const AIM_DEADZONE := 0.35
+const MOVE_ZONES := [0.12, 0.22, 0.35]
+const AIM_ZONES := [0.2, 0.35, 0.48]
 const TRIGGER_THRESHOLD := 0.35
 
 const CLAIM_BUTTONS: Array[int] = [
@@ -323,7 +323,7 @@ func is_event_allowed_for_device_indicator(event: InputEvent) -> bool:
 
 func _compute_move_x(st: Dictionary) -> float:
 	var jx: float = float(st["left_x"])
-	if absf(jx) < STICK_DEADZONE:
+	if absf(jx) < MOVE_ZONES[GameData.stick_profile]:
 		jx = 0.0
 	var dl := bool(st["dpad_left"])
 	var dr := bool(st["dpad_right"])
@@ -335,7 +335,8 @@ func _compute_move_x(st: Dictionary) -> float:
 
 
 func _compute_aim_vec(st: Dictionary) -> Vector2:
-	return Vector2(float(st["right_x"]), float(st["right_y"]))
+	var aim := Vector2(float(st["right_x"]), float(st["right_y"]))
+	return aim if aim.length() > AIM_ZONES[GameData.stick_profile] else Vector2.ZERO
 
 
 func _compute_dash_held(st: Dictionary) -> bool:
@@ -344,7 +345,7 @@ func _compute_dash_held(st: Dictionary) -> bool:
 
 func _compute_fire_held(st: Dictionary) -> bool:
 	var aim := _compute_aim_vec(st)
-	return aim.length() > AIM_DEADZONE or float(st["trigger_rt"]) > TRIGGER_THRESHOLD
+	return aim != Vector2.ZERO or float(st["trigger_rt"]) > TRIGGER_THRESHOLD
 
 
 func _on_joy_connection_changed(device_id: int, connected: bool) -> void:

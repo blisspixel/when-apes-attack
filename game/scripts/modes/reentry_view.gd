@@ -59,6 +59,8 @@ func _draw() -> void:
 	else:
 		_obstacles()
 		_speed_lines()
+		if race.ghost:
+			_ghost(race.ghost.sample())
 		_rider()
 
 
@@ -513,13 +515,30 @@ func _speed_lines() -> void:
 		draw_line(start.lerp(end, t), start.lerp(end, t + 0.19), color, 1 + 3 * t)
 
 
+func _ghost(point: Vector3) -> void:
+	var ahead := point.x - _distance
+	if point.x == 0 or ahead < -4 or ahead > FAR:
+		return
+	var section := _section(ahead)
+	var origin := _at(section, point.y, point.z * 92)
+	var tint := Color("92ffefba")
+	draw_set_transform(origin, 0, Vector2.ONE * section.z)
+	_ellipse(Vector2(0, -4), 83, 13, Color("92ffef4f"))
+	for side in [-1, 1]:
+		draw_arc(Vector2(52 * side, -30), 27, 0, TAU, 24, tint, 6)
+		draw_line(Vector2(52 * side, -30), Vector2(0, -74), tint, 10)
+	draw_rect(Rect2(-32, -75, 64, 43), tint, false, 7)
+	draw_circle(Vector2(0, -107), 30, tint, false, 6)
+	draw_set_transform(Vector2.ZERO, 0)
+
+
 func _rider() -> void:
 	var base := _at(_section(0), _side)
 	var jump: float = race.lift
 	var bump := sin(_distance * 0.92) * _speed * 1.6
 	var shake := 0.0
 	if race.impact > 0:
-		shake = 6 * sin(_time * 53)
+		shake = 6 * sin(_time * 53) * GameData.shake_intensity
 	_ellipse(base, 90 - jump * 18, 18 - 7 * jump, Color("02061ddd"))
 	if _boost:
 		_ellipse(base, 92, 13, Color("07f4fa88"))

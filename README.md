@@ -24,6 +24,8 @@ For a new source checkout, run `godot --headless --path game --import` first or 
 
 ## Choose a game
 
+The table describes `main`. The [0.6.0 download](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.6.0) predates Lookout 3D, Field trials, two-player Continue and personal ghosts.
+
 | Mode | Players | What to try |
 | --- | --- | --- |
 | **Play Original** | 1 | Survive the original jungle. Ten kills gets you to level two. The monkeys get faster. |
@@ -33,18 +35,32 @@ For a new source checkout, run `godot --headless --path game --import` first or 
 | **Arcade / Canopy Rally** | 1 or 2 local rivals | Pick one of six drivers and three roads. Race a field of six solo or on split screen. |
 | **Arcade / Time trial** | 1 | Beat the last post over 1,800 m in under 42 seconds. Chain rings, ride the blue strips and hop cargo. |
 | **Arcade / Endless Horde** | 1 or 2 local | Hold the Banana Plant floor for as long as you can. No exit objective. |
+| **Arcade / Lookout 3D** | 1 | Lean past the King's freight to spot Fig's missing tags in a 45-second round. Keyboard, pointer or optional webcam. |
+| **Arcade / Field trials** | 1 or 2 local | Catch the ring truck, compare two factory routes or try a listening test. |
 | **Arcade / Benchmark** | Automatic | Watch Frodo take the ring line and measure frame times on this machine. |
 | **Stage Practice** | 1 | Jump into any of the six acts, retry it or choose another. Your campaign and records stay intact. |
 
 **Upgrading from 0.5.0?** Existing campaign checkpoints still work. Use Stage Practice to revisit an act without replacing Continue.
 
-A fresh profile highlights **Campaign**. **Continue** appears first from Act 2 onward and resumes solo. Starting a new solo or couch campaign then asks before replacing the checkpoint. Highlight **Play Original** to see the July 2000 poster, then select it to open the camp game.
+A fresh profile highlights **Campaign**. **Continue** appears first from Act 2 onward. Choose **Continue solo** or **Continue together**. With one controller, assign it to either rider. Starting a new solo or couch campaign then asks before replacing the checkpoint. Highlight **Play Original** to see the July 2000 poster, then select it to open the camp game.
 
 Move with the arrows, D-pad or mouse. Choose with Enter, A or a click. Esc or B goes back. In Arcade, move up or down to choose a game and left or right to choose how to play. **Controls** shows the modern layouts. **Camp Credits** shows the crew and the original controls.
 
 In Campaign, send a banana back at the Palm-Cannon Silverback. When the red ring pops out, either rider has 1.5 seconds to wheelie in and steal it. Ordinary damage still works. The new comics advance with Space, A or click. Esc or B skips them.
 
-Special Delivery, the Cup and Arcade races leave campaign progress alone. Relay scores and trial times last until you exit that mode. Online play and a full rebuild of the six acts are [future work](docs/ROADMAP.md).
+Special Delivery, the Cup and Arcade races leave campaign progress alone. Relay scores last until you leave. The time trial keeps your fastest complete run in a separate local ghost file. Press **G** to hide or show the ghost. Changes to the course or physics can retire an old record. Online play and a full rebuild of the six acts are [future work](docs/ROADMAP.md).
+
+### Lookout 3D and Field trials
+
+Open **Arcade / Lookout 3D / Open in browser** or open [game/lookout.html](game/lookout.html) from a local checkout. The browser runs the included page offline. Hold A or D, an arrow or either side of the scene until the gold ring fills. Return to the middle between tags.
+
+For motion controls, choose **Use webcam** and sit centered until play starts. The scenery shifts with your movement while the counters stay fixed. Use **Recenter** if the view drifts. The page compares a small patch of video in memory. It requests video only, stores no images and sends no data. A browser may deny camera access to local files. Keyboard controls remain available. Esc, Stop round, switching away or finishing the round releases the camera. Close the tab to return to Arcade.
+
+In **Arcade / Field trials**, the King's driver has stolen the ignition ring. Roll right, dodge oranges and move off the clerk's striped drop zone. Take the low road or fire at a banana to power the canopy belt. At the truck, return a toss and wheelie into the loose ring, or keep firing. Get both riders onto the lift, then release and tap fire to answer Dot's knocks. This short rehearsal has no saves.
+
+| Lookout 3D | Truck chase |
+| --- | --- |
+| ![Peeking left to reveal a tag](docs/screenshots/16-lookout.png) | ![Two couriers follow the ring truck](docs/screenshots/17-chase.png) |
 
 ### Canopy Rally
 
@@ -101,7 +117,7 @@ With one controller, choose its player when starting a two-player game. Two conn
 | Cycle team gear in Campaign or Horde | 1 to 4, Q / E or mouse wheel | RB / Y or X | Shared |
 | Pause | P or Esc | Start on either assigned pad | P or Esc |
 
-Press F11 or Alt+Enter for fullscreen. Settings include aim assist, vibration, screen shake, hitstop, in-game CRT and separate music and effects levels. Use Left and Right to adjust levels. Try typing `andrew` on the main title. Original Mode, Special Delivery, the Cup and Canopy Rally ignore it. In the Cup use Right Arrow or RT to serve. In the time trial press Space or A to start.
+Press F11 or Alt+Enter for fullscreen. Settings include stick dead zones, hit flashes, aim assist, vibration, screen shake, hitstop, in-game CRT and separate music and effects levels. Use Left and Right to adjust levels. Try typing `andrew` on the main title. Original Mode, Special Delivery, the Cup and Canopy Rally ignore it. In the Cup use Right Arrow or RT to serve. In the time trial press Space or A to start.
 
 ## Verify from source
 

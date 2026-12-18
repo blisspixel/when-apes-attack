@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; base-uri 'none'; form-action 'none'">
+<title>Lookout 3D | When Apes Attack</title>
+<style>
+* {box-sizing:border-box}
+body {background:#10182b;color:#fff2cd;font:600 16px system-ui,sans-serif;margin:0;min-height:100svh;display:grid;place-items:center}
+main {width:min(1180px,98vw,147vh);text-align:center}
+canvas {display:block;width:100%;border-radius:8px;touch-action:none;outline:none}
+nav {display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+button {cursor:pointer;font:inherit;border:2px solid #94ccb9;color:#d3ffec;border-radius:6px;padding:.55em 1.2em;background:#162e3b}
+button:first-child {background:#ffce55;color:#201832;border-color:#ffce55}
+button:focus-visible,button:hover {outline:3px solid white;outline-offset:2px}
+p {margin:6px auto;max-width:70ch}
+small {color:#b0c5ce;font-weight:500}
+@media(max-height:600px){body {font-size:13px} nav{margin:7px 0} main{width:min(96vw,130vh)}}
+</style>
+<main>
+<canvas width="1152" height="648" tabindex="0" aria-label="Lookout 3D. Lean past freight crates and hold the gold ring in view to tag it."></canvas>
+<nav>
+<button id="play">Play with keys</button>
+<button id="camera">Use webcam</button>
+<button id="reset" hidden>Recenter</button>
+<button id="stop" hidden>Stop round</button>
+</nav>
+<p id="notice" role="status">Hold A or D, the arrow keys, or either side of the scene to peek.</p>
+<small>Optional camera. Video stays in memory on this page. No audio, recording or uploads. Close this tab to return to Arcade.</small>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const scene = document.querySelector("canvas"), ctx = scene.getContext("2d");
+const video = document.createElement("video"), sensor = document.createElement("canvas");
+sensor.width = 96;
+sensor.height = 72;
+video.muted = video.playsInline = true;
+const scan = sensor.getContext("2d", {willReadFrequently:true});
+const ink="#17203b", bark="#492c3a", gold="#ffd658", jade="#86f3c9", ivory="#fff4ce";
+let feed, epoch=0, reference, nextScan=0, targetLean=0, lean=0, pointer=0;
+let mode="idle", clock=0, remaining=0, count=0, missed=0, streak=0, best=0;
+let armed=true, side=1, lane=1, lock=0, windowLeft=0, cueTime=0, lastTime=0, cooldown=0;
+const keys = new Set();
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = n => Math.min(1,Math.max(-1,n));
+
+function release(){
+  ++epoch;
+  if(feed) for(const t of feed.getTracks()) t.stop();
+  feed = reference = video.srcObject = null;
+  scan.clearRect(0,0,96,72);
+  keys.clear();
+  pointer = targetLean = lean = 0;
+  el("reset").hidden = el("stop").hidden = true;
+  el("camera").hidden = el("play").hidden = false;
+}
+function finish(message, completed=false){
+  release();
+  mode = completed ? "result" : "idle";
+  el("notice").textContent = message;
+  el("play").textContent = "Play with keys";
+}
+function newTarget(){
+  const last = lane;
+  lane = (lane + 1 + Math.floor(Math.random()*2)) % 3;
+  side = lane === 0 ? 1 : lane === 2 ? -1 : last === 0 ? -1 : 1;
+  armed = lean*side<.45;
+  windowLeft = cueTime = Math.max(1.35,3.6-count*.09);
+  lock = 0;
+}
+function start(){
+  mode = "play";
+  count = missed = best = streak = cooldown = 0;
+  remaining = 45;
+  lane = Math.random() < .5 ? 0 : 2;
+  newTarget();
+  el("notice").textContent = (feed ? "Lean left or right. " : "Use A / D or the arrows. ") +
+    "Hold the ring in view until it fills. Esc stops the round.";
+  scene.focus({preventScroll:true});
+}
+function prepare(){
+  release();
+  el("play").hidden = el("camera").hidden = true;
+  el("stop").hidden = false;
+}
+function recenter(){
+  if(!feed) return;
+  mode = "align";
+  reference = null;
+  targetLean = 0;
+  nextScan = performance.now()+1600;
+  el("notice").textContent = "Sit centered and still. Keep the camera at eye level.";
+}
+async function webcam(){
+  prepare();
+  mode = "wait";
+  const id = epoch;
+  el("notice").textContent = "Waiting for video permission. You can stop and play with keys.";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio:false, video:{width:{ideal:320},height:{ideal:240},facingMode:"user"}
+    });
+    if(epoch !== id || document.hidden || !document.hasFocus()){
+      for(const t of stream.getTracks()) t.stop();
+      if(epoch===id) leave();
+      return;
+    }
+    feed = stream;
+    stream.getVideoTracks()[0].onended = () => {
+      if(epoch === id) finish("Camera disconnected. You can play with keys.");
+    };
+    video.srcObject = stream;
+    await video.play();
+    if(epoch !== id) return;
+    el("reset").hidden = false;
+    remaining = 0;
+    recenter();
+  } catch {
+    if(epoch === id) finish("Camera unavailable or permission declined. Try the keyboard round.");
+  }
+}
+
+// Compare a small, centered patch against the initial pose. Horizontal
+// gradients tolerate exposure changes. No landmarks or identity model.
+function offset(base, pixels){
+  let bestCost=Infinity, shift=0;
+  for(let dx=-18;dx<=18;dx++){
+    for(let dy=-4;dy<=4;dy+=2){
+      let cost = Math.abs(dx)*22 + Math.abs(dy)*14;
+      for(let y=19;y<47;y+=2){
+        for(let x=37;x<59;x+=2){
+          const a=4*(y*96+x)+1, b=a+4*(dy*96+dx);
+          cost += Math.min(80,Math.abs(base[a]-base[a-8]-pixels[b]+pixels[b-8]));
+          cost += Math.min(55,Math.abs(base[a]-pixels[b]))*.45;
+        }
+      }
+      if(cost<bestCost){bestCost=cost;shift=dx}
+    }
+  }
+  return shift ? clamp(-shift/12) : 0;
+}
+function sample(now){
+  if(!feed || now<nextScan || video.readyState<2) return;
+  nextScan = now+66;
+  scan.drawImage(video,0,0,96,72);
+  const frame=scan.getImageData(0,0,96,72).data;
+  if(!reference){
+    reference=frame;
+    if(remaining>0){
+      mode="play";
+      el("notice").textContent="Recentered. Lean to follow the arrow or use A / D.";
+    } else start();
+  } else targetLean=offset(reference,frame);
+}
+
+function tick(dt){
+  clock += dt;
+  const manual = Number(keys.has("ArrowRight")||keys.has("KeyD")) -
+                 Number(keys.has("ArrowLeft")||keys.has("KeyA"));
+  const aim = manual || pointer || targetLean;
+  lean += (aim-lean)*(1-Math.exp(-dt*10));
+  if(mode!=="play") return;
+  remaining -= dt;
+  if(remaining<=0){
+    finish("Round over. Try again or close this tab to return to Arcade.",true);
+    return;
+  }
+  if(cooldown>0){cooldown-=dt;return}
+  windowLeft -= dt;
+  if(lean*side<.3) armed=true;
+  lock = armed && lean*side>.67 ? lock+dt : Math.max(0,lock-dt*2);
+  if(lock>=.32 || windowLeft<=0){
+    if(lock>=.32){count++;best=Math.max(best,++streak)}
+    else {missed++;streak=0}
+    cooldown=.35;
+    newTarget();
+  }
+}
+
+function box(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function oval(x,y,w,h,color,angle=0){
+  ctx.beginPath();ctx.ellipse(x,y,w,h,angle,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+}
+function poly(points,color){
+  ctx.beginPath();
+  for(let i=0;i<points.length;i+=2) ctx.lineTo(points[i],points[i+1]);
+  ctx.closePath();ctx.fillStyle=color;ctx.fill();
+}
+function label(s,x,y,px,color=ivory,align="center"){
+  ctx.fillStyle=color;ctx.textAlign=align;ctx.font="900 "+px+"px system-ui,sans-serif";
+  ctx.fillText(s,x,y);
+}
+function palm(x,y,s,leaves,stem){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  poly([-18,280,-4,0,6,0,13,280],stem);
+  for(let i=-3;i<=3;i++){
+    ctx.save();ctx.rotate(i*.68);
+    poly([0,0,-17,-41,-11,-39,-13,-66,0,-99,14,-58,9,-45,15,-49,13,-31],leaves);
+    ctx.restore();
+  }
+  oval(0,0,14,11,stem);
+  ctx.restore();
+}
+function jungle(){
+  const sky=ctx.createLinearGradient(0,0,0,490);
+  sky.addColorStop(0,"#605182");sky.addColorStop(.43,"#fd8863");sky.addColorStop(1,"#ffdb78");
+  box(0,0,1152,648,sky);
+  const sun=811-lean*4;
+  oval(sun,212,105,105,"#ffdb8c");oval(sun,212,90,90,"#fff1ae");
+  for(let i=0;i<24;i++){
+    const x=((i*181+51)%1450)-120-lean*12;
+    box(x,85+(i*59)%182,28+i%6*19,4+i%4*2,"#ffe2a67a");
+  }
+  const flight=(reduced ? 404 : (clock*41+365)%1470-170)-lean*20;
+  ctx.save();ctx.translate(flight,143+(reduced?0:7*Math.sin(clock)));
+  oval(0,0,69,24,"#68415a");
+  oval(0,-4,65,18,"#a04c51");
+  box(-25,17,52,14,"#51334b");
+  for(let j=-1;j<=1;j++)box(11*j-3,21,6,5,gold);
+  poly([-61,-6,-89,-19,-81,0,-89,11,-61,7],"#5e405b");
+  poly([0,-15,9,-3,1,9,-9,-3],gold);
+  ctx.restore();
+  for(let i=0;i<14;i++){
+    const x=i*116-128-lean*21, y=198+(i*31)%117;
+    poly([x-85,404,x-42,y+16,x+6,y,x+40,y+20,x+112,405],"#986078");
+    poly([x+6,y,x+40,y+20,x+112,405,x+27,399],"#764e70");
+  }
+  for(let i=0;i<20;i++){
+    const x=i*84-212-lean*43;
+    box(x,302-(i*33)%72,65,173,"#513e63");
+    for(let j=0;j<4;j++)box(x+7+j*13,317-(i*33)%72,6,9,"#f69c67");
+    oval(x,368,85,44+i%5*9,"#355466");
+  }
+  for(let i=0;i<10;i++)
+    palm(i*180-226-lean*72,210+(i*53)%120,.79+i%3*.12,"#234555","#2e354b");
+  box(0,412,1152,236,"#162c41");
+  for(let i=0;i<19;i++){
+    const x=i*86-190-lean*108;
+    poly([x,419,x+77,419,x+121,572,x+10,572],i%2 ? "#945045":"#85463e");
+  }
+  box(0,413,1152,8,"#f7aa61");
+}
+function crate(x){
+  ctx.save();ctx.translate(x,465);
+  const depth=clamp((x-576)/480+lean*.42)*27;
+  const edge=depth<0?107:-107;
+  poly([edge,-175,edge+depth,-155,edge+depth,8,edge,15],"#492633");
+  box(-107,-175,214,190,ink);
+  box(-100,-168,200,176,"#703535");
+  for(let i=0;i<4;i++)box(-92,-158+i*41,184,35,i%2?"#ac5531":"#be6639");
+  for(const d of [-1,1]){
+    ctx.save();ctx.scale(d,1);
+    poly([-89,-148,-89,-115,89,-7,89,-40],"#80402e");
+    box(73,-167,22,172,"#e99347");
+    for(const y of [-148,-14])oval(84,y,5,5,ink);
+    ctx.restore();
+  }
+  box(-100,-166,200,9,"#ffbd62");
+  box(-100,-4,200,9,"#da7c3f");
+  box(-43,-118,86,72,"#fadd9c");
+  poly([-28,-98,-17,-80,0,-101,17,-80,28,-98,23,-68,-23,-68],bark);
+  box(-21,-64,42,6,bark);
+  ctx.restore();
+}
+function tag(x,y,fill){
+  oval(x,y,48,48,ink);oval(x,y,41,41,gold);oval(x,y,29,29,bark);
+  oval(x,y,23,23,"#d95832");
+  label("F",x,y+11,32);
+  ctx.beginPath();ctx.arc(x,y,51,-Math.PI/2,-Math.PI/2+Math.PI*2*fill);
+  ctx.strokeStyle=jade;ctx.lineWidth=9;ctx.stroke();
+}
+function paint(){
+  jungle();
+  const playing=mode==="play", x=576+(lane-1)*340;
+  const bob=reduced?0:Math.sin(clock*5)*4;
+  const exposed=armed && lean*side>.67;
+  const reveal=playing && cooldown<=0;
+  if(reveal) tag(x-lean*80+side*80,377+bob,lock/.32);
+  for(let i=-2;i<=2;i++){
+    const cx=576+i*340-lean*185;
+    crate(cx);
+    if(reveal && i===lane-1){
+      const y=263+bob;
+      oval(cx,y,46,23,ink);
+      ctx.save();ctx.translate(cx,y);ctx.scale(side,1);
+      poly([-23,-5,5,-5,5,-16,26,0,5,16,5,5,-23,5],exposed?jade:gold);
+      ctx.restore();
+      box(cx-62,283,124,6,ink);
+      box(cx-62,283,124*windowLeft/cueTime,6,gold);
+    }
+  }
+  for(const d of [-1,1]){
+    ctx.save();ctx.translate(d<0?0:1152,0);ctx.scale(-d,1);
+    const n=d*lean*118;
+    palm(n-28,174,1.5,"#122f3e",ink);
+    poly([0,514,165+n,503,309+n,574,0,628],ink);
+    for(let i=0;i<9;i++){
+      oval(n+i*24,525+i*5,64,17,i%2?"#186057":"#12474c",-.94+i*.18);
+      oval(n+i*24,46+i*8,86,20,i%2?"#17554f":"#153c44",.8-i*.055);
+    }
+    ctx.restore();
+  }
+  box(0,0,1152,65,ink);box(0,586,1152,62,ink);
+  label("SIMIA-9    /    FREIGHT WATCH",32,41,20,gold,"left");
+  label(feed?"CAMERA ON":"CAMERA OFF",1120,41,19,feed?jade:ivory,"right");
+  if(playing){
+    label(Math.ceil(remaining)+" s",576,45,31);
+    label(count+"   TAGGED",36,625,22,gold,"left");
+    label(streak+"   IN A ROW",1116,625,21,jade,"right");
+    label(!reveal?(streak?"TAGGED!":"TOO LATE"):!armed?"CENTER FIRST":exposed?"HOLD IT":"PEEK "+(side>0?"RIGHT":"LEFT"),576,625,24);
+    if(!reveal) label(streak?"+1":"MISS",576,240,42,streak?jade:ivory);
+    return;
+  }
+  box(195,148,762,238,"#151c34f5");
+  box(195,148,762,6,gold);
+  const text = mode==="idle" ? ["LOOKOUT 3D","Find Fig’s gold tags behind the King’s freight.","Lean past the crates. Hold each tag in sight to collect it."] :
+    mode==="result" ? [count+" TAGGED",best+" in a row    /    "+missed+" missed","The last truck has left the depot."] :
+    [mode==="wait"?"CAMERA SETUP":"HOLD STILL","Face the camera from the center of the screen.","Keys will still work while the camera is on."];
+  label(text[0],576,244,61,gold);label(text[1],576,302,26);label(text[2],576,348,21,jade);
+  label("45 SECONDS     /     SOLO",576,625,21,ivory);
+}
+function frame(now){
+  const dt=Math.min(.1,(now-lastTime)/1000);
+  lastTime=now;
+  try{sample(now)}catch{finish("Video stopped. You can play with keys.")}
+  tick(dt);paint();
+  requestAnimationFrame(frame);
+}
+el("play").onclick=()=>{prepare();start()};
+el("camera").onclick=webcam;
+el("stop").onclick=()=>finish("Round stopped. Camera off.");
+el("reset").onclick=recenter;
+addEventListener("keydown",e=>{
+  if(e.key==="Escape") finish("Round stopped. Camera off.");
+  if(["KeyA","KeyD","ArrowLeft","ArrowRight"].includes(e.code)){
+    e.preventDefault();keys.add(e.code);
+  }
+});
+addEventListener("keyup",e=>keys.delete(e.code));
+scene.onpointerdown=e=>{
+  scene.setPointerCapture(e.pointerId);
+  pointer=e.clientX<scene.getBoundingClientRect().left+scene.clientWidth/2?-1:1;
+};
+scene.onlostpointercapture=()=>{pointer=0};
+function leave(){
+  if(["wait","play","align"].includes(mode)) finish("You left the lookout. Camera off.");
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)leave()});
+addEventListener("pagehide",leave);
+addEventListener("blur",()=>{if(mode!=="wait")leave()});
+requestAnimationFrame(frame);
+</script>
+</html>

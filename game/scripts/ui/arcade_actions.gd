@@ -56,7 +56,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		SeatInput.resolve_disconnect_continue_keyboard()
 		_keyboard.call(-1, -1)
 	elif (
-		event is InputEventKey and event.keycode in [KEY_ESCAPE, KEY_P]
+		event is InputEventKey and event.is_action_pressed("pause_game")
 		or event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B
 	):
 		if visible and not _resume.visible:

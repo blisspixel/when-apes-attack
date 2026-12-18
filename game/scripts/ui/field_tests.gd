@@ -43,7 +43,8 @@ static func launch(note: Label) -> void:
 
 
 static func trials(main: Node) -> void:
-	var box: VBoxContainer = main._page("Field trials", 540)
+	var box: VBoxContainer = main._page("Field trials", 560)
+	box.add_theme_constant_override("separation", 4)
 	main._back_action = main._open_arcade.bind("TrialsBtn")
 	var choices := []
 	Menu.label(box, "ACT 1   /   Steal the ring back and free Dot", 17, Menu.NOTE)
@@ -65,9 +66,39 @@ static func trials(main: Node) -> void:
 			var b := Menu.option(box, id, title, start)
 			Menu.detail(b, "Co-op" if pair else "Solo")
 			choices.append(b)
-	choices.append(Menu.option(box, "CueBtn", "Sound check", cues.bind(main)))
+	Menu.label(box, "MORE TRIALS", 16, Menu.NOTE)
+	var post := Menu.option(box, "PostBtn", "Last Post", post_menu.bind(main))
+	Menu.detail(post, "Stamp, lift and escape")
+	choices.append(post)
+	var sound := Menu.option(box, "CueBtn", "Sound check", cues.bind(main))
+	Menu.detail(sound, "Five delivery cues")
+	choices.append(sound)
 	choices.append(Menu.option(box, "BackBtn", "Back", main._close_sub_panel))
 	Menu.column(choices)
+
+
+static func post_menu(main: Node) -> void:
+	var box: VBoxContainer = main._page("Last Post", 610)
+	main._back_action = trials.bind(main)
+	Menu.label(box, "The King signed for Fig's bench. Get it back to her.", 18, Menu.GOLD)
+	Menu.label(box, "Seven short stops. One shared stamp. No campaign saves.", 16)
+	var choices := []
+	for pair in [false, true]:
+		var start := _post.bind(main, pair)
+		if pair:
+			start = main._choose_coop_seat.bind(start)
+		choices.append(
+			Menu.option(box, "PostPair" if pair else "PostSolo", "Co-op" if pair else "Solo", start)
+		)
+	choices.append(Menu.option(box, "BackBtn", "Back", main._close_sub_panel))
+	Menu.column(choices)
+
+
+static func _post(main: Node, pair: bool) -> void:
+	var run := preload("res://scripts/modes/last_post.gd").new()
+	run.pair = pair
+	run.return_to_menu.connect(main._return_to_arcade)
+	main._start_scene(run)
 
 
 static func chase(main: Node, pair: bool) -> void:

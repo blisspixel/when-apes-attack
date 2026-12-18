@@ -62,9 +62,7 @@ func _ready() -> void:
 	SeatInput.seat_controller_reassigned.connect(_reconnect)
 	tree_exiting.connect(_release_controls)
 	_build_track()
-	_actions = Actions.new(
-		278, _pause, _restart, return_to_menu.emit, _reconnect
-	)
+	_actions = Actions.new(278, _pause, _restart, return_to_menu.emit, _reconnect)
 	add_child(_actions)
 	_set_state(State.READY)
 
@@ -88,13 +86,36 @@ func _course() -> void:
 	# A safe first boost. Chase the ring line through progressively tighter
 	# changes of lane. A double crate always leaves one grounded exit.
 	for row in [
-		[64, ".o."], [118, ".>."], [178, "o.."], [245, "oX."], [308, ">X."],
-		[372, ".o."], [428, ".Xo"], [497, "..>"], [562, "XXo"],
-		[635, ".o."], [694, "o.X"], [749, ">X."], [800, "Xo."], [854, ".>X"],
-		[907, ".Xo"], [967, "X.o"], [1020, ".X>"], [1080, "XoX"], [1139, "o.."],
-		[1210, ">XX"], [1262, ".o."], [1316, ".Xo"], [1364, "X.>"], [1417, "XX."],
-		[1461, ".oX"], [1512, "oXX"], [1563, ">.."], [1610, "Xo."],
-		[1668, ".Xo"], [1725, "..>"]
+		[64, ".o."],
+		[118, ".>."],
+		[178, "o.."],
+		[245, "oX."],
+		[308, ">X."],
+		[372, ".o."],
+		[428, ".Xo"],
+		[497, "..>"],
+		[562, "XXo"],
+		[635, ".o."],
+		[694, "o.X"],
+		[749, ">X."],
+		[800, "Xo."],
+		[854, ".>X"],
+		[907, ".Xo"],
+		[967, "X.o"],
+		[1020, ".X>"],
+		[1080, "XoX"],
+		[1139, "o.."],
+		[1210, ">XX"],
+		[1262, ".o."],
+		[1316, ".Xo"],
+		[1364, "X.>"],
+		[1417, "XX."],
+		[1461, ".oX"],
+		[1512, "oXX"],
+		[1563, ">.."],
+		[1610, "Xo."],
+		[1668, ".Xo"],
+		[1725, "..>"]
 	]:
 		for lane in 3:
 			var glyph: String = row[1][lane]
@@ -254,7 +275,9 @@ func _reconnect(_seat: int, _device: int) -> void:
 
 
 func _label(x: float, y: float, text: String, size: int, color := MILK) -> void:
-	_hud.draw_string(_font, Vector2(x - 480, y), text, HORIZONTAL_ALIGNMENT_CENTER, 960, size, color)
+	_hud.draw_string(
+		_font, Vector2(x - 480, y), text, HORIZONTAL_ALIGNMENT_CENTER, 960, size, color
+	)
 
 
 func _overlay() -> void:
@@ -267,9 +290,16 @@ func _overlay() -> void:
 	_label(675, 35, "RINGS   %d/%d" % [rings, _ring_count], 18, GOLD)
 	_label(861, 37, "%05.2f s" % clock, 26)
 	_hud.draw_rect(Rect2(0, 498, 960, 42), INK)
-	var help := "A / D   Steer          Space   Hop          S   Brake          Esc   Pause"
+	var map := GameData.controls
+	var help := (
+		"%s / %s   Steer     %s   Hop     %s   Brake     Esc   Pause"
+		% [map.key(0), map.key(1), map.key(2), map.key(4)]
+	)
 	if GameData.using_gamepad:
-		help = "Left stick   Steer          A   Hop          B   Brake          Start   Pause"
+		help = (
+			"Stick   Steer     %s   Hop     %s   Brake     %s   Pause"
+			% [map.pad(2), map.pad(4), map.pad(6)]
+		)
 	if best_time and not GameData.using_gamepad:
 		help += "          G   Ghost " + ("on" if ghost.visible else "off")
 	_label(480, 525, help, 16)
@@ -281,7 +311,7 @@ func _overlay() -> void:
 			var status := "on" if ghost.visible else "off"
 			hint = "Personal best   %05.2f s     /     Ghost %s" % [best_time, status]
 		_label(480, 179, hint, 18)
-		var start := "A" if GameData.using_gamepad else "Space"
+		var start := map.pad(2) if GameData.using_gamepad else map.key(2)
 		_label(480, 216, "%s   /   Start the time trial" % start, 20, ICE)
 	elif state == State.RACING and clock < _notice_until:
 		_hud.draw_rect(Rect2(328, 74, 304, 33), INK)

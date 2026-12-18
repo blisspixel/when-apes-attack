@@ -2,19 +2,19 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.6.0** builds on [v0.5.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.5.0). The next playtest compares a campaign drive with a split-screen rematch and checks the new menu from the couch.
+Version **0.7.0** builds on [v0.6.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.6.0). Compare Last Post with and without the stamp. Check whether both players can say who has the shortcut and where Fig's bench went.
 
 [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
 
-## On main since 0.6.0
+## Changes in 0.7.0
 
-Source and packaging now use Godot 4.8. See [migration and platform checks](RELEASE_REHEARSAL.md#source-toolchain-on-main) and [the timing and art study](ROUTE_STUDY.md). The published 0.6.0 packages have their original engine.
+Source and packaging now use Godot 4.8. See [migration and platform checks](RELEASE_REHEARSAL.md#source-toolchain-on-main) and [the timing and art study](ROUTE_STUDY.md). [Last Post design notes](LAST_POST.md) cover the jump math, control choices and decisions that still need players.
 
 - **Wave 1** has two point-free Special Delivery runs in Arcade / Field trials. Alternate Switch belt and Open belt with new players. Use Sound check to shuffle and hide the five delivery cues. The Original test checks pitch, three camp sounds and music isolation.
-- **Wave 2** adds Continue together, separate health and fuel gauges, stick dead zones and a hit flash toggle. The truck chase in Field trials offers the canopy shortcut and a low road. A visible orange throw precedes the roll. Board together and answer two knocks from crate 336. This remains an early encounter test. Compare it with Act 1 before adding the Postmark Punch or committing to a longer chapter.
-- **Wave 3** has solo and paired input runs through the current six acts, including the road, three power cores, final boss and victory screen. The new forest rescue, city interception, lift and playable escape still depend on the opening playtest.
+- **Wave 2** adds Continue together, separate health and fuel gauges, stick dead zones and a hit flash toggle. The truck chase in Field trials offers the canopy shortcut and a low road. A visible orange throw precedes the roll. Board together and answer two knocks from crate 336. This remains an early encounter test. Compare it with Act 1 before committing to a longer chapter. Controls now includes two keyboard layouts, controller button swaps, per-seat tap hover and reduced motion. [Save migration](PLAYTESTING.md#controls-and-saves) covers the Act 2 files from both v0.4.0 and v0.5.0.
+- **Wave 3** has solo and paired input runs through the current six acts, including the road, three power cores, final boss and victory screen. [Last Post](LAST_POST.md) prototypes the forest catch, tram handoff, [Postmark Punch](https://github.com/blisspixel/when-apes-attack/issues/18), moving lift, sign ramp and escape in Field trials. They stay separate from the campaign pending the opening comparison and a test with players. The reverse factory and act-specific boss redesigns remain open.
 - **Wave 4** saves the fastest solo time trial as a local ghost. Compare voluntary retries against a second couch race. Lookout 3D has six planetary postcards, five objects to rotate and the 45-second Freight Watch. All unlocks work with keys or touch. Leave [camera hardware validation](https://github.com/blisspixel/when-apes-attack/issues/21) open. Observe whether people revisit the collection after unlocking an object.
 
 [What the checks prove and how to repeat them](PLAYTESTING.md). We still need in-person play, a hardware pass on each desktop and the decisions below.
@@ -57,7 +57,7 @@ The game now opens on new cover art. Choosing Play Original restores the camp po
 | [#9 Original Mode](https://github.com/blisspixel/when-apes-attack/issues/9) | One visible Play Original button, the old poster, secret isolation and a full-loop input test. | Verify capture timing, source differences, sound and physical controls against the [preservation checklist](ARCHIVE_2000_ANALYSIS.md). |
 | [#10 Special Delivery](https://github.com/blisspixel/when-apes-attack/issues/10) | Arcade menu, new art, solo or two-player three-parcel relay, two paths, score, instant retry and 2P Horde. | Run the comparison below and keep the field notes. |
 | [#8 Desktop builds](https://github.com/blisspixel/when-apes-attack/issues/8) | Linux, Windows and macOS export paths, packaged checks, checksums and candidate staging. | Qualify each actual OS, inspect signing and distribution, then attach approved archives to a release. An export alone proves little about the first ten minutes. |
-| [#11 Couch play](https://github.com/blisspixel/when-apes-attack/issues/11) | One-pad seat choice, assist credits and return to P1. Two pads retain their separate seats. | Physical devices, rebindings, assist options, per-player HUD and co-op Continue are still open. |
+| [#11 Couch play](https://github.com/blisspixel/when-apes-attack/issues/11) | One-pad seat choice, assist credits and return to P1. Two pads retain their separate seats. | Both HUDs, co-op Continue, rebindings and assists have automated coverage. Check physical reconnection, accessibility, legibility and fatigue with another person. |
 
 ### The first playtest
 
@@ -75,8 +75,8 @@ Recruit five first-time solo players and three pairs, including different levels
 [The crash-site heist, #12](https://github.com/blisspixel/when-apes-attack/issues/12) follows the relay test. Target a 6 to 9 minute first clear, with a shorter line for experienced players. Ship one chapter privately for feedback before replacing the remaining acts.
 
 1. Extract a reusable room objective with start, changed, complete and retry states. Keep player movement in one controller. Separate run state, per-seat equipment and profile settings. Use authored spawn points and allow room-specific camera boundaries.
-2. Keep Continue protected as checkpoints evolve. Practice, interrupted replacement and failed-write tests now cover the existing save format. Continue supports both team sizes. Test versioned migration, including a failed migration, before adding boss checkpoints.
-3. Build the jungle chase, two approaches, Silverback and moving exit described in the [campaign plan](GAME_DESIGN_2026.md). Use ordinary play for each objective. Test a missed catch, a blocked exit and a full restart. Save before the boss, restore quickly, and keep the existing chapter test until its replacement proves the entire new path.
+2. Keep Continue protected as checkpoints evolve. Practice, interrupted replacement and failed-write tests now cover the existing save format. Continue supports both team sizes. Exercise the versioned loader and failed migration again when adding boss checkpoints.
+3. Compare the playable truck chase, two approaches, Silverback and moving exit with the [campaign plan](GAME_DESIGN_2026.md). Use ordinary play for each objective. Test a missed catch, a blocked exit and a full restart. Save before the boss, restore quickly, and keep the existing chapter test until its replacement proves the entire new path.
 4. Finish [#11](https://github.com/blisspixel/when-apes-attack/issues/11). During the first two-player climb, both riders must remain readable. One person can fall, recover and rejoin while the other keeps moving.
 
 **Move on when** strangers can explain the goal with dialogue skipped, complete it solo and together, and choose different routes on replay. Check that no upgrade or second controller is required.

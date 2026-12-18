@@ -25,6 +25,8 @@ SCRIPTS = {
     "original": "ORIGINAL-VERIFY",
     "silverback": "SILVERBACK",
     "menu": "MENU",
+    "access": "ACCESS",
+    "post": "POST",
     "ghost": "GHOST",
     "chase": "CHASE",
     "campaign_solo": "CAMPAIGN",

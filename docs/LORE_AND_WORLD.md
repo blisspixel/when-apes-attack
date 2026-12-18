@@ -20,6 +20,14 @@ The Palm-Cannon Silverback guards the crash site. The Vine-Stalker Mecha-Chimp h
 
 [Special Delivery](../game/scripts/modes/special_delivery.gd) already lets one or two couriers move three parcels across the factory. The Cup lives in Arcade. Canopy Rally runs between the forest and the city, with extra roads and a full driver grid in Arcade. **The full story below is the proposal for the [next campaign](GAME_DESIGN_2026.md).** It gives those boxes a destination and changes how the King loses his crown.
 
+### A practice run for the last tram
+
+In [Last Post](LAST_POST.md), the conductor needs a route card from each rider. The clerks file everything that reaches their desks. A postmark sends a misdirected parcel right back up the chute. The Warden keeps moving the decks to make up for lost time. The net is the one safety improvement the crew has managed to keep.
+
+The King has bolted his title to the deck in three pairs of letters. Loose, they make a very good ramp. Before the riders drive up it, look to the left. The bench is under the tree. The couriers fly home in pods. The bench stays on the moon.
+
+This short Field trial borrows scenes from the proposed story. The campaign still has its own elevator and ending. None of these scenes are part of the 2000 record.
+
 ## The copy with the nick in it
 
 Fig lived on the city tram line before she took the job on the moon. She used to meet the last tram with a tin of soup for the conductor. One cold evening the tin rolled off the bench. The opener took a little bite out of the top board. Fig spent the ride home working out how to tell the story without admitting she had been trying to open the soup with her teeth.

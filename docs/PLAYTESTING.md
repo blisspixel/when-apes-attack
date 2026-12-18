@@ -20,6 +20,8 @@ The runner imports a temporary project, redirects the user profile, gives each t
 | Original | 30 | Titles, inputs, early level progression, death, restart, isolation and the three camp sound selections at original pitch. Source comparison still matters. |
 | Silverback | 8 | A controlled encounter with a real return and second rider's wheelie. Also tests timeout and normal damage. |
 | Menu | 104 on Windows, 106 on Linux | Keyboard and pointer navigation, practice retry and return, confirmation, settings, backup recovery, driver select, item counters, benchmark route and timing math. Fixtures trigger practice clear and the forest shop. Continue reopens on the road and a complete race reaches Act 3. |
+| Controls and saves | 33 | Real menu inputs, keyboard swaps, synthetic pad events, both hover modes, legacy progress and future format protection. All six landmarks and intro rectangles fit the 960 by 540 canvas. |
+| Last Post | 36 | Launch both seat counts, disconnect and resume by keyboard, finish all seven stops, retry and exit. Solo takes the stairs. The pair shares a spring, misses and redirects parcels, rescues a rider and recovers on the lift. |
 | Chapter | 19 | A failed gate attempt, actual Act 1 progression, shop, save, Original visit and return from Act 1 practice with the same save bytes. Captures the input sequence. |
 | Reopen | 9 | A separate process checks the save, Continue focus, solo and paired movement, independent fuel, unlocked stages and Original isolation. |
 | Co-op | 38 | Both controller seats, an unrelated pad, pause, replacement, one-pad choice and keyboard. |
@@ -31,7 +33,13 @@ The runner imports a temporary project, redirects the user profile, gives each t
 | Solo campaign | 15 | Start fresh. Reach each shop, finish the kart race, destroy all three cores, clear the bosses and return to the title from victory. |
 | Paired campaign | 16 | Play the same campaign with two simulated pads and require a finish for both drivers. |
 
-The source runner checks **399 assertions on Windows** plus smoke. Linux adds two symbolic-link checks (401 total). The menu suite runs a [120-case grid of wall jumps](ROUTE_STUDY.md) and checks all ten mailbox locations. Campaign completion requires each checkpoint, objective, road finish and victory in order, even if a log contains a success banner. Native packages exercise smoke, chapter, reopen, co-op, relay, Cup and rally for **187 assertions**, plus missing-data and archive checks. The campaign scripts read scene positions to drive simulated sticks. They never change health, spawn enemies or force objectives. The shop check takes the default next-act choice. The shorter chapter and reopen tests cover a purchase and a cross-process restart.
+The source runner checks **468 assertions on Windows** plus smoke. Linux adds two symbolic-link checks (470 total). The menu suite runs a [120-case grid of wall jumps](ROUTE_STUDY.md) and checks all ten mailbox locations. Campaign completion requires each checkpoint, objective, road finish and victory in order, even if a log contains a success banner. Native packages exercise smoke, chapter, reopen, co-op, relay, Cup and rally for **187 assertions**, plus missing-data and archive checks. The campaign scripts read scene positions to drive simulated sticks. They never change health, spawn enemies or force objectives. The shop check takes the default next-act choice. The shorter chapter and reopen tests cover a purchase and a cross-process restart.
+
+### Controls and saves
+
+Create an Act 2 save with 7,850 points, 58 bananas, two lives, 33 kills, the shotgun and twin jets. The v0.4.0 and v0.5.0 writers produced identical bytes for this input using Godot 4.8. [The fixture](../scripts/verify_access.gd) uses their text. On first read the file stays intact. Changing a setting creates a versioned save and retains the previous bytes in the backup. Remove the final completion marker to simulate a truncated write at a valid field boundary. Reopening must recover the previous run. A recognized newer format must leave both files untouched, even when the newer body uses unknown syntax.
+
+For the device pass, reassign P1 right and P2 left, swap Jump and Wheelie on the pad and enable Tap for just one player. Restart. Try these together in each seat, pause from either seat and try the fixed menu controls. Test a shared key swap, cancellation, rollover, physical disconnect during flight and both restore options. Check the intro lettering, including the last line, at actual couch distance.
 
 ### Lookout 3D
 
@@ -47,6 +55,8 @@ The 18 Node tests run offline. They exercise the globe, projected objects, face 
 In Arcade, select **Field trials**. Alternate the order of **Switch belt** and **Open belt** between participants. Both hide points and leave the low path available. Give no tips before the first attempt. Record intentional returns, jobs, retries and which rider recovered a missed pickup. Use **Sound check** to compare the five hidden calls.
 
 Try **Truck chase** without coaching. In a second run, compare the lower path and the powered canopy. Check whether the group can explain the red ring, anticipate a falling crate, help a second rider board and answer Dot. This prototype deliberately writes no checkpoint. A boss checkpoint and a longer route await the opening comparison.
+
+Try [Last Post](LAST_POST.md) with a new pair. Record who chose a stamp, who used it, the first missed shipment and the first recovery. Try a second run with the stairs. Reverse the order for the next pair. Keep the music muted for one run. Ask where the bench was left, which deck moved and how each pilot knew which gate to take. Keep the test separate from the campaign.
 
 ### Benchmark checks
 

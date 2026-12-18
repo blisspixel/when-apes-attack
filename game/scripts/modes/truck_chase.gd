@@ -197,14 +197,19 @@ func _ride(r: Courier, dt: float) -> void:
 	var axis := Input.get_axis("move_left", "move_right")
 	var hover := Input.is_action_pressed("jump")
 	var dash := Input.is_action_pressed("dash")
+	var braking := Input.is_action_pressed("brake")
 	var fire := (
 		Input.is_action_pressed("shoot_right") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	)
 	if r.seat == 1:
-		axis = float(Input.is_key_pressed(KEY_L)) - float(Input.is_key_pressed(KEY_J))
-		hover = Input.is_key_pressed(KEY_I)
-		dash = Input.is_key_pressed(KEY_O)
-		fire = Input.is_key_pressed(KEY_U)
+		axis = (
+			float(Input.is_key_pressed(GameData.controls.keys[8]))
+			- float(Input.is_key_pressed(GameData.controls.keys[7]))
+		)
+		hover = Input.is_key_pressed(GameData.controls.keys[9])
+		dash = Input.is_key_pressed(GameData.controls.keys[10])
+		braking = Input.is_key_pressed(GameData.controls.keys[11])
+		fire = Input.is_key_pressed(GameData.controls.keys[12])
 	var jump: bool = hover and not r.hop or pad.jump_just
 	var burst: bool = dash and not r.wheelie or pad.dash_just
 	r.hop = hover
@@ -234,6 +239,9 @@ func _ride(r: Courier, dt: float) -> void:
 	r.x = clampf(r.x + step * dt, 54, limit)
 	var shelf := stage == Stage.CANOPY and canopy and r.x >= 240
 	var floor_y := BELT if shelf and r.height >= BELT else 0.0
+	hover = GameData.controls.hover(
+		r.seat, jump, hover, r.height == floor_y, r.fuel <= 0 or braking or pad.brake_held
+	)
 	if r.height == floor_y:
 		r.fuel = minf(1, r.fuel + dt)
 		if jump:

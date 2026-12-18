@@ -170,9 +170,12 @@ func _read_inputs() -> Dictionary:
 			"kb_fire": false,
 		}
 	# Player 2: Assigned Seat 1 gamepad OR shared keyboard (IJKL + O dash + U fire)!
-	var kb_x := (-1.0 if Input.is_key_pressed(KEY_J) else 0.0) + (1.0 if Input.is_key_pressed(KEY_L) else 0.0)
-	var kb_j_held := Input.is_key_pressed(KEY_I)
-	var kb_d_held := Input.is_key_pressed(KEY_O)
+	var kb_x := (
+		float(Input.is_key_pressed(GameData.controls.keys[8]))
+		- float(Input.is_key_pressed(GameData.controls.keys[7]))
+	)
+	var kb_j_held := Input.is_key_pressed(GameData.controls.keys[9])
+	var kb_d_held := Input.is_key_pressed(GameData.controls.keys[10])
 	var kb_j_just := kb_j_held and not _p2_jump_prev
 	var kb_d_just := kb_d_held and not _p2_dash_prev
 	_p2_jump_prev = kb_j_held
@@ -182,10 +185,10 @@ func _read_inputs() -> Dictionary:
 		"jump_just": kb_j_just or bool(pad["jump_just"]),
 		"jump_held": kb_j_held or bool(pad["jump_held"]),
 		"dash_just": kb_d_just or bool(pad["dash_just"]),
-		"brake_held": Input.is_key_pressed(KEY_K) or bool(pad["brake_held"]),
+		"brake_held": Input.is_key_pressed(GameData.controls.keys[11]) or bool(pad["brake_held"]),
 		"aim_vec": pad["aim_vec"],
 		"fire_held": bool(pad["fire_held"]),
-		"kb_fire": Input.is_key_pressed(KEY_U),
+		"kb_fire": Input.is_key_pressed(GameData.controls.keys[12]),
 	}
 
 
@@ -264,6 +267,9 @@ func _physics_process(delta: float) -> void:
 	var inp := _read_inputs()
 	_is_braking = bool(inp["brake_held"])
 	var on_floor := is_on_floor()
+	inp.jump_held = GameData.controls.hover(
+		player_id, inp.jump_just, inp.jump_held, on_floor, _is_braking or jet_fuel <= 1
+	)
 	if on_floor:
 		_coyote_timer = 0.12
 		if not _was_on_floor:
@@ -295,7 +301,8 @@ func _physics_process(delta: float) -> void:
 	if is_dashing:
 		_dash_timer -= delta
 		velocity.y *= 0.65
-		_spawn_afterimage(delta)
+		if not GameData.controls.reduced:
+			_spawn_afterimage(delta)
 		_check_dash_ram()
 		if _dash_timer <= 0.0:
 			is_dashing = false

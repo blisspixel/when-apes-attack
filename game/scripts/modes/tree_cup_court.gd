@@ -257,11 +257,7 @@ func _draw_overlay() -> void:
 
 
 func _controls() -> void:
-	var hints := "Roll to lob   A/D      Hover   Space      Wheelie drive   Shift      Pause   Esc"
-	if GameData.using_gamepad:
-		hints = "Roll to lob   Left stick      Hover   A      Wheelie drive   LB      Pause   Start"
-	elif cup.coop_mode:
-		hints = "Roll to lob   A/D + J/L      Hover   Space + I      Drive   Shift + O      Pause   Esc"
+	var hints := GameData.controls.hints(cup.coop_mode, GameData.using_gamepad, true)
 	_label(480, 519, hints, 16, WHITE)
 
 

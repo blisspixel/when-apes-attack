@@ -302,13 +302,13 @@ func _hud() -> void:
 	if game.stage < game.Stage.SILVERBACK:
 		_box(0, 54, 960 * game.progress / game.LENGTH[game.stage], 4, GOLD)
 	_box(0, 479, 960, 61, INK)
-	var key := "P1   A / D   Roll      Space   Hover      Right arrow   Fire      Shift   Wheelie"
-	if GameData.using_gamepad:
-		key = "Stick   Roll      A   Hover      RT   Fire      LB   Wheelie      Start   Pause"
-	_word(480, 501, key, 16)
-	var help := "Esc   Pause"
+	var key := GameData.controls.hints(game.pair, GameData.using_gamepad)
+	_word(480, 501, key, 15)
+	var help := (
+		"Tap again to cut hover" if true in GameData.controls.toggle else "Hold jump to hover"
+	)
 	if game.pair:
-		help = "P2   J / L   Roll      I   Hover      U   Fire      O   Wheelie      Esc   Pause"
+		help += "     /     Either rider can answer the knock"
 	_word(480, 525, help, 15, MINT)
 	if game.stopped:
 		var home: bool = game.stage == game.Stage.HOME

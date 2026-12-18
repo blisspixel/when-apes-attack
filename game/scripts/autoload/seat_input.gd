@@ -77,6 +77,7 @@ func _make_empty_state() -> Dictionary:
 		"right_y": 0.0,
 		"trigger_lt": 0.0,
 		"trigger_rt": 0.0,
+		"fire_btn": false,
 		"dpad_left": false,
 		"dpad_right": false,
 		"jump_btn": false,
@@ -243,6 +244,7 @@ func clear_seat_state(seat: int) -> void:
 
 
 func clear_all_states() -> void:
+	GameData.controls.clear()
 	for seat in range(_seat_states.size()):
 		_seat_states[seat] = _make_empty_state()
 
@@ -345,7 +347,7 @@ func _compute_dash_held(st: Dictionary) -> bool:
 
 func _compute_fire_held(st: Dictionary) -> bool:
 	var aim := _compute_aim_vec(st)
-	return aim != Vector2.ZERO or float(st["trigger_rt"]) > TRIGGER_THRESHOLD
+	return aim != Vector2.ZERO or st.fire_btn or float(st["trigger_rt"]) > TRIGGER_THRESHOLD
 
 
 func _on_joy_connection_changed(device_id: int, connected: bool) -> void:
@@ -418,12 +420,18 @@ func _input(event: InputEvent) -> void:
 	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.35):
 		GameData.set_using_gamepad(true)
 
+	var button := -1
+	if event is InputEventJoypadButton:
+		button = GameData.controls.logical_button(event.button_index)
+
 	# 4) Pause Menu Active — allow START unpause & ui_* focus nav ONLY from assigned active seats
 	if pause_overlay_active:
 		if event is InputEventJoypadButton:
 			if not event.pressed:
-				_apply_seat_button_release(seat, event.button_index)
-			if event.button_index == JOY_BUTTON_START:
+				_apply_seat_button_release(seat, button)
+			if button == JOY_BUTTON_START and event.button_index not in [
+				JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT
+			]:
 				get_viewport().set_input_as_handled()
 				if event.pressed and not event.is_echo():
 					clear_all_states()
@@ -446,7 +454,7 @@ func _input(event: InputEvent) -> void:
 	if modal_overlay_active:
 		if event is InputEventJoypadButton:
 			if not event.pressed:
-				_apply_seat_button_release(seat, event.button_index)
+				_apply_seat_button_release(seat, button)
 			if event.button_index == JOY_BUTTON_START:
 				get_viewport().set_input_as_handled()
 		return
@@ -457,19 +465,19 @@ func _input(event: InputEvent) -> void:
 
 	if event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
-		if event.button_index == JOY_BUTTON_START:
+		if button == JOY_BUTTON_START:
 			if event.pressed and not event.is_echo():
 				seat_pause_pressed.emit(seat)
 			return
-		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER or event.button_index == JOY_BUTTON_Y:
+		if button in [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_Y]:
 			if event.pressed and not event.is_echo():
 				seat_weapon_cycled.emit(seat, 1)
 			return
-		if event.button_index == JOY_BUTTON_X:
+		if button == JOY_BUTTON_X:
 			if event.pressed and not event.is_echo():
 				seat_weapon_cycled.emit(seat, -1)
 			return
-		_apply_seat_button(seat, event.button_index, event.pressed)
+		_apply_seat_button(seat, button, event.pressed)
 		return
 
 	# InputEventJoypadMotion during active gameplay
@@ -480,6 +488,8 @@ func _input(event: InputEvent) -> void:
 func _apply_seat_button(seat: int, button_index: int, pressed: bool) -> void:
 	var st: Dictionary = _seat_states[seat]
 	match button_index:
+		JOY_BUTTON_RIGHT_STICK:
+			st.fire_btn = pressed
 		JOY_BUTTON_DPAD_LEFT:
 			st["dpad_left"] = pressed
 		JOY_BUTTON_DPAD_RIGHT:
@@ -497,18 +507,7 @@ func _apply_seat_button(seat: int, button_index: int, pressed: bool) -> void:
 
 
 func _apply_seat_button_release(seat: int, button_index: int) -> void:
-	var st: Dictionary = _seat_states[seat]
-	match button_index:
-		JOY_BUTTON_DPAD_LEFT:
-			st["dpad_left"] = false
-		JOY_BUTTON_DPAD_RIGHT:
-			st["dpad_right"] = false
-		JOY_BUTTON_A:
-			st["jump_btn"] = false
-		JOY_BUTTON_B:
-			st["brake_btn"] = false
-		JOY_BUTTON_LEFT_SHOULDER:
-			st["dash_lb"] = false
+	_apply_seat_button(seat, button_index, false)
 
 
 func _apply_seat_motion(seat: int, axis: int, axis_value: float) -> void:

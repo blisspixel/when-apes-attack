@@ -70,10 +70,17 @@ func _factory() -> void:
 		for x in range(20, 960, 120):
 			draw_rect(Rect2(x, y - 11, 9, 21), Color("172544"))
 	for x in [224, 736]:
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(x - 31, 89), Vector2(x + 31, 89),
-			Vector2(x + 120, 257), Vector2(x - 120, 257)
-		]), Color("95fff31a"))
+		draw_colored_polygon(
+			PackedVector2Array(
+				[
+					Vector2(x - 31, 89),
+					Vector2(x + 31, 89),
+					Vector2(x + 120, 257),
+					Vector2(x - 120, 257)
+				]
+			),
+			Color("95fff31a")
+		)
 		draw_rect(Rect2(x - 42, 76, 84, 14), INK)
 		draw_rect(Rect2(x - 32, 87, 64, 4), MILK)
 	for x in [15, 945]:
@@ -93,9 +100,11 @@ func _dock(x: int, lit: bool) -> void:
 	if lit:
 		for i in range(2):
 			var y := 188 + i * 16 + 5 * sin(_phase * 5)
-			draw_polyline(PackedVector2Array([
-				Vector2(x - 18, y), Vector2(x, y + 10), Vector2(x + 18, y)
-			]), MINT, 6)
+			draw_polyline(
+				PackedVector2Array([Vector2(x - 18, y), Vector2(x, y + 10), Vector2(x + 18, y)]),
+				MINT,
+				6
+			)
 
 
 func _belt(x: float, y: float, width: float, accent: Color, moving := false) -> void:
@@ -121,10 +130,14 @@ func _machine() -> void:
 	draw_rect(Rect2(411, 63, 138, 81), Color("315576"))
 	for x in [420, 540]:
 		draw_rect(Rect2(x - 3, 63, 6, 81), PIPE)
-		var wire := PackedVector2Array([
-			Vector2(x, 132), Vector2(x, 172), Vector2(x + (x - 480) * 1.5, 172),
-			Vector2(x + (x - 480) * 1.5, 260)
-		])
+		var wire := PackedVector2Array(
+			[
+				Vector2(x, 132),
+				Vector2(x, 172),
+				Vector2(x + (x - 480) * 1.5, 172),
+				Vector2(x + (x - 480) * 1.5, 260)
+			]
+		)
 		draw_polyline(wire, INK, 10)
 		draw_polyline(wire, MINT if game.powered else STEEL, 3)
 		if game.powered:
@@ -159,21 +172,36 @@ func _machine() -> void:
 	draw_circle(socket, 23, color)
 	for dx in [-10, 4]:
 		draw_rect(Rect2(socket.x + dx, socket.y - 8, 7, 16), INK)
-	draw_colored_polygon(PackedVector2Array([
-		socket + Vector2(-16, -30), socket + Vector2(-20, -46),
-		socket + Vector2(-8, -39), socket + Vector2(0, -51),
-		socket + Vector2(8, -39), socket + Vector2(20, -46),
-		socket + Vector2(16, -30)
-	]), color)
+	draw_colored_polygon(
+		PackedVector2Array(
+			[
+				socket + Vector2(-16, -30),
+				socket + Vector2(-20, -46),
+				socket + Vector2(-8, -39),
+				socket + Vector2(0, -51),
+				socket + Vector2(8, -39),
+				socket + Vector2(20, -46),
+				socket + Vector2(16, -30)
+			]
+		),
+		color
+	)
 	for x in [330, 630]:
 		draw_dashed_line(Vector2(x, 268), Vector2(x, 334), STEEL, 3, 7)
 
 
 func _arrow(x: float, y: float, color: Color) -> void:
-	draw_polyline(PackedVector2Array([
-		Vector2(x - 6 * _direction, y - 10), Vector2(x + 4 * _direction, y),
-		Vector2(x - 6 * _direction, y + 10)
-	]), color, 5)
+	draw_polyline(
+		PackedVector2Array(
+			[
+				Vector2(x - 6 * _direction, y - 10),
+				Vector2(x + 4 * _direction, y),
+				Vector2(x - 6 * _direction, y + 10)
+			]
+		),
+		color,
+		5
+	)
 
 
 func _spill() -> void:
@@ -188,9 +216,11 @@ func _spill() -> void:
 	for x in [200, 760]:
 		for i in range(3):
 			var y := 381 - i * 16 + 4 * sin(_phase * 3)
-			draw_polyline(PackedVector2Array([
-				Vector2(x - 13, y), Vector2(x, y - 7), Vector2(x + 13, y)
-			]), MINT, 4)
+			draw_polyline(
+				PackedVector2Array([Vector2(x - 13, y), Vector2(x, y - 7), Vector2(x + 13, y)]),
+				MINT,
+				4
+			)
 
 
 func _draw_overlay() -> void:
@@ -219,10 +249,11 @@ func _draw_overlay() -> void:
 	_label(112, 45, "SPECIAL DELIVERY", 18, MILK, _hud)
 	var tip := "Shoot a banana toward the crown"
 	if game.carrier and game.carrier.position.y > 300:
-		var key := "A" if SeatInput.is_seat_using_gamepad(game.carrier.player_id) else "Space"
-		if game.carrier.player_id == 1 and key == "Space":
-			key = "I"
-		tip = "Hold %s to hover to the lit dock" % key
+		var seat: int = game.carrier.player_id
+		var scheme := GameData.controls
+		var key := scheme.pad(2) if SeatInput.is_seat_using_gamepad(seat) else scheme.key(2, seat)
+		var verb := "Tap" if scheme.toggle[seat] else "Hold"
+		tip = "%s %s to hover to the dock" % [verb, key]
 	elif game.powered:
 		tip = "Ride the belt to dispatch" if game.carrier else "Pick up the parcel"
 	if game.trial != game.Trial.NORMAL:
@@ -230,11 +261,7 @@ func _draw_overlay() -> void:
 	_label(486, 35, tip, 20, MINT if game.powered else MILK, _hud)
 	_label(748, 34, "%d / 3" % game.delivered, 23, GOLD, _hud)
 	_label(874, 35, "%05.2f s" % game.elapsed, 22, MILK, _hud)
-	var controls := "A/D  Roll     Arrows  Shoot     Space  Hover     Shift  Wheelie     Esc  Pause"
-	if GameData.using_gamepad:
-		controls = "Left stick  Roll     Right stick  Shoot     A  Hover     LB  Wheelie     Start  Pause"
-	elif game.coop_mode:
-		controls = "Roll  A/D + J/L    Shoot  Arrows + U    Hover  Space + I    Wheelie  Shift + O    Esc"
+	var controls := GameData.controls.hints(game.coop_mode, GameData.using_gamepad)
 	_label(480, 523, controls, 16, MILK, _hud)
 	if game.state != game.State.RUNNING:
 		_results()
@@ -278,9 +305,10 @@ func _results() -> void:
 	var done: bool = game.state == game.State.DELIVERED
 	var title := "ALL THREE DELIVERED" if done else "DELIVERY PAUSED"
 	_label(480, 201 - extra, title, 27, GOLD, _hud)
-	var status := "%05.2f s     /     %d charges     /     %d spills" % [
-		game.elapsed, game.charges, game.spills
-	]
+	var status := (
+		"%05.2f s     /     %d charges     /     %d spills"
+		% [game.elapsed, game.charges, game.spills]
+	)
 	_label(480, 238 - extra, status, 19, MILK, _hud)
 	var info := "Roll into the parcel, then reach the lit dock."
 	if done:

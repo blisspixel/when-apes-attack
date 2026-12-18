@@ -9,6 +9,7 @@ const Museum := preload("res://scripts/modes/classic_museum.gd")
 const COVER := preload("res://assets/arcade/cover.png")
 const ORIGINAL := preload("res://assets/bg/title.png")
 
+var _editor := preload("res://scripts/ui/control_editor.gd").new()
 var _active_scene: Node = null
 var _menu_layer: CanvasLayer
 var _menu_root: ColorRect
@@ -146,6 +147,9 @@ func _run_smoke_test() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _editor.handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
 			get_viewport().set_input_as_handled()
@@ -391,6 +395,9 @@ func _show_home(target: Button) -> void:
 func _update_hint_strip(is_gamepad: bool) -> void:
 	var centred := _sub_panel.visible and not _sub_panel.has_node("RoadPreview")
 	_hint_lbl.position.x = 260 if centred else 505
+	if GameData.last_save_load_status == "unsupported_format":
+		_hint_lbl.text = "Newer save detected. Changes will not be saved."
+		return
 	if is_gamepad:
 		_hint_lbl.text = (
 			"D-pad   Move      A   Select" + ("      B   Back" if _sub_panel.visible else "")
@@ -885,43 +892,41 @@ func _change_setting(key: String, step := 1) -> void:
 	_sub_panel.find_child(key, true, false).get_node("Detail").text = _setting_text(key)
 
 
-func _open_controls() -> void:
-	var box := _page("Controls", 806)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 9)
-	box.add_child(grid)
-	for row in [
-		["Campaign & Arcade", "Player 1", "Player 2", "Controller"],
-		["Move", "A / D", "J / L", "Left stick or D-pad"],
-		["Jump / hold to hover", "Space or W", "I", "A"],
-		["Wheelie", "Shift", "O", "LB or LT"],
-		["Brake / drop", "S", "K", "B"],
-		["Shoot / serve", "Click or arrows", "U", "Right stick or RT"],
-		["Switch gear", "1 to 4, Q / E, wheel", "Shared", "RB / Y or X"],
-		["Pause", "P or Esc", "P or Esc", "Start"],
-	]:
-		for cell in row:
-			var line := Menu.label(
-				grid, cell, 16, Menu.GOLD if grid.get_child_count() < 4 else Menu.PAPER
+func _open_controls(focus := 0) -> void:
+	var box := _page("Controls", 786)
+	var choices := []
+	var scheme := GameData.controls
+	for i in 3:
+		var name_text: String = ["Player 1 keys", "Player 2 keys", "Controller buttons"][i]
+		var button := Menu.option(box, "Layout%d" % i, name_text, _editor.open.bind(self, i))
+		var brief := scheme.pad(2) + "   Jump     " + scheme.pad(3) + "   Wheelie"
+		if i < 2:
+			brief = (
+				"%s / %s   Move     %s   Jump     %s   Fire"
+				% [scheme.key(0, i), scheme.key(1, i), scheme.key(2, i), scheme.key(5, i)]
 			)
-			line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	(
-		Menu
-		. label(
-			box,
-			"Rally   /   Jump to start. Brake while steering to drift. Use the wheelie button for items.",
-			15
-		)
-	)
-	Menu.label(
-		box,
-		"Original   /   A and D move. Space jumps. Arrows fire. P pauses. Esc or Back exits.",
-		15
-	)
-	Menu.column([Menu.option(box, "ControlsBackBtn", "Back", _close_sub_panel)])
+		Menu.detail(button, brief)
+		choices.append(button)
+	var motion := Menu.option(box, "MotionBtn", "Reduced motion", _motion)
+	Menu.detail(motion, "On" if scheme.reduced else "Off")
+	choices.append(motion)
+	Menu.label(box, "Fixed shortcuts", 18, Menu.GOLD)
+	for line in [
+		"Keys    /    W jumps. Esc pauses. Aim with the mouse or fire in a direction.",
+		"Pad    /    Move with the left stick. Aim with the right. RT fires and LT dashes.",
+		"Campaign    /    Select gear with 1 to 4, Q / E or the wheel. Y cycles forward.",
+		"Rally    /    Jump to start. Brake into turns to drift. Wheelie uses an item.",
+		"Original    /    A and D move. Space jumps. Arrows fire. P pauses. Esc exits.",
+	]:
+		Menu.label(box, line, 15)
+	choices.append(Menu.option(box, "ControlsBackBtn", "Back", _close_sub_panel))
+	Menu.column(choices, choices[focus])
+
+
+func _motion() -> void:
+	GameData.controls.reduced = not GameData.controls.reduced
+	GameData.save_settings()
+	_open_controls(3)
 
 
 func _open_credits_controls() -> void:

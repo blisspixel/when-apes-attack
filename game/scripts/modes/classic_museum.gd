@@ -217,7 +217,7 @@ func _process(delta: float) -> void:
 func _step_2000_frame() -> void:
 	_steps_executed += 1
 	# --- 1. HeroMovement() (hero.cpp:49-157) with keyboard + Seat 0 gamepad input ---
-	var move_x := clampf(Input.get_axis("move_left", "move_right") + SeatInput.get_seat_move_x(0), -1.0, 1.0)
+	var move_x := SeatInput.get_seat_move_x(0)
 	var right_down := Input.is_key_pressed(KEY_D) or move_x > 0.35
 	var left_down := Input.is_key_pressed(KEY_A) or move_x < -0.35
 

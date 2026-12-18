@@ -10,6 +10,8 @@ signal andrew_mode_triggered
 signal settings_changed
 signal input_device_changed(is_gamepad: bool)
 
+const Scheme := preload("res://scripts/autoload/control_scheme.gd")
+const SAVE_FORMAT := 1
 const Guard := preload("res://scripts/autoload/save_guard.gd")
 const WEAPON_ORDER: Array[String] = ["pistol", "shotgun", "minigun", "lasergun"]
 
@@ -373,6 +375,7 @@ const LORE_LOGS: Dictionary = {
 
 # Persistent / 2026+ QoL settings
 var crt_enabled: bool = true
+var controls := Scheme.new()
 var hit_flash := true
 var stick_profile := 1
 var shake_intensity: float = 1.0 # 0.0, 0.5, 1.0
@@ -882,6 +885,7 @@ func _should_skip_disk_save() -> bool:
 func parse_save_from_path(path: String) -> Dictionary:
 	var out := {
 		"status": "missing",
+		"controls": ConfigFile.new(),
 		"high_score": 0,
 		"best_combo": 0,
 		"crt_enabled": true,
@@ -920,6 +924,13 @@ func parse_save_from_path(path: String) -> Dictionary:
 	if raw_text.strip_edges() == "":
 		out["status"] = "corrupt_empty"
 		return out
+	# A newer writer may also introduce syntax we cannot parse. Read the leading
+	# format line before the restricted INI check so we never rotate over it.
+	var header := RegEx.create_from_string(r"^\s*\[format\]\s*version\s*=\s*([0-9]+)\s*(?:\n|$)")
+	var found := header.search(raw_text)
+	if found and (found.get_string(1).length() > 9 or int(found.get_string(1)) > SAVE_FORMAT):
+		out["status"] = "unsupported_format"
+		return out
 	if not Guard.valid_ini(raw_text):
 		out["status"] = "corrupt_syntax"
 		return out
@@ -929,6 +940,14 @@ func parse_save_from_path(path: String) -> Dictionary:
 		out["status"] = "corrupt_parse"
 		return out
 
+	var version: Variant = cfg.get_value("format", "version", 0)
+	if not version is int or version < 0 or version > SAVE_FORMAT:
+		out["status"] = "unsupported_format"
+		return out
+	if version == 1 and not is_same(cfg.get_value("footer", "complete", false), true):
+		out["status"] = "corrupt_incomplete"
+		return out
+	out["controls"] = cfg
 	var sanitized: Array[String] = out["sanitized_fields"]
 	var raw_hs = cfg.get_value("stats", "high_score", 0)
 	var hs_val := int(raw_hs) if Guard.number(raw_hs) else 0
@@ -1086,10 +1105,12 @@ func parse_save_from_path(path: String) -> Dictionary:
 
 
 func _save_data() -> void:
-	if _should_skip_disk_save():
+	if _should_skip_disk_save() or last_save_load_status == "unsupported_format":
 		return
 	_ensure_parent_dir(save_path)
 	var cfg := ConfigFile.new()
+	cfg.set_value("format", "version", SAVE_FORMAT)
+	controls.store(cfg)
 	cfg.set_value("stats", "high_score", high_score)
 	cfg.set_value("stats", "best_combo", best_combo)
 	cfg.set_value("stats", "discovered_lore", discovered_lore.keys())
@@ -1114,6 +1135,7 @@ func _save_data() -> void:
 			cfg.set_value("campaign_checkpoint", key, str(campaign_checkpoint.get(key, "")))
 		for key in ["unlocked_weapons", "upgrades"]:
 			cfg.set_value("campaign_checkpoint", key, campaign_checkpoint.get(key, []))
+	cfg.set_value("footer", "complete", true)
 	if not _replace_save(cfg):
 		push_warning("Could not write the save. The previous checkpoint is still on disk.")
 
@@ -1126,9 +1148,10 @@ func _replace_save(cfg: ConfigFile) -> bool:
 		return false
 	if cfg.save(temp) != OK or FileAccess.get_file_as_string(temp) != cfg.encode_to_text():
 		return false
-	var rotate: bool = (
-		FileAccess.file_exists(save_path) and parse_save_from_path(save_path).status == "ok"
-	)
+	var status: String = parse_save_from_path(save_path).status
+	if status == "unsupported_format":
+		return false
+	var rotate := status == "ok"
 	if rotate and DirAccess.rename_absolute(save_path, backup) != OK:
 		return false
 	if DirAccess.rename_absolute(temp, save_path) != OK:
@@ -1140,11 +1163,15 @@ func _replace_save(cfg: ConfigFile) -> bool:
 
 func _load_save() -> void:
 	var parsed := parse_save_from_path(save_path)
-	if parsed.status != "ok" and FileAccess.file_exists(save_path + ".bak"):
+	if (
+		parsed.status not in ["ok", "unsupported_format"]
+		and FileAccess.file_exists(save_path + ".bak")
+	):
 		parsed = parse_save_from_path(save_path + ".bak")
 	last_save_load_status = str(parsed.get("status", "missing"))
 	if last_save_load_status != "ok":
 		return
+	controls.restore(parsed.controls)
 	high_score = int(parsed["high_score"])
 	best_combo = int(parsed["best_combo"])
 	crt_enabled = bool(parsed["crt_enabled"])

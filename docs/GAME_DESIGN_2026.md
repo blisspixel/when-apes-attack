@@ -2,7 +2,7 @@
 
 **You are a courier in a jet-powered wheelchair on a planet where every banana is a battery. You need a ride home. The apes have a shipping department.**
 
-The [camp game](ARCHIVE_2000_ANALYSIS.md) and the existing six-act campaign are both playable. The scenes, Silverback counter and Arcade games below are in 0.6.0. The longer heist is a proposed rebuild. See the [studio review](STUDIO_REVIEW.md) for the decisions and the [roadmap](ROADMAP.md) for production order.
+The [camp game](ARCHIVE_2000_ANALYSIS.md) and the existing six-act campaign are both playable. The scenes, Silverback counter and Arcade games below are in 0.6.0. In 0.7.0, Truck chase and [Last Post](LAST_POST.md) let players try the heist and the later route in Arcade / Field trials. The longer campaign rebuild is still proposed. See the [studio review](STUDIO_REVIEW.md) for the decisions and the [roadmap](ROADMAP.md) for production order.
 
 ![Frodo takes a wheelie through the Banana Plant as the King watches his power supply fly past](../game/assets/arcade/special_delivery.png)
 

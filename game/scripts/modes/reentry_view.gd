@@ -541,7 +541,7 @@ func _finish() -> void:
 
 
 func _speed_lines() -> void:
-	if _speed < 0.35:
+	if GameData.controls.reduced or _speed < 0.35:
 		return
 	for i in range(40 if _boost else 15):
 		var side := 1 if i % 2 else -1
@@ -574,7 +574,7 @@ func _rider() -> void:
 	var jump: float = race.lift
 	var bump := sin(_distance * 0.92) * _speed * 1.6
 	var shake := 0.0
-	if race.impact > 0:
+	if race.impact > 0 and not GameData.controls.reduced:
 		shake = 6 * sin(_time * 53) * GameData.shake_intensity
 	_ellipse(base, 90 - jump * 18, 18 - 7 * jump, Color("02061ddd"))
 	if _boost:

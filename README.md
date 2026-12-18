@@ -12,7 +12,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week. A gr
 
 ## Play
 
-**[Download the latest release](https://github.com/blisspixel/when-apes-attack/releases/latest)**. Version 0.6.0 adds Canopy Rally, split-screen kart racing, a redesigned title menu, Stage Practice and a benchmark. Choose the archive for your system. The Windows build is unsigned and the Mac build uses an ad hoc signature without notarization. See [verification and launch guidance](docs/RELEASE_REHEARSAL.md) before opening a download.
+**[Download the latest release](https://github.com/blisspixel/when-apes-attack/releases/latest)**. Version 0.7.0 adds Last Post, Truck chase, Lookout 3D, two-player Continue, remappable controls and a personal ghost. Choose the archive for your system. The Windows build is unsigned and the Mac build uses an ad hoc signature without notarization. See [verification and launch guidance](docs/RELEASE_REHEARSAL.md) before opening a download.
 
 | System | From an extracted release | From source with Godot 4.8 |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ For a new source checkout, run `godot --headless --path game --import` first or 
 
 ## Choose a game
 
-The table describes `main`. The [0.6.0 download](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.6.0) predates Lookout 3D, Field trials, two-player Continue and personal ghosts.
+Campaign continues the six-act story. Field trials are short, replayable experiments. You can play them before starting a campaign.
 
 | Mode | Players | What to try |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ The table describes `main`. The [0.6.0 download](https://github.com/blisspixel/w
 | **Arcade / Time trial** | 1 | Beat the last post over 1,800 m in under 42 seconds. Chain rings, ride the blue strips and hop cargo. |
 | **Arcade / Endless Horde** | 1 or 2 local | Hold the Banana Plant floor for as long as you can. No exit objective. |
 | **Arcade / Lookout 3D** | 1 | Turn the globe, find six postmarks, inspect 3D souvenirs or play Freight Watch. All rewards are available with keys or touch. |
-| **Arcade / Field trials** | 1 or 2 local | Catch the ring truck, compare two factory routes or try a listening test. |
+| **Arcade / Field trials** | 1 or 2 local | Catch the ring truck, deliver Fig's bench in Last Post, compare factory routes or try a listening test. |
 | **Arcade / Benchmark** | Automatic | Watch Frodo take the ring line and measure frame times on this machine. |
 | **Stage Practice** | 1 | Jump into any of the six acts, retry it or choose another. Your campaign and records stay intact. |
 
@@ -46,7 +46,7 @@ The table describes `main`. The [0.6.0 download](https://github.com/blisspixel/w
 
 A fresh profile highlights **Campaign**. **Continue** appears first from Act 2 onward. Choose **Continue solo** or **Continue together**. With one controller, assign it to either rider. Starting a new solo or couch campaign then asks before replacing the checkpoint. Highlight **Play Original** to see the July 2000 poster, then select it to open the camp game.
 
-Move with the arrows, D-pad or mouse. Choose with Enter, A or a click. Esc or B goes back. In Arcade, move up or down to choose a game and left or right to choose how to play. **Controls** shows the modern layouts. **Camp Credits** shows the crew and the original controls.
+Move with the arrows, D-pad or mouse. Choose with Enter, A or a click. Esc or B goes back. In Arcade, move up or down to choose a game and left or right to choose how to play. **Controls** lets you change the modern layouts. **Camp Credits** shows the crew and the original controls.
 
 In Campaign, send a banana back at the Palm-Cannon Silverback. When the red ring pops out, either rider has 1.5 seconds to wheelie in and steal it. Ordinary damage still works. The new comics advance with Space, A or click. Esc or B skips them.
 
@@ -69,6 +69,20 @@ The page saves only the collection flags in local browser storage when available
 | Simia-9 | Collection |
 | --- | --- |
 | ![A raised postal route on the globe and Dot's first postcard](docs/screenshots/18-globe.png) | ![The 3D banana battery in Lost and Found](docs/screenshots/19-battery.png) |
+
+### Last Post
+
+Open **Arcade / Field trials / Last Post**. Play solo or share one stamp with another rider. Fire while standing on a numbered crate, then jump. Leave the stamp on the first crate and your partner can take the same shortcut. Move it to another crate and the first one loses its spring.
+
+| Return to sender | Flight home |
+| --- | --- |
+| ![The sorting clerk targets crate 2 while P1 waits on a spring](docs/screenshots/22-stamp.png) | ![Two escape pods approaching their numbered beacons](docs/screenshots/23-flight.png) |
+
+Catch three falling route cards. Jump to meet the last tram. In the sorting office, stamp the warned crate before the parcel hits to send it back. Stamp a stuck rider's crate to get them moving again. You can always take the stairs.
+
+Climb seven moving decks. The net brings back anyone who falls behind. Fire beside the three bolts to fold the sign into a ramp. Look under the tree before you leave. In the escape pods, use Jump to climb and Brake to cut thrust. Each pilot needs three beacons. A missed beacon comes around again.
+
+### Truck chase
 
 In **Arcade / Field trials**, the King's driver has stolen the ignition ring. Roll right, dodge oranges and move off the clerk's striped drop zone. Take the low road or fire at a banana to power the canopy belt. At the truck, return a toss and wheelie into the loose ring, or keep firing. Board the lift together. Wait for two knocks from crate 336, then tap fire once. This short rehearsal has no saves.
 
@@ -127,9 +141,13 @@ With one controller, choose its player when starting a two-player game. Two conn
 | Jump and hold to hover | Space or W | A | I |
 | Wheelie | Shift | LB or LT | O |
 | Brake or drop | S | B | K |
-| Aim and fire | Mouse and left click or arrows | Right stick or RT | U facing forward |
+| Aim and fire | Mouse and left click or arrows | Right stick, stick click or RT | U facing forward |
 | Cycle team gear in Campaign or Horde | 1 to 4, Q / E or mouse wheel | RB / Y or X | Shared |
 | Pause | P or Esc | Start on either assigned pad | P or Esc |
+
+These are the defaults. Open **Controls** and choose a keyboard or controller. Select a row and press a replacement. A used key swaps with its previous action, even across players. Esc or a click cancels listening. Restoring keyboards resets both and their hover modes. W, Esc, the other three aim arrows, weapon shortcuts, analog sticks and triggers keep their fixed jobs. Original Mode and menu navigation keep their own bindings.
+
+Choose **Hover mode** per player for Hold or Tap. With Tap, a second press, braking, landing or running out of fuel ends hover. Last Post uses ordinary jumps on land and the same preference for flight thrust. **Reduced motion** suppresses camera shake, hitstop and selected motion effects. Adjust flashes and vibration separately in Settings.
 
 Press F11 or Alt+Enter for fullscreen. Settings include stick dead zones, hit flashes, aim assist, vibration, screen shake, hitstop, in-game CRT and separate music and effects levels. Use Left and Right to adjust levels. Try typing `andrew` on the main title. Original Mode, Special Delivery, the Cup and Canopy Rally ignore it. In the Cup use Right Arrow or RT to serve. In the time trial press Space or A to start.
 

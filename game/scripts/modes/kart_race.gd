@@ -124,14 +124,17 @@ func _controls(seat: int) -> Dictionary:
 		pad.dash_just = pad.dash_just or Input.is_action_just_pressed("dash")
 		pad.brake_held = pad.brake_held or Input.is_action_pressed("brake")
 	else:
-		var turn := int(Input.is_key_pressed(KEY_L)) - int(Input.is_key_pressed(KEY_J))
+		var turn := (
+			int(Input.is_key_pressed(GameData.controls.keys[8]))
+			- int(Input.is_key_pressed(GameData.controls.keys[7]))
+		)
 		if turn != 0:
 			pad.move_x = turn
-		var jump := Input.is_key_pressed(KEY_I)
-		var item := Input.is_key_pressed(KEY_O)
+		var jump := Input.is_key_pressed(GameData.controls.keys[9])
+		var item := Input.is_key_pressed(GameData.controls.keys[10])
 		pad.jump_just = pad.jump_just or (jump and not _jump_down)
 		pad.dash_just = pad.dash_just or (item and not _item_down)
-		pad.brake_held = pad.brake_held or Input.is_key_pressed(KEY_K)
+		pad.brake_held = pad.brake_held or Input.is_key_pressed(GameData.controls.keys[11])
 		_jump_down = jump
 		_item_down = item
 	return pad
@@ -222,9 +225,8 @@ func _overlay() -> void:
 				233
 			)
 			_line("%d km/h" % (racer.speed * 3.6), y + 24, 16, Menu.PAPER, 475, 110)
-			var action := (
-				"LB" if SeatInput.is_seat_using_gamepad(i) else ("Shift" if i == 0 else "O")
-			)
+			var map := GameData.controls
+			var action := map.pad(3) if SeatInput.is_seat_using_gamepad(i) else map.key(3, i)
 			var item := (
 				"Collect a parcel"
 				if not racer.item
@@ -299,18 +301,25 @@ func _overlay() -> void:
 			211,
 			17
 		)
-		_line("P1     A / D   steer       Space   hop       S   drift       Shift   item", 258, 18)
-		if drivers.size() == 2:
-			_line(
-				"P2     J / L   steer               I   hop       K   drift            O   item",
-				287,
-				18
+		var scheme := GameData.controls
+		for i in drivers.size():
+			var text := (
+				"P%d     %s / %s  steer       %s  hop       %s  drift       %s  item"
+				% [
+					i + 1,
+					scheme.key(0, i),
+					scheme.key(1, i),
+					scheme.key(2, i),
+					scheme.key(4, i),
+					scheme.key(3, i)
+				]
 			)
-		_line(
-			"Pad     Stick   steer               A   hop       B   drift         LB   item", 316, 18
+			_line(text, 258 + i * 29, 17)
+		var pad_line := (
+			"Pad     Stick  steer       %s  hop       %s  drift       %s  item"
+			% [scheme.pad(2), scheme.pad(4), scheme.pad(3)]
 		)
+		_line(pad_line, 316, 17)
 		_line("Hold drift through a bend, then release for a boost.", 357, 17, Menu.GOLD)
 		if state == State.READY:
-			_line(
-				"Space, I or A to start" if drivers.size() == 2 else "Space or A to start", 411, 23
-			)
+			_line("Press jump to start", 411, 23)

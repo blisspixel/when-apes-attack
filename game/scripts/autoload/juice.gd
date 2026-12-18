@@ -28,11 +28,12 @@ func _process(delta: float) -> void:
 
 
 func add_shake(amount: float) -> void:
-	trauma = minf(1.0, trauma + amount * GameData.shake_intensity)
+	if not GameData.controls.reduced:
+		trauma = minf(1.0, trauma + amount * GameData.shake_intensity)
 
 
 func get_shake_offset() -> Vector2:
-	if trauma <= 0.001 or GameData.shake_intensity <= 0.01:
+	if GameData.controls.reduced or trauma <= 0.001 or GameData.shake_intensity <= 0.01:
 		return Vector2.ZERO
 	var power := trauma * trauma * 18.0 * GameData.shake_intensity
 	return Vector2(
@@ -42,7 +43,7 @@ func get_shake_offset() -> Vector2:
 
 
 func hitstop(duration: float = 0.04, scale: float = 0.06) -> void:
-	if not GameData.hitstop_enabled:
+	if GameData.controls.reduced or not GameData.hitstop_enabled:
 		return
 	Engine.time_scale = scale
 	_hitstop_timer = maxf(_hitstop_timer, duration)

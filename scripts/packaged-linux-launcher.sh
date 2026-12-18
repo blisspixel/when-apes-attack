@@ -23,4 +23,11 @@ if [ ! -s "$PCK_PATH" ]; then
     exit 2
 fi
 
+# The official Godot 4.8 template imports GLIBC_2.34.
+if libc="$(getconf GNU_LIBC_VERSION 2>/dev/null)" && [[ "$libc" =~ ^glibc\ ([0-9]+)\.([0-9]+) ]]; then
+    if (( BASH_REMATCH[1] < 2 || (BASH_REMATCH[1] == 2 && BASH_REMATCH[2] < 34) )); then
+        echo "ERROR: This build needs glibc 2.34 or newer. This system reports $libc." >&2
+        exit 2
+    fi
+fi
 exec "$BIN_PATH" "$@"

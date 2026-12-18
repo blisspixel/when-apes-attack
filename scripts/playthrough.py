@@ -113,6 +113,27 @@ def receipt_summary(name, work, out):
     return summary
 
 
+def verify_campaign(actions, riders):
+    """Demand one completed journey in order, including each seat on the road."""
+    expected = []
+    for act in range(1, 7):
+        expected.extend(
+            [
+                f"Act {act} checkpoint, {riders} rider(s)",
+                f"Act {act} objective and boss",
+            ]
+        )
+        if act == 2:
+            expected.extend(f"Road finish P{i + 1}" for i in range(riders))
+    expected.extend(["All acts recorded", "Victory returns to title"])
+    observed = [
+        line.split(", ", 1)[0] if "objective and boss," in line else line
+        for line in actions
+    ]
+    if observed != expected:
+        raise ValueError(f"Incomplete or out-of-order {riders}-rider campaign")
+
+
 def summarize(name, log, work, out):
     for line in log.splitlines():
         if any(error in line for error in ERRORS):
@@ -128,7 +149,10 @@ def summarize(name, log, work, out):
         if name == "smoke"
         else f"[{tag}] ALL CHECKS PASSED"
     )
-    if marker not in log:
+    if not any(
+        line == marker or (name in SUITES and line.startswith(marker + " "))
+        for line in log.splitlines()
+    ):
         raise ValueError(f"Missing {marker}")
     if name == "smoke":
         stages = re.findall(r"\[SMOKE\] Stage (\d+) OK: (.+)", log)
@@ -142,6 +166,8 @@ def summarize(name, log, work, out):
         ]
         if not actions or f"[{tag}] FAIL " in log:
             raise ValueError(f"Missing or failed {name} checks")
+        if tag == "CAMPAIGN":
+            verify_campaign(actions, 2 if name == "campaign_pair" else 1)
         return {"checks": len(actions), "actions": actions}
     return receipt_summary(name, work, out)
 
@@ -221,7 +247,7 @@ def play(godot, work, out):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--godot", required=True, help="Godot 4.7.2 executable or command on PATH"
+        "--godot", required=True, help="Godot 4.8 executable or command on PATH"
     )
     parser.add_argument(
         "--out", type=Path, help="Empty output directory (default builds/playthrough-*)"

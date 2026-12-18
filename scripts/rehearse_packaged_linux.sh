@@ -2,27 +2,27 @@
 set -euo pipefail
 
 # Issue #7 Packaged Linux Desktop First-Chapter Rehearsal
-# Reuses official Godot 4.7.2-stable Linux binary + official export templates (SHA-512 verified).
+# Reuses official Godot 4.8-stable Linux binary + official export templates (SHA-512 verified).
 # Produces a local/CI candidate archive + machine-readable receipts ONLY (no itch.io publish).
 
-GODOT_VERSION="4.7.2-stable"
-GODOT_TEMPLATE_DIR_VERSION="4.7.2.stable"
+GODOT_VERSION="4.8-stable"
+GODOT_TEMPLATE_DIR_VERSION="4.8.stable"
 PRESET_NAME="Linux Desktop"
 TARGET_ID="linux-x86_64"
 ARCHIVE_BASE="when-apes-attack-linux-x86_64"
 ARCHIVE_NAME="${ARCHIVE_BASE}.tar.gz"
 
 GODOT_LINUX_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-GODOT_LINUX_SHA512="9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"
+GODOT_LINUX_SHA512="3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
 
 GODOT_TEMPLATES_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
-GODOT_TEMPLATES_SHA512="ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079"
+GODOT_TEMPLATES_SHA512="1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-OUT_DIR="/tmp/packaged-rehearsal"
-GODOT_BIN="${GODOT_BIN:-$HOME/.local/godot-4.7.2/Godot_v${GODOT_VERSION}_linux.x86_64}"
+OUT_DIR=""
+GODOT_BIN="${GODOT_BIN:-$HOME/.local/godot-4.8/Godot_v${GODOT_VERSION}_linux.x86_64}"
 TEMPLATES_DIR="${GODOT_TEMPLATES_DIR:-$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR_VERSION}}"
 SEED="20000728"
 
@@ -67,8 +67,17 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-mkdir -p "$OUT_DIR"
-OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+if [ -z "$OUT_DIR" ]; then
+    OUT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/waa-packaged.XXXXXXXX")"
+else
+    mkdir -p "$OUT_DIR"
+    if [ -L "$OUT_DIR" ] || [ ! -O "$OUT_DIR" ] || [ -n "$(find "$OUT_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+        echo "Choose an empty output directory you own, without links or earlier receipts." >&2
+        exit 2
+    fi
+fi
+OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
+echo "[REHEARSAL] Output: $OUT_DIR"
 
 WORK_TMP="$(mktemp -d "${TMPDIR:-/tmp}/waa-rehearsal-work.XXXXXX")"
 ISO_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/waa-rehearsal-iso.XXXXXX")"
@@ -91,12 +100,12 @@ if [ ! -x "$GODOT_BIN" ]; then
     GODOT_DIR="$(dirname "$GODOT_BIN")"
     mkdir -p "$GODOT_DIR"
     GODOT_ZIP="$WORK_TMP/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-    curl -fsSL -o "$GODOT_ZIP" "$GODOT_LINUX_URL"
+    curl --proto =https --proto-redir =https --retry 3 -fsSL -o "$GODOT_ZIP" "$GODOT_LINUX_URL"
     echo "${GODOT_LINUX_SHA512}  ${GODOT_ZIP}" | sha512sum -c -
     unzip -q -o "$GODOT_ZIP" -d "$GODOT_DIR"
     chmod +x "$GODOT_BIN"
 fi
-echo "ac9f3af3d8b62237694bc03e7422b8f7b1a39095cf4eeaa8361b7465f13bc9dbaad47f60ac0ac217c9f0b2b3712be207039cd83953f4c72087214bd0357cabbc  $GODOT_BIN" | sha512sum -c -
+echo "6d85ecb672228d38d829077729121e6f353bc1fefba60009524afcb833093b4a1f73ff27de118998f82fc2ae1c5a718fbfce3493f61ff1ac277c3714dcee7ee7  $GODOT_BIN" | sha512sum -c -
 ENGINE_BANNER="$("$GODOT_BIN" --version | head -n 1 | tr -d '\r')"
 echo "[REHEARSAL] Engine version: $ENGINE_BANNER"
 
@@ -104,7 +113,7 @@ echo "[REHEARSAL] Ensuring official Godot ${GODOT_VERSION} Linux export template
 if [ ! -f "$TEMPLATES_DIR/linux_release.x86_64" ]; then
     mkdir -p "$TEMPLATES_DIR"
     TPZ_PATH="$WORK_TMP/Godot_v${GODOT_VERSION}_export_templates.tpz"
-    curl -fsSL -o "$TPZ_PATH" "$GODOT_TEMPLATES_URL"
+    curl --proto =https --proto-redir =https --retry 3 -fsSL -o "$TPZ_PATH" "$GODOT_TEMPLATES_URL"
     echo "${GODOT_TEMPLATES_SHA512}  ${TPZ_PATH}" | sha512sum -c -
     unzip -q -j -o "$TPZ_PATH" \
         "templates/linux_release.x86_64" \
@@ -115,7 +124,7 @@ if [ ! -f "$TEMPLATES_DIR/linux_release.x86_64" ]; then
 fi
 
 # Verify even a warm cache, then point Godot at exactly the checked templates.
-echo "08be8a6ab54c9dbadad046ab526f22e351bed43a92b3ad19436f53a9dd44267a8a96338252ebc28f31047dd23d3e27a89a9dd0a7aefede0b3a61fb2ac66fb08c  $TEMPLATES_DIR/linux_release.x86_64" | sha512sum -c -
+echo "99a8b13e67aac2ff408fb51efb272c9bab3508f9916f8c3b355cd10fe19e127a20328d2c7dd13c0dc14dd8dcd6d34068f58f37a8c1ab940ba7afacbff7e176bf  $TEMPLATES_DIR/linux_release.x86_64" | sha512sum -c -
 EXPORT_XDG_DATA_HOME="$WORK_TMP/export_xdg_data"
 mkdir -p "$EXPORT_XDG_DATA_HOME/godot/export_templates"
 ln -s "$(realpath "$TEMPLATES_DIR")" "$EXPORT_XDG_DATA_HOME/godot/export_templates/${GODOT_TEMPLATE_DIR_VERSION}"
@@ -158,7 +167,7 @@ How to run:
 
 Required files in this directory:
   - play-linux.sh            Launcher script (checks data pack presence)
-  - when-apes-attack.x86_64  Linux x86_64 Godot 4.7.2 release binary
+  - when-apes-attack.x86_64  Linux x86_64 Godot 4.8 release binary (glibc 2.34+)
   - when-apes-attack.pck     External game resource pack
 
 Controls (Default):

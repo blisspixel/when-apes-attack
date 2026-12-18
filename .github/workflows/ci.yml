@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   validate-game:
-    name: Godot 4.7 Headless Verification & Asset Checks
+    name: Godot 4.8 Headless Verification & Asset Checks
     runs-on: ubuntu-latest
     outputs:
       desktop: ${{ steps.changes.outputs.desktop }}
@@ -81,35 +81,35 @@ jobs:
           done
           echo "All required archive, game assets, presets, scripts, and docs verified."
 
-      - name: Cache Godot 4.7.2 Linux binary
+      - name: Cache Godot 4.8 Linux binary
         id: godot-cache
         uses: actions/cache@v6
         with:
-          path: ~/.local/godot-4.7.2
-          key: godot-4.7.2-stable-linux-x86_64
+          path: ~/.local/godot-4.8
+          key: godot-4.8-stable-linux-x86_64
 
-      - name: Install Godot 4.7.2 (headless Linux, SHA-512 verified)
+      - name: Install Godot 4.8 (headless Linux, SHA-512 verified)
         if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          mkdir -p ~/.local/godot-4.7.2
-          curl -fsSL -o /tmp/godot.zip \
-            "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
-          echo "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  /tmp/godot.zip" | sha512sum -c -
-          unzip -q /tmp/godot.zip -d ~/.local/godot-4.7.2
-          chmod +x ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64
+          mkdir -p ~/.local/godot-4.8
+          curl --proto =https --proto-redir =https --retry 3 -fsSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip"
+          echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  /tmp/godot.zip" | sha512sum -c -
+          unzip -q /tmp/godot.zip -d ~/.local/godot-4.8
+          chmod +x ~/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64
 
       - name: Import Godot project resources
         run: |
-          echo "ac9f3af3d8b62237694bc03e7422b8f7b1a39095cf4eeaa8361b7465f13bc9dbaad47f60ac0ac217c9f0b2b3712be207039cd83953f4c72087214bd0357cabbc  $HOME/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64" | sha512sum -c -
-          ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+          echo "6d85ecb672228d38d829077729121e6f353bc1fefba60009524afcb833093b4a1f73ff27de118998f82fc2ae1c5a718fbfce3493f61ff1ac277c3714dcee7ee7  $HOME/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64" | sha512sum -c -
+          ~/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64 \
             --headless --audio-driver Dummy --path game --import
 
       - name: Protect the live profile when verification has no scratch path
         run: |
           set -euo pipefail
           export XDG_DATA_HOME="$(mktemp -d)"
-          godot=~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64
+          godot=~/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64
           for mode in chapter reopen; do
             rc=0
             "$godot" --headless --path game -- "--verify-$mode" > "$XDG_DATA_HOME/$mode.log" 2>&1 || rc=$?
@@ -128,14 +128,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/playthrough.py \
-            --godot ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+            --godot ~/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64 \
             --out /tmp/ci-receipts/playthrough
 
       - name: Run 6-Act + Boss + 2P Co-Op + Andrew Mode + 2000 OG Boot Smoke Check
         run: |
           set -euo pipefail
           mkdir -p /tmp/ci-receipts
-          ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+          ~/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64 \
             --headless --audio-driver Dummy --path game \
             -- --smoke-test 2>&1 | tee /tmp/ci-receipts/smoke.log
           grep -q "\[SMOKE\] ALL SYSTEMS GREEN!" /tmp/ci-receipts/smoke.log
@@ -148,7 +148,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/ci-receipts
-          ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+          ~/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64 \
             --headless --audio-driver Dummy --path game \
             -- --verify-coop --receipt-out=/tmp/ci-receipts/coop_receipt.json 2>&1 | tee /tmp/ci-receipts/coop_verify.log
           grep -q "\[COOP-VERIFY\] ALL CHECKS PASSED" /tmp/ci-receipts/coop_verify.log
@@ -162,7 +162,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/ci-receipts/chapter
-          ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+          ~/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64 \
             --headless --audio-driver Dummy --path game \
             -- --verify-chapter --seed=20000728 \
                --receipt-dir=/tmp/ci-receipts/chapter \
@@ -179,7 +179,7 @@ jobs:
       - name: "Run Cross-Process Save-and-Reopen Verifier (#7)"
         run: |
           set -euo pipefail
-          ~/.local/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 \
+          ~/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64 \
             --headless --audio-driver Dummy --path game \
             -- --verify-reopen \
                --save-path=/tmp/ci-receipts/test_save.cfg \
@@ -209,17 +209,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Cache Godot 4.7.2 Linux binary
+      - name: Cache Godot 4.8 Linux binary
         uses: actions/cache@v6
         with:
-          path: ~/.local/godot-4.7.2
-          key: godot-4.7.2-stable-linux-x86_64
+          path: ~/.local/godot-4.8
+          key: godot-4.8-stable-linux-x86_64
 
-      - name: Cache Godot 4.7.2 Linux export templates
+      - name: Cache Godot 4.8 Linux export templates
         uses: actions/cache@v6
         with:
-          path: ~/.local/share/godot/export_templates/4.7.2.stable
-          key: godot-4.7.2-stable-linux-templates-x86_64-v1
+          path: ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-stable-linux-templates-x86_64-v1
 
       - name: Run packaged Linux desktop export and isolated first-chapter rehearsal
         run: |
@@ -280,7 +280,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .godot-downloads
-          key: godot-4.7.2-stable-${{ matrix.platform }}-downloads-v1
+          key: godot-4.8-stable-${{ matrix.platform }}-downloads-v1
       - name: Verify downloads, export, unpack and run isolated checks
         run: python scripts/rehearse_packaged_desktop.py --cache-dir .godot-downloads --out-dir rehearsal
       - name: Upload candidate and receipts

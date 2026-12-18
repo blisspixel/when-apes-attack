@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import plistlib
 import shutil
 import subprocess
@@ -13,22 +14,26 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "4.7.2-stable"
+VERSION = "4.8-stable"
 TARGETS = {"win32": "windows-x86_64", "darwin": "macos-universal"}
-ENGINE = {"win32": "win64.exe.zip", "darwin": "macos.universal.zip"}
-# https://github.com/godotengine/godot/releases/download/4.7.2-stable/SHA512-SUMS.txt
+ENGINE = {"win32": "win64.exe.zip", "darwin": f"macos.{platform.machine()}.zip"}
+# https://github.com/godotengine/godot/releases/download/4.8-stable/SHA512-SUMS.txt
 DIGESTS = {
     "win64.exe.zip": (
-        "83decd58fdf67b9d657958a1ae6bf1929c20785315a81effe245874cdc57acb7"
-        "09bf868e00778a96984338c1b29dafdb453c6847747694621c6ecf5da2259993"
+        "77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c"
+        "06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a"
     ),
-    "macos.universal.zip": (
-        "38aa16e5bba2083941fc5b3e54be0089bd4cc35e32415f5b9fd9a8a6a7b98182"
-        "55d44532ea8ef94b5aef56c4b407c2d634fa4f657e4ebe681ebbf59b7bac69ca"
+    "macos.arm64.zip": (
+        "3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826a"
+        "a13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5"
+    ),
+    "macos.x86_64.zip": (
+        "17bfb243272f764d2b29e3748f102ea9a4115b8f2dd40d88b951415b996d158b"
+        "70dd79f9df3236bab06084ae06123e5374b098a4f84e6b070904f17c9e9eb5f8"
     ),
     "export_templates.tpz": (
-        "ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5"
-        "f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079"
+        "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed49"
+        "7fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
     ),
 }
 MAC = sys.platform == "darwin"
@@ -48,7 +53,19 @@ def download(cache, suffix):
         with tempfile.TemporaryDirectory(dir=cache) as temp:
             part = Path(temp) / path.name
             subprocess.run(
-                ["curl", "--proto", "=https", "-fsSL", "--retry", "3", "-o", part, url],
+                [
+                    "curl",
+                    "--proto",
+                    "=https",
+                    "--proto-redir",
+                    "=https",
+                    "-fsSL",
+                    "--retry",
+                    "3",
+                    "-o",
+                    part,
+                    url,
+                ],
                 check=True,
             )
             if digest(part, "sha512") != DIGESTS[suffix]:

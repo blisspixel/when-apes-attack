@@ -49,7 +49,7 @@ class PlaythroughTest(unittest.TestCase):
             self.assertTrue(Path(env[key]).is_relative_to(cwd))
         if name == "import":
             self.assertIn("--import", command)
-            stdout.write(b"Godot Engine v4.7.2.stable.official")
+            stdout.write(b"Godot Engine v4.8.stable.official")
             return
         self.assertIn("--fixed-fps", command)
         options = dict(arg.split("=", 1) for arg in command if "=" in arg)
@@ -64,7 +64,12 @@ class PlaythroughTest(unittest.TestCase):
             self.assertIn(f"../scripts/verify_{script}.gd", command)
             self.assertEqual("--pair" in command, name == "campaign_pair")
             tag = playthrough.SCRIPTS[name]
-            text = f"[{tag}] PASS test\n[{tag}] ALL CHECKS PASSED"
+            actions = ["test"]
+            if tag == "CAMPAIGN":
+                riders = 2 if name == "campaign_pair" else 1
+                actions = self.campaign(riders)
+            text = "".join(f"[{tag}] PASS {action}\n" for action in actions)
+            text += f"[{tag}] ALL CHECKS PASSED"
         else:
             self.assertIn(f"--verify-{name}", command)
             text = f"[{name.upper()}-VERIFY] ALL CHECKS PASSED"
@@ -107,6 +112,32 @@ class PlaythroughTest(unittest.TestCase):
             path.write_text(json.dumps(data))
         stdout.write(self.logs.get(name, text).encode())
 
+    @staticmethod
+    def campaign(riders):
+        actions = []
+        for act in range(1, 7):
+            actions.append(f"Act {act} checkpoint, {riders} rider(s)")
+            actions.append(
+                f"Act {act} objective and boss, 10 kills, 3 lives, score 100"
+            )
+        actions[4:4] = ["Road finish P1", "Road finish P2"][:riders]
+        return actions + ["All acts recorded", "Victory returns to title"]
+
+    def test_incomplete_campaign_with_green_banner(self):
+        actions = self.campaign(2)
+        for i in range(len(actions)):
+            with self.subTest(omitted=actions[i]):
+                log = "".join(
+                    f"[CAMPAIGN] PASS {a}\n" for a in actions if a != actions[i]
+                )
+                log += "[CAMPAIGN] ALL CHECKS PASSED"
+                with self.assertRaisesRegex(ValueError, "Incomplete"):
+                    playthrough.summarize("campaign_pair", log, None, None)
+        with self.assertRaises(ValueError):
+            playthrough.verify_campaign(self.campaign(1), 2)
+        with self.assertRaises(ValueError):
+            playthrough.verify_campaign(actions[::-1], 2)
+
     def test_complete_and_isolated(self):
         self.assertEqual(playthrough.main(self.args), 0)
         self.assertFalse(self.work.exists())
@@ -114,7 +145,7 @@ class PlaythroughTest(unittest.TestCase):
         self.assertEqual(len(set(self.saves.values())), 12)
         report = json.loads((self.out / "report.json").read_text())
         self.assertTrue(report["passed"])
-        self.assertEqual(report["checks_passed"], 13)
+        self.assertEqual(report["checks_passed"], 42)
         self.assertEqual(self.saves["ghost"], self.saves["reentry"])
         self.assertEqual(report["results"]["chapter"]["progression"]["score"], 42)
         self.assertEqual(report["results"]["cup"]["actions"], ["rally"])

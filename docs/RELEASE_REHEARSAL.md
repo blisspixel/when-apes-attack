@@ -37,11 +37,17 @@ python scripts/rehearse_packaged_desktop.py --cache-dir "$env:TEMP/waa-downloads
 python3 scripts/rehearse_packaged_desktop.py --cache-dir "$HOME/Library/Caches/waa-downloads" --out-dir builds/macos-rehearsal
 ```
 
-The script verifies the editor and template archives against pinned [Godot 4.7.2 SHA-512 values](https://github.com/godotengine/godot/releases/download/4.7.2-stable/SHA512-SUMS.txt), including cache hits. It imports a temporary copy of the game, exports a release, packages the launcher and game, then compares the unpacked executable and data pack with the originals. On macOS it verifies both `arm64` and `x86_64` slices in the [universal app](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html).
+The script verifies the editor and template archives against pinned [Godot 4.8 SHA-512 values](https://github.com/godotengine/godot/releases/download/4.8-stable/SHA512-SUMS.txt), including cache hits. It imports a temporary copy of the game, exports a release, packages the launcher and game, then compares the unpacked executable and data pack with the originals. On macOS it verifies both `arm64` and `x86_64` slices in the [universal app](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html).
 
 The launchers check for missing data before a native dialog can block a headless run. Removing the PCK must produce exit code 2, the pack name and instructions to re-extract. After restoring the PCK the script runs the smoke test, chapter, reopen, co-op, delivery, Cup and road verifiers (the existing `reentry` command covers the trial and the split-screen race). Only chapter and reopen share a save. The output directory contains the ZIP, `SHA256SUMS`, logs, chapter replay and JSON receipts. Check `rehearsal_receipt.json` for the final result.
 
 The `native-desktop` jobs run on `windows-latest` and `macos-15` for tags, manual dispatch, and changes to `game/`, `scripts/` or the CI workflow on main and pull requests targeting main. The Linux jobs also run on unrelated changes. Each platform keeps its own `packaged-<platform>-rehearsal` artifact. The final job checks all three manifests and the combined manifest before uploading `desktop-candidates` to Actions.
+
+## Source toolchain on main
+
+[Godot 4.8 stable](https://github.com/godotengine/godot/releases/tag/4.8-stable) and matching templates build the next candidates. The v0.6.0 downloads have their own embedded runtime. The [migration guide](https://docs.godotengine.org/en/4.8/tutorials/migrating/upgrading_to_godot_4.8.html) covers the new built-in fullscreen binding. This project disables it so the existing handler owns both F11 and Alt+Enter and updates the label. Check one state change per press with Settings open, in a race and after a pause. Test the export as well as the editor on each OS.
+
+The macOS editor download follows the host CPU. Both editor digests are pinned and the exported app still needs both architectures. Linux verifies the extracted editor and release template on a warm cache too. The official Linux binaries reference GLIBC_2.34. On older distributions the launcher gives a compatibility message. Do not replace the system C library to run a game.
 
 ## Linux rehearsal and shared gameplay checks
 
@@ -98,7 +104,7 @@ On Linux or WSL2 (`x86_64`):
 bash scripts/rehearse_packaged_linux.sh --out-dir /tmp/packaged-rehearsal
 ```
 
-Inspect the generated outputs in `/tmp/packaged-rehearsal/`:
+Choose a fresh directory. Without `--out-dir`, the script creates one and prints its name. The example writes these files under `/tmp/packaged-rehearsal/`.
 - `when-apes-attack-linux-x86_64.tar.gz`
 - `SHA256SUMS`
 - `rehearsal_receipt.json`

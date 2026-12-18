@@ -61,7 +61,9 @@ static func profile(path: String) -> bool:
 
 static func safe_outputs(args: PackedStringArray, save: String) -> bool:
 	var path := canonical(save)
-	var reserved := [path, path + ".bak", path + ".tmp", path + ".ghost", path + ".ghost.tmp"]
+	var reserved := [path]
+	for suffix in [".bak", ".tmp", ".ghost", ".ghost.tmp", ".depot", ".depot.tmp"]:
+		reserved.append(path + suffix)
 	for i in args.size():
 		var key := args[i].get_slice("=", 0)
 		if key not in ["--receipt-out", "--reopen-out", "--receipt-dir"]:

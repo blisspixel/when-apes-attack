@@ -194,6 +194,41 @@ func _play_to_replay() -> void:
 	)
 
 
+# A controlled collision after the full input run, isolated from its random sequence.
+func _overlaps() -> void:
+	_museum._init_2000_state()
+	_museum._kills = 9
+	for i in 2:
+		var x := 100 + i * 300
+		var m: Dictionary = _museum._monkeys[i]
+		m.active = true
+		m.box = Rect2(x, 200, 81, 91)
+		m.loc = Vector2(x, 200)
+		m.goal = m.loc
+		m.new_move = false
+		_museum._spawn_2000_bullet(4, x - 20, 230)
+	_museum._step_2000_frame()
+	_check(_museum._kills == 11, "Two bullets hit distinct targets on the same tick")
+	_check(_museum._level == 2 and _museum._kills_rem in range(40, 61),
+		"Crossing ten in one tick still advances one wave")
+	_museum._step_2000_frame()
+	_check(_museum._level == 2 and _museum._monkeys[0].speed == 20,
+		"Wave speed increases once")
+	_museum._init_2000_state()
+	for i in 2:
+		var m: Dictionary = _museum._monkeys[i]
+		m.active = true
+		m.box = Rect2(290, 280, 81, 91)
+		m.loc = m.box.position
+		m.goal = m.loc
+		m.new_move = false
+	_museum._step_2000_frame()
+	_check(_museum._health == 90 and _museum._hit_delay == 1, "Two contacts cost one hit")
+	_museum._step_2000_frame()
+	_check(_museum._health == 90 and _museum._hit_delay == 2, "Contact delay survives overlap")
+	_museum._init_2000_state()
+
+
 func _check_secret(before: Dictionary) -> void:
 	for code in SECRET:
 		await _tap(code)
@@ -254,6 +289,7 @@ func _run() -> void:
 	if not _failed:
 		await _play_to_replay()
 	if not _failed:
+		_overlaps()
 		await _check_secret(before)
 	_check(_data.snapshot_persisted_campaign_state() == persisted, "Persisted progress unchanged")
 	if exists:

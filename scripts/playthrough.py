@@ -29,6 +29,8 @@ SCRIPTS = {
     "post": "POST",
     "ghost": "GHOST",
     "chase": "CHASE",
+    "depot_save": "DEPOT",
+    "depot_resume": "DEPOT",
     "campaign_solo": "CAMPAIGN",
     "campaign_pair": "CAMPAIGN",
 }
@@ -56,9 +58,13 @@ def command(name, godot, work, out):
         script = name.split("_")[0]
         args.extend(["--script", f"../scripts/verify_{script}.gd"])
     save = "campaign" if name in ("chapter", "reopen") else name
+    if name.startswith("depot_"):
+        save = "depot"
     if name == "ghost":
         save = "reentry"
     args.extend(["--", f"--seed={SEED}", f"--save-path={work.as_posix()}/{save}.cfg"])
+    if name == "depot_resume":
+        args.append("--resume-depot")
     if name == "campaign_pair":
         args.append("--pair")
     if name == "smoke":
@@ -203,9 +209,10 @@ def play(godot, work, out):
         if name == "reopen" and not results["chapter"]["passed"]:
             results[name] = {"passed": False, "skipped": "Chapter failed"}
             continue
-        if name == "delivery" and (work / "campaign.cfg").is_file():
+        if name in ("delivery", "depot_save") and (work / "campaign.cfg").is_file():
             # Packaged checks cover an empty profile. Also run with a real checkpoint.
-            shutil.copyfile(work / "campaign.cfg", work / "delivery.cfg")
+            target = "delivery" if name == "delivery" else "depot"
+            shutil.copyfile(work / "campaign.cfg", work / f"{target}.cfg")
         log = out / f"{name}.log"
         result = results[name] = {"passed": False, "log": log.name}
         start = time.monotonic()

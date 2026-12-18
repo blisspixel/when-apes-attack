@@ -7,6 +7,7 @@ signal return_to_menu
 
 enum Stage { HEIST, CANOPY, SORTING, SILVERBACK, LIFT, HOME }
 
+const Depot := preload("res://scripts/modes/depot.gd")
 const Actions := preload("res://scripts/ui/arcade_actions.gd")
 const View := preload("res://scripts/modes/chase_view.gd")
 const LENGTH := [180.0, 540.0, 400.0]
@@ -36,6 +37,8 @@ class Courier:
 		x = 210 - id * 104
 
 
+var checkpoint: Dictionary = {}
+var _bookmark: Dictionary = {}
 var pair := false
 var riders: Array[Courier] = []
 var stage := Stage.HEIST
@@ -102,7 +105,16 @@ func _restart() -> void:
 	window = 0
 	gate = 0
 	notice_time = 0
-	_enter(Stage.HEIST)
+	if checkpoint.is_empty():
+		_enter(Stage.HEIST)
+	else:
+		clock = checkpoint.clock
+		shortcut = checkpoint.shortcut
+		power_seat = checkpoint.power_seat
+		canopy = power_seat >= 0
+		spills = checkpoint.spills
+		metres = LENGTH[0] + LENGTH[1] + LENGTH[2]
+		_enter(Stage.SILVERBACK)
 	_overlay(false)
 
 
@@ -148,9 +160,20 @@ func _enter(next: Stage) -> void:
 	_next_toss = 1.2
 	if stage != Stage.HEIST:
 		AudioEngine.play_synth("unlock")
+	if stage == Stage.SILVERBACK:
+		if not checkpoint.is_empty():
+			_bookmark = checkpoint
+			_sign("Back at the depot. The ring is on the truck.")
+		elif Depot.record(self):
+			_bookmark = Depot.read()
+			_sign("Depot saved. Meet the Silverback!")
+		else:
+			_bookmark = {}
+			_sign("Depot unavailable. Keep rolling!")
 	if stage == Stage.LIFT:
 		_sign("Ring recovered! Board the truck.")
 	if stage == Stage.HOME:
+		Depot.finish(_bookmark)
 		_overlay(true)
 
 

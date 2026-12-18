@@ -68,6 +68,20 @@ There was a second problem. Crate centres are 0.64 lane units apart and ordinary
 
 Motion controls remain optional. [Physical validation in #21](https://github.com/blisspixel/when-apes-attack/issues/21) remains open. The browser and synthetic tests can establish input rules and stream cleanup. They cannot establish comfort or tracking quality on hardware.
 
+## What does the racing renderer spend?
+
+The 0.8.0 road renderer reuses one small disc texture for solid circles, stretched shadows and clouds. The renderer can group repeated draws. Spectators and stalls outside the viewport are skipped, with room allowed for the widest palm frond. The same projection, course and vehicle physics still drive play.
+
+At 1280 by 720 with the Windows OpenGL compatibility renderer and an RTX 4090, three fixed camera positions gave these application draw counts. The capture held the simulation still, waited nine frames and averaged the next 80.
+
+| Metres | 0.7.0 | Shared mask | Shared mask and culling |
+| ---: | ---: | ---: | ---: |
+| 285 | 1,130 | 849 | 849 |
+| 856 | 1,004 | 702 | 654 |
+| 1,326 | 1,074 | 749 | 743 |
+
+The mask changes how circle edges are sampled. After that change, turning on culling produced identical PNG bytes at each of these three positions. Those are spot checks. Frame rate on a busy machine varied between runs, so a reduction in draw calls cannot establish a sustained frame rate. Repeat the [live benchmark](PLAYTESTING.md#benchmark-checks) on the target device.
+
 ## Who would go back for a second look?
 
 [Guadagnoli and Lee](https://doi.org/10.3200/JMBR.36.2.212-224) distinguish a task's nominal demands from the difficulty a particular person experiences. [Deci, Koestner and Ryan](https://pubmed.ncbi.nlm.nih.gov/10589297/) found different effects for different kinds of rewards and feedback. Their studies cannot predict what a player will do for a digital souvenir. Give everyone the banana immediately. Let a player inspect a model, leave, or look for more. The crown is the only streak reward. No campaign power depends on it.

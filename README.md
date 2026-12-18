@@ -12,7 +12,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week. A gr
 
 ## Play
 
-**[Download the latest release](https://github.com/blisspixel/when-apes-attack/releases/latest)**. Version 0.7.0 adds Last Post, Truck chase, Lookout 3D, two-player Continue, remappable controls and a personal ghost. Choose the archive for your system. The Windows build is unsigned and the Mac build uses an ad hoc signature without notarization. See [verification and launch guidance](docs/RELEASE_REHEARSAL.md) before opening a download.
+**[Download the latest release](https://github.com/blisspixel/when-apes-attack/releases/latest)**. Version 0.8.0 adds a checkpoint for Truck chase, an eighth stop in Last Post, a no-stamp challenge and a co-op camera that keeps both chairs in sight. Choose the archive for your system. The Windows build is unsigned and the Mac build uses an ad hoc signature without notarization. See [verification and launch guidance](docs/RELEASE_REHEARSAL.md) before opening a download.
 
 | System | From an extracted release | From source with Godot 4.8 |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ The page saves only the collection flags in local browser storage when available
 
 ### Last Post
 
-Open **Arcade / Field trials / Last Post**. Play solo or share one stamp with another rider. Fire while standing on a numbered crate, then jump. Leave the stamp on the first crate and your partner can take the same shortcut. Move it to another crate and the first one loses its spring.
+Open **Arcade / Field trials / Last Post**. Choose Solo or Co-op with **Postmark Punch** or **No stamp**. With the punch, both riders share one stamp. Fire while standing on a numbered crate, then jump. Leave the stamp on the first crate and your partner can take the same shortcut. Move it to another crate and the first one loses its spring.
 
 | Return to sender | Flight home |
 | --- | --- |
@@ -80,11 +80,15 @@ Open **Arcade / Field trials / Last Post**. Play solo or share one stamp with an
 
 Catch three falling route cards. Jump to meet the last tram. In the sorting office, stamp the warned crate before the parcel hits to send it back. Stamp a stuck rider's crate to get them moving again. You can always take the stairs.
 
+Next, run **Bananalator 336** backwards. Stand at the numbered clutch and press Fire when the box is between the brackets. Watch the King's signature come off. A miss sends the same parcel around again. Get all three boards into the lift.
+
+![The third clutch is ready in the reverse factory](docs/screenshots/24-reverse.png)
+
 Climb seven moving decks. The net brings back anyone who falls behind. Fire beside the three bolts to fold the sign into a ramp. Look under the tree before you leave. In the escape pods, use Jump to climb and Brake to cut thrust. Each pilot needs three beacons. A missed beacon comes around again.
 
 ### Truck chase
 
-In **Arcade / Field trials**, the King's driver has stolen the ignition ring. Roll right, dodge oranges and move off the clerk's striped drop zone. Take the low road or fire at a banana to power the canopy belt. At the truck, return a toss and wheelie into the loose ring, or keep firing. Board the lift together. Wait for two knocks from crate 336, then tap fire once. This short rehearsal has no saves.
+In **Arcade / Field trials**, the King's driver has stolen the ignition ring. Roll right, dodge oranges and move off the clerk's striped drop zone. Take the low road or fire at a banana to power the canopy belt. At the truck, return a toss and wheelie into the loose ring, or keep firing. Board the lift together. Wait for two knocks from crate 336, then tap fire once. Reaching the Silverback saves a separate **Resume Truck chase** entry in Field trials. Return solo or with a partner. Retry from a resumed run takes you back to the boss. Answering Dot clears the bookmark. A new chase replaces it only when you reach the depot again.
 
 | Lookout 3D | Truck chase |
 | --- | --- |
@@ -133,7 +137,7 @@ Select Start using the mouse, Left/Right and Enter, or D-pad and A. Use **A / D*
 
 ### Campaign and Arcade controls
 
-With one controller, choose its player when starting a two-player game. Two connected controllers have separate assignments. You can also share a keyboard.
+With one controller, choose its player when starting a two-player game. Two connected controllers have separate assignments. You can also share a keyboard. In Campaign, close the gap when you see **Stay together**. If someone goes down, roll close and stay there for 1.4 seconds to bring them back without losing a shared life.
 
 | Action | P1 keyboard and mouse | Gamepad | P2 keyboard |
 | --- | --- | --- | --- |

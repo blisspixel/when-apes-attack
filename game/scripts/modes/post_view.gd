@@ -8,11 +8,13 @@ const MINT := Color("85ffe2")
 const RED := Color("e94735")
 const BLUE := Color("456188")
 const FLOOR := 429.0
+const PLANT := preload("res://assets/bg/inside_bp.png")
 const SKY := [
 	preload("res://assets/bg/jungle.png"),
 	preload("res://assets/bg/forest.png"),
 	preload("res://assets/bg/future.png"),
-	preload("res://assets/bg/inside_bp.png"),
+	PLANT,
+	PLANT,
 	preload("res://assets/bg/outside_bp.png"),
 	preload("res://assets/bg/boss_arena.png")
 ]
@@ -21,6 +23,7 @@ const NAMES := [
 	"DEEP FOREST",
 	"LAST TRAM",
 	"SORTING OFFICE",
+	"BANANALATOR 336",
 	"ORBITAL LIFT",
 	"KING'S DECK",
 	"HOME FLIGHT",
@@ -31,6 +34,7 @@ const JOBS := [
 	"Get under three falling route cards before they hit the net.",
 	"Jump to hand your route card to the conductor.",
 	"Stamp the marked crate to return cargo. Climb to the exit.",
+	"Stand by the numbered clutch. Fire as the box passes through.",
 	"Jump up seven decks. The net follows the leading rider.",
 	"Fire beside three bolts to turn the King's sign into a ramp.",
 	"Climb with Jump. Fly through your three numbered beacons.",
@@ -74,6 +78,8 @@ func _draw() -> void:
 			_forest()
 		g.Stop.TRAM:
 			_tram()
+		g.Stop.REVERSE:
+			_factory()
 		g.Stop.LIFT:
 			_lift()
 		g.Stop.SIGN:
@@ -149,8 +155,8 @@ func _stairs() -> void:
 		_clerk()
 	else:
 		_box(67, 158, 200, 86, INK)
-		_word(167, 191, "POSTMARK", 22, GOLD)
-		_word(167, 219, "One stamp to share", 16)
+		_word(167, 191, "POSTMARK" if g.stamps_enabled else "STAIRS", 22, GOLD)
+		_word(167, 219, "One stamp to share" if g.stamps_enabled else "No stamp today", 16)
 
 
 func _clerk() -> void:
@@ -185,6 +191,19 @@ func _envelope(x: float, y: float, c: Color) -> void:
 
 func _forest() -> void:
 	var x: float = g.DROPS[g.lane]
+	# The tangled arms of the Vine-Stalker point at the current delivery.
+	var perch := Vector2(803 if x < 480 else 153, 133)
+	for i in [-1, 1]:
+		var end := Vector2(perch.x + i * 74, 63)
+		draw_line(perch, end, INK, 18)
+		draw_line(perch, end, MINT, 7)
+		draw_circle(end, 13, INK)
+	draw_line(perch, Vector2(x, 84), INK, 9)
+	draw_line(perch, Vector2(x, 84), MINT, 4)
+	draw_circle(perch, 48, INK)
+	_head(perch.x, perch.y, 2, 0.69)
+	_box(perch.x - 77, 175, 154, 27, INK)
+	_word(perch.x, 194, "VINE-STALKER", 15, MINT)
 	_box(x - 69, FLOOR - 7, 138, 9, MINT)
 	for i in 6:
 		_box(x - 2, FLOOR - 31 - 47 * i, 5, 13, MINT)
@@ -215,13 +234,81 @@ func _tram() -> void:
 	_word(480, 458, "Delivered   %d / %d" % [g.cargo, g.riders.size()], 18)
 
 
+func _factory() -> void:
+	var x: float = g.belt_x
+	var clutch: float = g.CLUTCHES[g.parcels]
+	var engaged: bool = g.stripping
+	var ok: bool = g.in_clutch(x) and not engaged
+	var shade := MINT if engaged or ok else GOLD
+	# The exit bin fills with the three orange boards in delivery order.
+	_box(40, 83, 137, 227, INK)
+	_box(49, 141, 119, 154, BLUE)
+	_word(108, 119, "LIFT   %d/3" % g.parcels, 18, MINT)
+	for i in g.parcels:
+		_slat(108, 247 - 42 * i)
+	# Feed roller and removable signature plate.
+	_box(780, 84, 143, 228, INK)
+	_box(788, 92, 127, 213, Color("93648f"))
+	_word(851, 122, "336", 24)
+	for side in [-1, 1]:
+		var axis := Vector2(850, 215 + side * 45)
+		draw_circle(axis, 45, INK)
+		draw_circle(axis, 35, BLUE)
+		for i in 5:
+			draw_circle(axis + Vector2.from_angle(i * TAU / 5 + side * x / 30) * 24, 6, shade)
+		draw_circle(axis, 9, PAPER)
+	_box(193, 87, 573, 61, INK)
+	var label := "WAIT FOR THE BOX"
+	if engaged:
+		label = "<   REVERSE   <"
+	elif ok:
+		label = (
+			"FIRE NOW" if g.riders.any(func(r): return g.in_clutch(r.x)) else "GET TO THE CLUTCH"
+		)
+	_word(480, 125, label, 24, shade)
+	_box(70, 268, 824, 40, INK)
+	for i in 19:
+		draw_circle(Vector2(93 + i * 43, 288), 13, BLUE)
+		_word(93 + i * 43, 294, "<" if engaged else ">", 17, shade)
+	_box(clutch - g.REACH, 309, 2 * g.REACH, 118, Color("102038bb"))
+	for side in [-1, 1]:
+		var edge: float = clutch + g.REACH * side
+		_box(edge - 3, 180, 6, 88, shade)
+		_box(minf(edge, edge - side * 18), 180, 18, 7, shade)
+		_box(edge - 3, 309, 6, 119, shade)
+	_box(clutch - g.REACH, FLOOR, 2 * g.REACH, 38, shade)
+	_word(clutch, 454, "CLUTCH  %d" % (g.parcels + 1), 18, INK)
+	_box(x - 56, 192, 112, 76, INK)
+	_slat(x, 230)
+	if not engaged:
+		_box(x - 37, 205, 74, 51, PAPER)
+		_word(x, 238, "KING", 21, RED)
+	else:
+		_word(x, 237, "FIG", 19, INK)
+
+
+func _slat(x: float, y: float) -> void:
+	_box(x - 51, y - 17, 102, 34, INK)
+	_box(x - 47, y - 13, 94, 26, Color("ff782e"))
+	_box(x - 47, y - 13, 94, 5, GOLD)
+	for side in [-1, 1]:
+		draw_circle(Vector2(x + side * 39, y), 3, INK)
+
+
 func _lift() -> void:
 	for x in [92, 875]:
 		_box(x - 12, 45, 24, 430, INK)
 		for i in 12:
 			_box(x - 5, 33 + fmod(i * 40 + g.camera, 440), 10, 18, BLUE)
 	_box(776, 97, 151, 63, INK)
-	_head(851, 113, 5, 0.52)
+	# The Warden's winch moves with the odd decks.
+	var pulley := Vector2(850 + 30 * sin(g.age * 1.4), 197)
+	for side in [-1, 1]:
+		draw_line(Vector2(850 + side * 52, 154), pulley, INK, 10)
+	draw_circle(pulley, 26, INK)
+	draw_circle(pulley, 16, GOLD)
+	draw_arc(pulley + Vector2(0, 34), 16, -0.22, PI * 1.5, 14, INK, 8)
+	_head(851, 113, 4, 0.52)
 	_word(851, 150, "WARDEN", 15, GOLD)
 	for i in range(1, g.TOP + 1):
 		var x: float = g.lift_x(i, g.age)
@@ -363,6 +450,12 @@ func _hud() -> void:
 	_box(0, 0, 960, 57, INK)
 	_word(107, 34, NAMES[g.stop], 17, GOLD)
 	var job: String = JOBS[g.stop]
+	if not g.stamps_enabled and g.stop in [g.Stop.SCHOOL, g.Stop.CLERK]:
+		job = (
+			"Jump up the stairs. Keep clear of the marked drop."
+			if g.stop == g.Stop.CLERK
+			else "Jump from crate to crate to reach the exit."
+		)
 	if g.stop == g.Stop.SIGN and false not in g.bolts:
 		job = "The bench is under Fig's tree. Roll up the sign to take off!"
 	_word(514, 34, job, 16)
@@ -381,17 +474,21 @@ func _hud() -> void:
 		g.Stop.FLIGHT:
 			var brake: String = c.pad(4) if pad else c.pair_key(4, g.pair)
 			line = "Climb   %s       Cut thrust   %s       Pause   %s" % [jump, brake, pause]
+		g.Stop.REVERSE:
+			line = "Roll   %s       Fire   %s       Pause   %s" % [move, fire, pause]
 		g.Stop.LIFT, g.Stop.TRAM:
 			line = "Roll   %s       Jump   %s       Pause   %s" % [move, jump, pause]
 		g.Stop.FOREST:
 			line = "Roll   %s       Pause   %s" % [move, pause]
 		g.Stop.HOME:
-			_word(480, 513, "Last Post    /    Seven dispatches delivered", 18, MINT)
+			_word(480, 513, "Last Post    /    Eight dispatches delivered", 18, MINT)
 	if g.stop != g.Stop.HOME:
 		_word(480, 498, line, 16)
-	var hint: String = "Last Post    /    Dispatch %d of 7" % (g.stop + 1)
-	if g.stop == g.Stop.CLERK and g.pair:
+	var hint: String = "Last Post    /    Dispatch %d of 8" % (g.stop + 1)
+	if g.stop == g.Stop.CLERK and g.pair and g.stamps_enabled:
 		hint = "Stamp a stuck partner's crate to release them."
+	elif g.stop == g.Stop.REVERSE:
+		hint = "Strip the King's signature and send Fig's three boards to the lift."
 	elif g.stop == g.Stop.FLIGHT:
 		hint = "Match your number to the gap. Missed gates come around again."
 	elif g.stop in [g.Stop.SCHOOL, g.Stop.LIFT] and g.pair:

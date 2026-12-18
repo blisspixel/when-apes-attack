@@ -51,13 +51,15 @@ func _run() -> void:
 		for i in 6:
 			await _tap(KEY_DOWN)
 		await _tap(KEY_ENTER)
-		if pair:
+		await _tap(KEY_DOWN)
+		if not pair:
 			await _tap(KEY_DOWN)
 		await _tap(KEY_ENTER)
 		var g = main._active_scene
 		if not g or not g.has_method("lift_x"):
 			_check(false, "Launch from Field trials")
 			break
+		_check(g.stamps_enabled == pair, "Choose stamp or ordinary stairs")
 		_check(g.riders.size() == (2 if pair else 1), "Seats")
 		await _tap(KEY_ESCAPE)
 		var time: float = g.clock
@@ -126,6 +128,10 @@ func _run_route(g) -> void:
 				goal[r.seat]
 			)
 	_check(g.stop == g.Stop.HOME, "All riders signed after piloting")
+	_check(g.parcels == 3 and g.rollers[0] + g.rollers[1] == 3, "One reverse per parcel")
+	_check(g.overprints == 1, "A missed timing window recirculates the parcel")
+	if g.pair:
+		_check(g.rollers[0] > 0 and g.rollers[1] > 0, "Both riders operate the clutches")
 	if g.pair:
 		_check(g.launches >= 2 and g.assists >= 1, "One rider leaves the spring for another")
 		_check(g.misses >= 1 and g.rescues >= 1, "Mistimed drop and partner rescue")
@@ -162,6 +168,12 @@ func _drive(g, r) -> void:
 		g.Stop.TRAM:
 			x = 184
 			jump = r.deck == 0 and g.tram_x() < 262
+		g.Stop.REVERSE:
+			x = g.CLUTCHES[g.parcels]
+			if g.overprints == 0:
+				fire = (g.age < 0.2 or (g.age > 0.93 and g.age < 1.02)) and not r.fire
+			elif g.in_clutch(r.x) and g.in_clutch(g.belt_x) and not g.stripping:
+				fire = not g.pair or r.seat == g.parcels % 2 or g.parcels == 2
 		g.Stop.LIFT:
 			if r.seat == 0 or g.age > 6.0:
 				if r.deck >= 0:

@@ -124,6 +124,15 @@ jobs:
           done
           test -z "$(find "$XDG_DATA_HOME" -name when_apes_attack_save.cfg -o -name player.cfg)"
 
+      - name: Verify the isolated loopback delivery room
+        run: |
+          set -euo pipefail
+          ~/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64 \
+            --headless --fixed-fps 60 --path scripts/relay_lab --quit-after 2400 \
+            --script res://verify.gd 2>&1 | tee /tmp/bay.log
+          grep -Fq '[BAY] ALL CHECKS PASSED' /tmp/bay.log
+          if grep -Eq 'ERROR:|ObjectDB instances were leaked' /tmp/bay.log; then exit 1; fi
+
       - name: Run isolated automated playthroughs and record outcomes
         run: |
           set -euo pipefail

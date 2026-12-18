@@ -30,6 +30,7 @@ var max_jet_fuel: float = 100.0
 var is_jetpacking: bool = false
 var is_dashing: bool = false
 var is_slamming: bool = false
+var teammate: CharacterBody2D
 var is_downed: bool = false
 var _revive_progress: float = 0.0
 var _is_braking: bool = false
@@ -247,7 +248,7 @@ func _physics_process(delta: float) -> void:
 	if is_downed:
 		velocity.x = lerpf(velocity.x, 0.0, delta * 8.0)
 		velocity.y += BASE_GRAVITY * gravity_scale * delta
-		move_and_slide()
+		_move_on_stage()
 		var partner_near := false
 		for p in get_tree().get_nodes_in_group("player"):
 			if p != self and p is Node2D and not p.get("is_downed"):
@@ -349,8 +350,7 @@ func _physics_process(delta: float) -> void:
 	# Aim & Shooting
 	_update_aim_and_fire(inp)
 
-	move_and_slide()
-	global_position.x = clampf(global_position.x, 38.0, stage_width - 38.0)
+	_move_on_stage()
 	if global_position.y < 36.0:
 		global_position.y = 36.0
 		velocity.y = maxf(0.0, velocity.y)
@@ -359,6 +359,21 @@ func _physics_process(delta: float) -> void:
 	conveyor_push = 0.0
 	_update_visuals(delta, move_x)
 	queue_redraw()
+
+
+func _move_on_stage() -> void:
+	var before := global_position.x
+	move_and_slide()
+	global_position.x = clampf(global_position.x, 38.0, stage_width - 38.0)
+	if not is_instance_valid(teammate):
+		return
+	# At minimum zoom the viewport spans 1,231 world pixels. Stop only
+	# outward movement, so a partner can always turn back for a revive.
+	var other := teammate.global_position.x
+	var span := maxf(1000.0, absf(before - other))
+	if absf(global_position.x - other) > span:
+		global_position.x = clampf(global_position.x, other - span, other + span)
+		velocity.x = 0.0
 
 
 func _start_dash(move_x: float) -> void:

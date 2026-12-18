@@ -484,7 +484,7 @@ func _guard() -> void:
 		not ProjectSettings.get_setting("display/window/size/enable_toggle_fullscreen_shortcut"),
 		"Only the game handles Alt+Enter"
 	)
-	for suffix in [".tmp", ".ghost", ".ghost.tmp", ".bak.", ".bak "]:
+	for suffix in [".tmp", ".ghost", ".ghost.tmp", ".depot", ".depot.tmp", ".bak.", ".bak "]:
 		_check(
 			not guard.safe_outputs(["--receipt-out", _path + suffix], _path), "Protect " + suffix
 		)

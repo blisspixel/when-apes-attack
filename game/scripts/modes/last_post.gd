@@ -2,7 +2,7 @@ extends Node2D
 ## A standalone route through the dead letter office. No inventory or save writes.
 signal return_to_menu
 
-enum Stop { SCHOOL, FOREST, TRAM, CLERK, LIFT, SIGN, FLIGHT, HOME }
+enum Stop { SCHOOL, FOREST, TRAM, CLERK, REVERSE, LIFT, SIGN, FLIGHT, HOME }
 
 const Actions := preload("res://scripts/ui/arcade_actions.gd")
 const View := preload("res://scripts/modes/post_view.gd")
@@ -10,6 +10,8 @@ const PADS := [250.0, 440.0, 620.0, 820.0]
 const LEVELS := [0.0, 82.0, 164.0, 246.0]
 const DROPS := [275.0, 710.0, 465.0]
 const BOLTS := [185.0, 400.0, 615.0]
+const CLUTCHES := [275.0, 685.0, 470.0]
+const REACH := 74.0
 const HEIGHTS := [84.0, 225.0, 125.0]
 const GRAVITY := 1250.0
 const SPEED := 315.0
@@ -37,6 +39,12 @@ class Rider:
 		x = 145 - id * 76
 
 
+var stamps_enabled := true
+var parcels := 0
+var overprints := 0
+var rollers := [0, 0]
+var belt_x := 0.0
+var stripping := false
 var pair := false
 var riders: Array[Rider] = []
 var stop := Stop.SCHOOL
@@ -91,6 +99,9 @@ func _restart() -> void:
 	misses = 0
 	rescues = 0
 	bolts.fill(false)
+	parcels = 0
+	overprints = 0
+	rollers.fill(0)
 	_enter(Stop.SCHOOL)
 	_overlay(false)
 
@@ -125,6 +136,8 @@ func _enter(next: Stop) -> void:
 	catches = 0
 	lane = 0
 	cargo = 0
+	belt_x = 110
+	stripping = false
 	returned = false
 	note_time = 0
 	GameData.controls.clear()
@@ -166,6 +179,8 @@ func _physics_process(dt: float) -> void:
 			_tram()
 		Stop.CLERK:
 			_sort(dt)
+		Stop.REVERSE:
+			_reverse(dt)
 		Stop.LIFT:
 			_follow(dt)
 		Stop.FLIGHT:
@@ -239,13 +254,16 @@ func pad_at(r: Rider) -> int:
 
 
 func _punch(r: Rider) -> void:
+	if stop == Stop.REVERSE:
+		_engage(r)
+		return
 	if stop == Stop.SIGN:
 		for i in 3:
 			if absf(r.x - BOLTS[i]) <= 75 and not bolts[i]:
 				bolts[i] = true
 				_notice("Loose!   %d / 3" % bolts.count(true))
 				return
-	if stop not in [Stop.SCHOOL, Stop.CLERK]:
+	if not stamps_enabled or stop not in [Stop.SCHOOL, Stop.CLERK]:
 		return
 	var pad := pad_at(r)
 	if pad < 0:
@@ -366,6 +384,47 @@ func _sort(dt: float) -> void:
 		cycle = 0
 		returned = false
 		target = (target + 1) % 3
+
+
+func in_clutch(x: float) -> bool:
+	return parcels < CLUTCHES.size() and absf(x - CLUTCHES[parcels]) <= REACH
+
+
+func _engage(r: Rider) -> void:
+	if stripping:
+		return
+	if not in_clutch(r.x):
+		_notice("Move to clutch %d first." % (parcels + 1))
+	elif not in_clutch(belt_x):
+		_notice("Wait until the parcel is inside the brackets.")
+	else:
+		stripping = true
+		rollers[r.seat] += 1
+		_notice("P%d reversed 336. Off comes the King's name!" % (r.seat + 1))
+
+
+func _reverse(dt: float) -> void:
+	# A reversed parcel must reach the lift before the next clutch can engage.
+	# Two players pressing on the same tick still transfer just one parcel.
+	cycle += dt
+	if stripping:
+		belt_x -= 430 * dt
+		if belt_x <= 94:
+			parcels += 1
+			if parcels == 3:
+				_enter(Stop.LIFT)
+				return
+			AudioEngine.play_synth("unlock")
+			stripping = false
+			cycle = 0
+			belt_x = 110
+	elif cycle >= 0.9:
+		belt_x += 225 * dt
+		if belt_x > 870:
+			overprints += 1
+			_notice("Signed again. Same parcel, another pass.")
+			belt_x = 110
+			cycle = 0
 
 
 func gate_x() -> float:

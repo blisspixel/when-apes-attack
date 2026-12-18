@@ -46,8 +46,8 @@ At v0.4.0 the 35 tracked archive files have Git tree ID `c00d885110d4ccd31bf84f8
 | Source observation | Current recreation and decision |
 | --- | --- |
 | [hero.cpp](../archive-2000/frodo/hero.cpp) draws the hero before incrementing the animation and bullets before moving them. [enemies.cpp](../archive-2000/frodo/enemies.cpp) also draws before advancing counters. | Godot draws after the simulation step. Compare the first visible frame, death and bullet origin against reference footage. Check the 91/90-pixel source heights versus 92/91-pixel sheet strides before recutting anything. |
-| [collision.cpp](../archive-2000/frodo/collision.cpp) can process multiple overlapping apes on a damage tick. | Godot stops after one. Record a controlled overlap and review before changing damage. |
+| [collision.cpp](../archive-2000/frodo/collision.cpp) can process multiple overlapping apes on a damage tick. | A controlled two-ape overlap in the recreation costs ten health once. The hit delay goes from one to two on the next step. This deliberate difference prevents stacked damage and stays covered by the Original test. |
 | The original Game Over waits 1.5 seconds and terminates. | Godot shows it for 1.8 seconds and returns to the camp menu. Keep replay convenient. |
-| [init.cpp](../archive-2000/frodo/init.cpp) tests equality with the kill threshold. | Several opponents defeated on the same tick can skip that exact value. Reproduce before deciding on a narrowly scoped progression repair. Do not rebalance wave speed. |
+| [init.cpp](../archive-2000/frodo/init.cpp) tests equality with the kill threshold. | Confirmed with two bullets hitting distinct targets in one 50 ms step. At nine kills the next count was eleven and the level stayed at one. In 0.8.0 the recreation advances on reaching or passing the threshold. The original speed increase and next quota remain intact. The archive is unchanged. |
 
 Capture observations separately from proposed fixes. The binary remains outside exported builds.

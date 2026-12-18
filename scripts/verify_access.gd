@@ -305,6 +305,90 @@ func _copy() -> void:
 		)
 
 
+func _team() -> void:
+	var game = _main._active_scene
+	game._hud.hide_stage_intro()
+	game._spawn_timer = 20.0
+	var p = game._player
+	var q = game._player2
+	p.position.x = 240
+	q.position.x = 1220
+	var event := InputEventKey.new()
+	event.keycode = KEY_L
+	event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	for i in 38:
+		await physics_frame
+	event.pressed = false
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await process_frame
+	_check(
+		absf(q.position.x - p.position.x - 1000) < 1 and game._hud._regroup.visible,
+		"Both riders stay inside the shared view"
+	)
+	var left: Vector2 = p.get_global_transform_with_canvas().origin
+	var right: Vector2 = q.get_global_transform_with_canvas().origin
+	_check(left.x > 35 and right.x < 925, "Camera keeps both chairs on the canvas")
+	p.velocity = Vector2.ZERO
+	q.velocity = Vector2.ZERO
+	var lives: int = _data.lives
+	q.take_damage(500)
+	for i in 15:
+		await physics_frame
+	_check(
+		q.is_downed and q._revive_progress == 0 and _data.lives == lives,
+		"Downed partner waits without charging a life"
+	)
+	p.position = q.position - Vector2(65, 0)
+	for i in 35:
+		await physics_frame
+	_check(
+		q._revive_progress > 0 and not game._hud._regroup.visible, "Closing the gap starts a revive"
+	)
+	p.position.x -= 210
+	var previous: float = q._revive_progress
+	for i in 15:
+		await physics_frame
+	_check(q._revive_progress < previous and q.is_downed, "Leaving slows the rescue")
+	p.position = q.position - Vector2(65, 0)
+	for i in 100:
+		await physics_frame
+	_check(
+		(
+			not q.is_downed
+			and _data.p2_health == int(_data.max_health * 0.65)
+			and _data.lives == lives
+		),
+		"Teammate revived at 65 percent without a shared life"
+	)
+	_data.bananas = 80
+	game._complete_stage()
+	await process_frame
+	await process_frame
+	var buy = game._hud._shop_cards.find_child("ShopBuyBtn_*", true, false)
+	if not buy:
+		_check(false, "Choose a team upgrade")
+		return
+	var item: String = str(buy.name).trim_prefix("ShopBuyBtn_")
+	var cost := 0
+	for upgrade in _data.UPGRADES:
+		if upgrade.id == item:
+			cost = upgrade.cost
+	buy.grab_focus()
+	await _press([KEY_ENTER])
+	_check(
+		(
+			cost > 0
+			and _data.has_upgrade(item)
+			and _data.bananas == 80 - cost
+			and _focused("ShopNextBtn")
+		),
+		"Shared shop charges once and restores focus"
+	)
+
+
 func _run() -> void:
 	_data = root.get_node("GameData")
 	_path = ProjectSettings.globalize_path(_data.save_path)
@@ -323,6 +407,7 @@ func _run() -> void:
 	await process_frame
 	await _layouts()
 	await _copy()
+	await _team()
 	if not _failed:
 		print("[ACCESS] ALL CHECKS PASSED")
 	quit(1 if _failed else 0)

@@ -22,7 +22,9 @@ The Palm-Cannon Silverback guards the crash site. The Vine-Stalker Mecha-Chimp h
 
 ### A practice run for the last tram
 
-In [Last Post](LAST_POST.md), the conductor needs a route card from each rider. The clerks file everything that reaches their desks. A postmark sends a misdirected parcel right back up the chute. The Warden keeps moving the decks to make up for lost time. The net is the one safety improvement the crew has managed to keep.
+In [Last Post](LAST_POST.md), the conductor needs a route card from each rider. The clerks file everything that reaches their desks. A postmark sends a misdirected parcel right back up the chute. At Bananalator 336, each clutch peels a signature off a board and runs the belt backwards. The lift window fills with orange slats. Miss the timing and the King signs the same board again.
+
+The Warden keeps moving the decks to make up for lost time. The net is the one safety improvement the crew has managed to keep.
 
 The King has bolted his title to the deck in three pairs of letters. Loose, they make a very good ramp. Before the riders drive up it, look to the left. The bench is under the tree. The couriers fly home in pods. The bench stays on the moon.
 

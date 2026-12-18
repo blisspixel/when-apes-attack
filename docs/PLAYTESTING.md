@@ -17,23 +17,26 @@ The runner imports a temporary project, redirects the user profile, gives each t
 | Run | Checks | Evidence and limits |
 | --- | ---: | --- |
 | Smoke | Separate | Starts all six acts and exercises the boss, local co-op, secret and camp scene. No later-act completion claim. |
-| Original | 30 | Titles, inputs, early level progression, death, restart, isolation and the three camp sound selections at original pitch. Source comparison still matters. |
+| Original | 35 | Titles, inputs, early level progression, death, restart, isolation and the three camp sound selections at original pitch. A controlled double hit after the replay checks the wave threshold and contact delay. |
 | Silverback | 8 | A controlled encounter with a real return and second rider's wheelie. Also tests timeout and normal damage. |
-| Menu | 104 on Windows, 106 on Linux | Keyboard and pointer navigation, practice retry and return, confirmation, settings, backup recovery, driver select, item counters, benchmark route and timing math. Fixtures trigger practice clear and the forest shop. Continue reopens on the road and a complete race reaches Act 3. |
-| Controls and saves | 33 | Real menu inputs, keyboard swaps, synthetic pad events, both hover modes, legacy progress and future format protection. All six landmarks and intro rectangles fit the 960 by 540 canvas. |
-| Last Post | 36 | Launch both seat counts, disconnect and resume by keyboard, finish all seven stops, retry and exit. Solo takes the stairs. The pair shares a spring, misses and redirects parcels, rescues a rider and recovers on the lift. |
+| Menu | 106 on Windows, 108 on Linux | Keyboard and pointer navigation, practice retry and return, confirmation, settings, backup recovery, driver select, item counters, benchmark route and timing math. Fixtures trigger practice clear and the forest shop. Continue reopens on the road and a complete race reaches Act 3. |
+| Controls and saves | 40 | Real menu inputs, keyboard swaps, synthetic pad events, both hover modes, legacy progress and future format protection. All six landmarks and intro rectangles fit the 960 by 540 canvas. A separate fixture drives apart, interrupts and completes a revive and buys one shared upgrade. |
+| Last Post | 45 | Launch both seat counts, disconnect and resume by keyboard, finish all eight stops, retry and exit. Solo takes the stairs. The pair shares a spring, misses and redirects parcels, rescues a rider and recovers on the lift. Both runs miss a clutch, then recover all three boards. |
 | Chapter | 19 | A failed gate attempt, actual Act 1 progression, shop, save, Original visit and return from Act 1 practice with the same save bytes. Captures the input sequence. |
 | Reopen | 9 | A separate process checks the save, Continue focus, solo and paired movement, independent fuel, unlocked stages and Original isolation. |
 | Co-op | 38 | Both controller seats, an unrelated pad, pause, replacement, one-pad choice and keyboard. |
 | Special Delivery | 50 | Two routes, assisted delivery, credits, a spill, retry, reconnection, both belt trials, save bytes, offline page inclusion and sound fallbacks. |
 | Last Tree Cup | 34 | A full solo win with a lob, drive and hover. Two-pad rally and controlled landings for scoring, rebound and rematch. |
 | Canopy Rally | 37 | Two complete time trials followed by a two-player race with a simulated controller and keyboard, a parcel, independent inputs, pause, rematch and unchanged save. |
+| Depot save and resume | 4 + 12 | Two processes share a copy of the chapter save. Play to the boss, return later, retry solo, switch to co-op, wait for both riders and free Dot. Compare the campaign file hashes. |
 | Ghost | 14 | Read back a complete personal run. Reject older rules, invalid samples, partial records and a missing finish. Replaying an identical tick count preserves the record. |
 | Truck chase | 25 | Finish solo on the low road and together on the belt. Test a spill, a missed ring, normal damage, a wheelie steal, a late partner, the orange warning, two knocks, a fresh answer and retry. |
 | Solo campaign | 15 | Start fresh. Reach each shop, finish the kart race, destroy all three cores, clear the bosses and return to the title from victory. |
 | Paired campaign | 16 | Play the same campaign with two simulated pads and require a finish for both drivers. |
 
-The source runner checks **468 assertions on Windows** plus smoke. Linux adds two symbolic-link checks (470 total). The menu suite runs a [120-case grid of wall jumps](ROUTE_STUDY.md) and checks all ten mailbox locations. Campaign completion requires each checkpoint, objective, road finish and victory in order, even if a log contains a success banner. Native packages exercise smoke, chapter, reopen, co-op, relay, Cup and rally for **187 assertions**, plus missing-data and archive checks. The campaign scripts read scene positions to drive simulated sticks. They never change health, spawn enemies or force objectives. The shop check takes the default next-act choice. The shorter chapter and reopen tests cover a purchase and a cross-process restart.
+The source runner checks **507 assertions on Windows** plus smoke. Linux adds two symbolic-link checks (509 total). The menu suite runs a [120-case grid of wall jumps](ROUTE_STUDY.md) and checks all ten mailbox locations. Campaign completion requires each checkpoint, objective, road finish and victory in order, even if a log contains a success banner. Native packages exercise smoke, chapter, reopen, co-op, relay, Cup and rally for **187 assertions**, plus missing-data and archive checks. The campaign scripts read scene positions to drive simulated sticks. They never change health, spawn enemies or force objectives. The shop check takes the default next-act choice. The shorter chapter and reopen tests cover a purchase and a cross-process restart.
+
+The separate [loopback relay](../scripts/relay_lab/README.md) runs 22 additional checks in CI. Its project has no campaign autoloads and is excluded from desktop packages.
 
 ### Controls and saves
 
@@ -54,9 +57,9 @@ The 18 Node tests run offline. They exercise the globe, projected objects, face 
 
 In Arcade, select **Field trials**. Alternate the order of **Switch belt** and **Open belt** between participants. Both hide points and leave the low path available. Give no tips before the first attempt. Record intentional returns, jobs, retries and which rider recovered a missed pickup. Use **Sound check** to compare the five hidden calls.
 
-Try **Truck chase** without coaching. In a second run, compare the lower path and the powered canopy. Check whether the group can explain the red ring, anticipate a falling crate, help a second rider board and answer Dot. This prototype deliberately writes no checkpoint. A boss checkpoint and a longer route await the opening comparison.
+Try **Truck chase** without coaching. In a second run, compare the lower path and the powered canopy. Check whether the group can explain the red ring, anticipate a falling crate, help a second rider board and answer Dot. Quit at the Silverback, restart the game and use **Field trials / Resume Truck chase**. The adjacent `.depot` file holds elapsed time, powered-belt time, who powered it and spills. Only the boss entrance is saved. Check that a late partner can still board, that holding Fire through both knocks is insufficient and that a fresh reply clears the checkpoint. Try a longer route only after players choose the shortcut without coaching.
 
-Try [Last Post](LAST_POST.md) with a new pair. Record who chose a stamp, who used it, the first missed shipment and the first recovery. Try a second run with the stairs. Reverse the order for the next pair. Keep the music muted for one run. Ask where the bench was left, which deck moved and how each pilot knew which gate to take. Keep the test separate from the campaign.
+Try [Last Post](LAST_POST.md) with a new pair. Record who chose a stamp, who used it, the first missed shipment and the first recovery. Choose **No stamp** for the second run and take the stairs. Reverse the order for the next pair. Keep the music muted for one run. Ask where the bench was left, which deck moved and how each pilot knew which gate to take. Keep the test separate from the campaign.
 
 ### Benchmark checks
 

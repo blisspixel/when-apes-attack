@@ -314,6 +314,8 @@ func _load_stage(idx: int) -> void:
 		_player2.set("stage_width", float(_stage["width"]))
 		_player2.player_died.connect(_on_player_died)
 		add_child(_player2)
+		_player.teammate = _player2
+		_player2.teammate = _player
 
 	# Camera tracking Frodo smoothly across the 2240/3200/1280px worlds
 	_camera = Camera2D.new()
@@ -321,7 +323,7 @@ func _load_stage(idx: int) -> void:
 	_camera.limit_top = 0
 	_camera.limit_right = int(_stage["width"])
 	_camera.limit_bottom = 540
-	_camera.position_smoothing_enabled = true
+	_camera.position_smoothing_enabled = not GameData.coop_mode
 	_camera.position_smoothing_speed = 8.0
 	add_child(_camera)
 	_camera.make_current()
@@ -449,7 +451,9 @@ func _process(delta: float) -> void:
 		var mid_x := (_player.global_position.x + _player2.global_position.x) * 0.5
 		var sep := absf(_player.global_position.x - _player2.global_position.x)
 		var target_zoom := clampf(1.0 - maxf(0.0, sep - 420.0) / 1400.0, 0.78, 1.0)
-		_camera.zoom = _camera.zoom.lerp(Vector2(target_zoom, target_zoom), delta * 4.5)
+		var zoom := lerpf(_camera.zoom.x, target_zoom, minf(1.0, delta * 4.5))
+		_camera.zoom = Vector2.ONE * minf(zoom, 840.0 / maxf(1, sep))
+		_hud.show_regroup(sep >= 940.0)
 		_camera.global_position = Vector2(mid_x, 270.0) + Juice.get_shake_offset()
 	else:
 		_camera.zoom = Vector2.ONE

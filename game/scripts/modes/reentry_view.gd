@@ -85,10 +85,7 @@ func _at(section: Vector3, lane: float, up := 0.0) -> Vector2:
 
 
 func _ellipse(center: Vector2, rx: float, ry: float, color: Color) -> void:
-	var points := PackedVector2Array()
-	for i in 24:
-		points.append(center + Vector2.from_angle(TAU * i / 24) * Vector2(rx, ry))
-	draw_colored_polygon(points, color)
+	Art.oval(self, center, Vector2(rx, ry), color)
 
 
 func _path(points: Array, color: Color, width: float) -> void:
@@ -104,8 +101,8 @@ func _sky() -> void:
 	for i in 16:
 		draw_rect(Rect2(0, i * horizon / 16, 960, horizon / 16 + 1), sky.lerp(low, i / 16.0))
 	var sun := Vector2(710 - _turn * 30, horizon * 0.54)
-	draw_circle(sun, 50, Color(low, 0.5))
-	draw_circle(sun, 38, WHITE)
+	Art.dot(self, sun, 50, Color(low, 0.5))
+	Art.dot(self, sun, 38, WHITE)
 	for i in 5:
 		var base := Vector2(
 			fposmod(i * 254 - _turn * 51 - _distance * 0.04, 1280) - 100,
@@ -158,8 +155,8 @@ func _sky() -> void:
 		var base := Vector2(i * 57 - _turn * 115, horizon + 10)
 		var r := (34 + absf(sin(i * 8)) * 34) * (0.65 if _split else 1.0)
 		var leaves := Color("143b56") if night else Color("128273")
-		draw_circle(base, r + 6, leaves.lightened(0.32))
-		draw_circle(base + Vector2(-4, 9), r + 5, leaves)
+		Art.dot(self, base, r + 6, leaves.lightened(0.32))
+		Art.dot(self, base + Vector2(-4, 9), r + 5, leaves)
 	draw_rect(Rect2(0, horizon - 4, 960, 540), Color("427644") if night else Color("91c744"))
 
 
@@ -200,7 +197,7 @@ func _stall() -> void:
 		var x := i * 44 - 132
 		var fabric := WHITE if i % 2 else HOT
 		draw_rect(Rect2(x, -222, 44, 54), fabric)
-		draw_circle(Vector2(x + 22, -169), 22, fabric)
+		Art.dot(self, Vector2(x + 22, -169), 22, fabric)
 	_path([Vector2(-136, -223), Vector2(136, -223)], INK, 10)
 
 
@@ -278,6 +275,9 @@ func _track() -> void:
 		var line := _section(i * STEP - offset)
 		for side in [-1, 1]:
 			var base := _at(line, side * 1.96)
+			# The longest outstretched hand or palm frond fits inside this radius.
+			if base.x < -250 * line.z or base.x > 960 + 250 * line.z:
+				continue
 			var scale_y := line.z * (0.76 if _split else 1.0)
 			draw_set_transform(base, 0, Vector2(side * line.z, scale_y))
 			_ellipse(Vector2.ZERO, 142, 23, Color("12263877"))
@@ -364,7 +364,7 @@ func _parcel() -> void:
 	draw_rect(Rect2(-50, 23, 100, 23), SEED)
 	draw_rect(Rect2(-10, -46, 20, 92), WHITE)
 	_path([Vector2(-47, -42), Vector2(0, -5), Vector2(47, -42)], INK, 8)
-	draw_circle(Vector2(0, 5), 22, HOT)
+	Art.dot(self, Vector2(0, 5), 22, HOT)
 	draw_arc(Vector2(0, 1), 12, 0.1, 2.95, 12, GOLD, 7, true)
 
 
@@ -381,8 +381,8 @@ func _kart(kart, base: Vector2, size: float) -> void:
 		draw_arc(anchor + Vector2(0, -74 * size), 102 * size, 0, TAU, 32, SEA, 4 * size, true)
 	if kart.incoming > 0:
 		var nut := anchor + Vector2(0, -65 - 165 * kart.incoming) * size
-		draw_circle(nut, 23 * size, INK)
-		draw_circle(nut, 18 * size, SEED)
+		Art.dot(self, nut, 23 * size, INK)
+		Art.dot(self, nut, 18 * size, SEED)
 	if kart.drift > 0:
 		var sparks := SEA if kart.drift >= 1 else GOLD
 		for side in [-1, 1]:
@@ -478,7 +478,7 @@ func _ring() -> void:
 	var center := Vector2(0, -82 - 5 * sin(_time * 6))
 	_ellipse(Vector2.ZERO, 65, 12, Color("020520bb"))
 	_ellipse(Vector2.ZERO, 40, 6, GOLD)
-	draw_circle(center, 81, Color("ffcc4144"))
+	Art.dot(self, center, 81, Color("ffcc4144"))
 	draw_arc(center, 60, 0, TAU, 42, INK, 27, true)
 	draw_arc(center, 60, 0, TAU, 42, SEED, 19, true)
 	draw_arc(center, 63, 0, TAU, 42, GOLD, 13, true)
@@ -486,7 +486,7 @@ func _ring() -> void:
 	draw_arc(center, 56, 0.34, 1.78, 15, WHITE, 5, true)
 	for i in 4:
 		var pos := center + Vector2.from_angle(i * PI / 2 + _time * 2.2) * 65
-		draw_circle(pos, 6, WHITE)
+		Art.dot(self, pos, 6, WHITE)
 	var star := center + Vector2.from_angle(_time * -2.75) * 71
 	draw_line(star + Vector2(0, -15), star + Vector2(0, 15), WHITE, 5)
 	draw_line(star + Vector2(-15, 0), star + Vector2(15, 0), WHITE, 5)
@@ -513,11 +513,11 @@ func _crate() -> void:
 	draw_rect(Rect2(62, -92, 16, 86), INK)
 	for x in [-70, 70]:
 		for y in [-82, -16]:
-			draw_circle(Vector2(x, y), 4, WHITE)
-	draw_circle(Vector2(0, -51), 36, INK)
-	draw_circle(Vector2(0, -51), 28, HOT)
+			Art.dot(self, Vector2(x, y), 4, WHITE)
+	Art.dot(self, Vector2(0, -51), 36, INK)
+	Art.dot(self, Vector2(0, -51), 28, HOT)
 	draw_rect(Rect2(-5, -71, 10, 24), WHITE)
-	draw_circle(Vector2(0, -37), 5, WHITE)
+	Art.dot(self, Vector2(0, -37), 5, WHITE)
 
 
 func _finish() -> void:
@@ -622,8 +622,8 @@ func _pilot(origin: Vector2, jump: float) -> void:
 		var arm := [Vector2(side * 27, -37), Vector2(side * 49, -21), wrist]
 		_path(arm, INK, 23)
 		_path(arm, skin, 13)
-		draw_circle(wrist, 11, INK)
-		draw_circle(wrist, 7, Color("336699"))
+		Art.dot(self, wrist, 11, INK)
+		Art.dot(self, wrist, 7, Color("336699"))
 	var shirt := PackedVector2Array(
 		[
 			Vector2(-26, 0),
@@ -661,10 +661,10 @@ func _pilot(origin: Vector2, jump: float) -> void:
 	draw_set_transform(head, tilt * 0.7)
 	for side in [-1, 1]:
 		var ear := Vector2(side * 24, 3)
-		draw_circle(ear, 10, INK)
-		draw_circle(ear, 6, skin)
-	draw_circle(Vector2.ZERO, 29, INK)
-	draw_circle(Vector2.ZERO, 25, skin)
+		Art.dot(self, ear, 10, INK)
+		Art.dot(self, ear, 6, skin)
+	Art.dot(self, Vector2.ZERO, 29, INK)
+	Art.dot(self, Vector2.ZERO, 25, skin)
 	var hair := PackedVector2Array(
 		[
 			Vector2(-25, 9),
@@ -696,8 +696,8 @@ func _wheel(side: int) -> void:
 	var axis := PackedVector2Array([Vector2(0, -23), Vector2(0, 21)])
 	draw_polyline(axis, INK, 29)
 	for p in axis:
-		draw_circle(p, 15, INK)
-		draw_circle(p, 9, Color("39406a"))
+		Art.dot(self, p, 15, INK)
+		Art.dot(self, p, 9, Color("39406a"))
 	draw_rect(Rect2(-10, -26, 20, 50), Color("353858"))
 	draw_line(Vector2(side * 11, -23), Vector2(side * 11, 22), SEA, 3)
 	for i in 6:
@@ -719,10 +719,10 @@ func _exhaust(side: int, jump: float) -> void:
 	for i in 4:
 		var age := fposmod(_distance * 0.057 + i * 0.25, 1.0)
 		var mote := tip * (0.65 + age) + Vector2(17 * sin(i * 25 + _time), 0)
-		draw_circle(mote, 3 * (1 - age), SKY if _boost else GOLD)
+		Art.dot(self, mote, 3 * (1 - age), SKY if _boost else GOLD)
 	draw_rect(Rect2(-14, -21, 28, 22), INK)
 	draw_rect(Rect2(-9, -19, 18, 16), Color("4087c1"))
-	draw_circle(Vector2.ZERO, 17, INK)
-	draw_circle(Vector2.ZERO, 13, Color("597197"))
-	draw_circle(Vector2.ZERO, 10, SEA if _boost else SEED)
-	draw_circle(Vector2.ZERO, 6, WHITE)
+	Art.dot(self, Vector2.ZERO, 17, INK)
+	Art.dot(self, Vector2.ZERO, 13, Color("597197"))
+	Art.dot(self, Vector2.ZERO, 10, SEA if _boost else SEED)
+	Art.dot(self, Vector2.ZERO, 6, WHITE)

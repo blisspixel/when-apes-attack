@@ -1,0 +1,13 @@
+config_version=5
+
+[application]
+config/name="When Apes Attack Relay Lab"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[display]
+window/size/viewport_width=900
+window/size/viewport_height=440
+window/stretch/mode="canvas_items"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

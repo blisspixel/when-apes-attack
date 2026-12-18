@@ -23,10 +23,30 @@ const FUR := [
 	Color("55335c")
 ]
 
+# One shared silhouette lets the renderer batch clouds, wheels, crowd faces
+# and shadows instead of tessellating a separate polygon for every spot.
+static var _mask: ImageTexture
+
+
+static func oval(c: CanvasItem, at: Vector2, radii: Vector2, shade: Color) -> void:
+	if not _mask:
+		var mask := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+		mask.fill(Color(1, 1, 1, 0))
+		for y in 256:
+			var h := y - 127.5
+			var w := roundi(sqrt(128 * 128 - h * h))
+			mask.fill_rect(Rect2i(128 - w, y, w * 2, 1), Color.WHITE)
+		_mask = ImageTexture.create_from_image(mask)
+	c.draw_texture_rect(_mask, Rect2(at - radii, 2 * radii), false, shade)
+
+
+static func dot(c: CanvasItem, at: Vector2, radius: float, shade: Color) -> void:
+	oval(c, at, Vector2.ONE * radius, shade)
+
 
 static func disc(c: CanvasItem, at: Vector2, radius: float, shade: Color) -> void:
-	c.draw_circle(at, radius + 4, INK)
-	c.draw_circle(at, radius, shade)
+	dot(c, at, radius + 4, INK)
+	dot(c, at, radius, shade)
 
 
 static func _shape(c: CanvasItem, path: Array, shade: Color) -> void:
@@ -47,7 +67,7 @@ static func bench(c: CanvasItem) -> void:
 		c.draw_rect(Rect2(-94, y + 4, width - 8, 16), Color("ff7725"))
 		c.draw_rect(Rect2(-94, y + 4, width - 8, 4), GOLD)
 		for side in [-1, 1]:
-			c.draw_circle(Vector2(side * 68, y + 12), 3, INK)
+			dot(c, Vector2(side * 68, y + 12), 3, INK)
 
 
 static func pilot(c: CanvasItem, id: int, front: bool, headgear := true) -> void:
@@ -57,21 +77,21 @@ static func pilot(c: CanvasItem, id: int, front: bool, headgear := true) -> void
 	for side in [-1, 1]:
 		var ear := Vector2(side * radius, -4)
 		disc(c, ear, 14 if id >= 2 else 8, fur)
-		c.draw_circle(ear, 8 if id >= 2 else 5, skin)
+		dot(c, ear, 8 if id >= 2 else 5, skin)
 	disc(c, Vector2(0, -9), radius, fur)
 	c.draw_arc(Vector2(0, -9), radius - 6, 3.45, 4.75, 12, fur.lightened(0.35), 5)
 	if front:
 		for side in [-1, 1]:
-			c.draw_circle(Vector2(side * 12, -10), 18, skin)
+			dot(c, Vector2(side * 12, -10), 18, skin)
 			if id != 1:
-				c.draw_circle(Vector2(side * 12, -8), 10, CREAM)
-				c.draw_circle(Vector2(side * 10, -7), 6, INK)
-				c.draw_circle(Vector2(side * 10 - 2, -9), 2, Color.WHITE)
+				dot(c, Vector2(side * 12, -8), 10, CREAM)
+				dot(c, Vector2(side * 10, -7), 6, INK)
+				dot(c, Vector2(side * 10 - 2, -9), 2, Color.WHITE)
 				c.draw_line(Vector2(side * 22, -21), Vector2(side * 5, -17), INK, 5)
-		c.draw_circle(Vector2(0, 13), 21, skin)
+		dot(c, Vector2(0, 13), 21, skin)
 		if id >= 2:
-			c.draw_circle(Vector2(-4, 4), 2, INK)
-			c.draw_circle(Vector2(4, 4), 2, INK)
+			dot(c, Vector2(-4, 4), 2, INK)
+			dot(c, Vector2(4, 4), 2, INK)
 		c.draw_arc(Vector2(-1, 6), 16, 0.35, 2.55, 12, INK, 7, true)
 		c.draw_arc(Vector2(-1, 6), 16, 0.51, 2.4, 12, CREAM, 3, true)
 	if not headgear:
@@ -108,7 +128,7 @@ static func pilot(c: CanvasItem, id: int, front: bool, headgear := true) -> void
 			c.draw_line(Vector2(-39, -24), Vector2(39, -24), GOLD, 12)
 			for x in [-16, 16]:
 				disc(c, Vector2(x, -33), 14, COLORS[1])
-				c.draw_circle(Vector2(x - 4, -37), 5, CREAM)
+				dot(c, Vector2(x - 4, -37), 5, CREAM)
 		4:
 			c.draw_arc(Vector2(0, -18), 24, PI, TAU, 16, GOLD, 41)
 			c.draw_rect(Rect2(-48, -28, 96, 12), INK)

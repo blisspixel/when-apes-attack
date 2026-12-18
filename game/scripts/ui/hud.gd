@@ -36,6 +36,7 @@ var _intro_lore: Label
 var _intro_img: TextureRect
 var _intro_tween: Tween = null
 var _go_arrow: Label
+var _regroup: Label
 
 var _shop_panel: Control
 var _shop_cards: HBoxContainer
@@ -66,6 +67,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_hud()
 	_build_boss_bar()
+	_regroup = _make_label("Stay together", 18, Color("ffda46"))
+	_regroup.position = Vector2(0, 370)
+	_regroup.size = Vector2(960, 28)
+	_regroup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_regroup.hide()
+	add_child(_regroup)
 	_build_intro_banner()
 	_build_shop_overlay()
 	_build_pause_overlay()
@@ -724,6 +731,10 @@ func open_shop() -> void:
 		next_b.text = "RACE TO THE CITY" if GameData.stage_index == 1 else "LAUNCH NEXT ACT >>>"
 		next_b.grab_focus()
 		next_b.call_deferred("grab_focus")
+
+
+func show_regroup(active: bool) -> void:
+	_regroup.visible = active
 
 
 func set_jet_fuel(cur: float, max_f: float) -> void:

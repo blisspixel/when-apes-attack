@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Menu := preload("res://scripts/ui/menu_style.gd")
+const Depot := preload("res://scripts/modes/depot.gd")
 const Relay := preload("res://scripts/modes/special_delivery.gd")
 const LOOKOUT := "res://lookout.html"
 
@@ -73,6 +74,43 @@ static func trials(main: Node) -> void:
 	var sound := Menu.option(box, "CueBtn", "Sound check", cues.bind(main))
 	Menu.detail(sound, "Five delivery cues")
 	choices.append(sound)
+	var snapshot := Depot.read()
+	if not snapshot.is_empty():
+		box.add_theme_constant_override("separation", 2)
+		var back := Menu.option(box, "DepotBtn", "Resume Truck chase", depot_menu.bind(main))
+		Menu.detail(back, "Silverback   /   %.2f s" % snapshot.clock)
+		choices.append(back)
+	choices.append(Menu.option(box, "BackBtn", "Back", main._close_sub_panel))
+	Menu.column(choices)
+
+
+static func depot_menu(main: Node) -> void:
+	var box: VBoxContainer = main._page("Silverback depot", 580)
+	main._back_action = trials.bind(main)
+	var snapshot := Depot.read()
+	var choices := []
+	if snapshot.is_empty():
+		Menu.label(box, "This checkpoint is no longer available.", 17)
+	else:
+		Menu.label(
+			box,
+			(
+				"%.2f seconds   /   %d spills   /   %.1f seconds on the belt"
+				% [snapshot.clock, snapshot.spills, snapshot.shortcut]
+			),
+			17,
+			Menu.GOLD
+		)
+		Menu.label(box, "The lift waits for every rider. Listen for two knocks.", 17)
+		for pair in [false, true]:
+			var start := chase.bind(main, pair, snapshot)
+			if pair:
+				start = main._choose_coop_seat.bind(start)
+			choices.append(
+				Menu.option(
+					box, "ResumePair" if pair else "ResumeSolo", "Co-op" if pair else "Solo", start
+				)
+			)
 	choices.append(Menu.option(box, "BackBtn", "Back", main._close_sub_panel))
 	Menu.column(choices)
 
@@ -81,28 +119,34 @@ static func post_menu(main: Node) -> void:
 	var box: VBoxContainer = main._page("Last Post", 610)
 	main._back_action = trials.bind(main)
 	Menu.label(box, "The King signed for Fig's bench. Get it back to her.", 18, Menu.GOLD)
-	Menu.label(box, "Seven short stops. One shared stamp. No campaign saves.", 16)
+	Menu.label(box, "Eight stops. Try the stamp or take the stairs without it.", 16)
 	var choices := []
-	for pair in [false, true]:
-		var start := _post.bind(main, pair)
-		if pair:
-			start = main._choose_coop_seat.bind(start)
-		choices.append(
-			Menu.option(box, "PostPair" if pair else "PostSolo", "Co-op" if pair else "Solo", start)
-		)
+	for stamp in [true, false]:
+		for pair in [false, true]:
+			var start := _post.bind(main, pair, stamp)
+			if pair:
+				start = main._choose_coop_seat.bind(start)
+			var id := "PostPair" if pair else "PostSolo"
+			var option := Menu.option(
+				box, id if stamp else id + "Plain", "Co-op" if pair else "Solo", start
+			)
+			Menu.detail(option, "Postmark Punch" if stamp else "No stamp")
+			choices.append(option)
 	choices.append(Menu.option(box, "BackBtn", "Back", main._close_sub_panel))
 	Menu.column(choices)
 
 
-static func _post(main: Node, pair: bool) -> void:
+static func _post(main: Node, pair: bool, stamp := true) -> void:
 	var run := preload("res://scripts/modes/last_post.gd").new()
+	run.stamps_enabled = stamp
 	run.pair = pair
 	run.return_to_menu.connect(main._return_to_arcade)
 	main._start_scene(run)
 
 
-static func chase(main: Node, pair: bool) -> void:
+static func chase(main: Node, pair: bool, snapshot: Dictionary = {}) -> void:
 	var run := preload("res://scripts/modes/truck_chase.gd").new()
+	run.checkpoint = snapshot
 	run.pair = pair
 	run.return_to_menu.connect(main._return_to_arcade)
 	main._start_scene(run)

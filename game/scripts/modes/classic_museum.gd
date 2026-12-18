@@ -399,7 +399,8 @@ func _step_2000_frame() -> void:
 				dm["active"] = false
 
 	# --- 8. Level() (init.cpp:225-236) ---
-	if _kills == _kills_rem:
+	# The camp equality test misses a double kill from nine to eleven.
+	if _kills >= _kills_rem:
 		_level += 1
 		for m in _monkeys:
 			m["speed"] += 10.0

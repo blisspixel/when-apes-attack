@@ -2,11 +2,22 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.7.0** builds on [v0.6.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.6.0). Compare Last Post with and without the stamp. Check whether both players can say who has the shortcut and where Fig's bench went.
+Version **0.8.0** builds on [v0.7.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.7.0). Resume a chase, compare both stamp settings and watch the boards come off the factory line.
 
 [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.8.0
+
+| Wave | Available to play or verify | Next evidence needed |
+| --- | --- | --- |
+| 1 | A double kill through ten advances the camp wave. Controlled overlaps preserve one damage hit per delay. Both belt variants, hidden sound labels and save isolation have checks. | Compare the original with footage and listen on packaged builds. Run the belt and menu comparisons with new players. |
+| 2 | The Silverback depot reopens across processes and team sizes. A shared camera boundary, interrupted revive and shop purchase have input tests. | Test controllers and full screen on all three desktop systems, including suspend and replug. Compare Truck chase with the opening before replacing Act 1. |
+| 3 | Play all eight stops in Last Post with or without the stamp. Reverse 336, recirculate a miss and send three boards into the lift. Each seat can operate a clutch. | Watch for an intentional second use of the stamp, a voluntary retry and recognition of Fig's destination. Full campaign replacements, boss counters and new sound production depend on the comparison. |
+| 4 | The [separate delivery room](../scripts/relay_lab/README.md) tests two local processes, conflicting claims, packet loss, reconnect and host departure. Race rendering reuses a round mask and skips offscreen scenery. | Compare the ghost with a couch rematch. A player request for remote play and cross-platform evidence are still needed before considering public networking. Keep physical webcam validation in [#21](https://github.com/blisspixel/when-apes-attack/issues/21). |
+
+**First session back.** Use the release build with a fresh local profile. Start with the [uncoached delivery test](#the-first-playtest). Compare the two Last Post settings in alternating order. Record the build, hardware, route choices, misses, intentional recoveries and voluntary retries. The [test guide](PLAYTESTING.md) separates simulated runs from physical observations.
 
 ## Changes in 0.7.0
 
@@ -14,7 +25,7 @@ Source and packaging now use Godot 4.8. See [migration and platform checks](RELE
 
 - **Wave 1** has two point-free Special Delivery runs in Arcade / Field trials. Alternate Switch belt and Open belt with new players. Use Sound check to shuffle and hide the five delivery cues. The Original test checks pitch, three camp sounds and music isolation.
 - **Wave 2** adds Continue together, separate health and fuel gauges, stick dead zones and a hit flash toggle. The truck chase in Field trials offers the canopy shortcut and a low road. A visible orange throw precedes the roll. Board together and answer two knocks from crate 336. This remains an early encounter test. Compare it with Act 1 before committing to a longer chapter. Controls now includes two keyboard layouts, controller button swaps, per-seat tap hover and reduced motion. [Save migration](PLAYTESTING.md#controls-and-saves) covers the Act 2 files from both v0.4.0 and v0.5.0.
-- **Wave 3** has solo and paired input runs through the current six acts, including the road, three power cores, final boss and victory screen. [Last Post](LAST_POST.md) prototypes the forest catch, tram handoff, [Postmark Punch](https://github.com/blisspixel/when-apes-attack/issues/18), moving lift, sign ramp and escape in Field trials. They stay separate from the campaign pending the opening comparison and a test with players. The reverse factory and act-specific boss redesigns remain open.
+- **Wave 3** has solo and paired input runs through the current six acts, including the road, three power cores, final boss and victory screen. [Last Post](LAST_POST.md) prototypes the forest catch, tram handoff, [Postmark Punch](https://github.com/blisspixel/when-apes-attack/issues/18), moving lift, sign ramp and escape in Field trials. They stay separate from the campaign pending the opening comparison and a test with players. The factory reversal arrived in 0.8.0. Act-specific campaign boss redesigns remain open.
 - **Wave 4** saves the fastest solo time trial as a local ghost. Compare voluntary retries against a second couch race. Lookout 3D has six planetary postcards, five objects to rotate and the 45-second Freight Watch. All unlocks work with keys or touch. Leave [camera hardware validation](https://github.com/blisspixel/when-apes-attack/issues/21) open. Observe whether people revisit the collection after unlocking an object.
 
 [What the checks prove and how to repeat them](PLAYTESTING.md). We still need in-person play, a hardware pass on each desktop and the decisions below.
@@ -75,8 +86,8 @@ Recruit five first-time solo players and three pairs, including different levels
 [The crash-site heist, #12](https://github.com/blisspixel/when-apes-attack/issues/12) follows the relay test. Target a 6 to 9 minute first clear, with a shorter line for experienced players. Ship one chapter privately for feedback before replacing the remaining acts.
 
 1. Extract a reusable room objective with start, changed, complete and retry states. Keep player movement in one controller. Separate run state, per-seat equipment and profile settings. Use authored spawn points and allow room-specific camera boundaries.
-2. Keep Continue protected as checkpoints evolve. Practice, interrupted replacement and failed-write tests now cover the existing save format. Continue supports both team sizes. Exercise the versioned loader and failed migration again when adding boss checkpoints.
-3. Compare the playable truck chase, two approaches, Silverback and moving exit with the [campaign plan](GAME_DESIGN_2026.md). Use ordinary play for each objective. Test a missed catch, a blocked exit and a full restart. Save before the boss, restore quickly, and keep the existing chapter test until its replacement proves the entire new path.
+2. Keep Continue protected as checkpoints evolve. Practice, interrupted replacement and failed-write tests now cover the existing save format. Continue supports both team sizes. Truck chase now keeps a separate versioned depot file. Keep its fresh-process and malformed-file checks when revisiting campaign checkpoints.
+3. Compare the playable truck chase, two approaches, Silverback and moving exit with the [campaign plan](GAME_DESIGN_2026.md). Use ordinary play for each objective. Test a missed catch, a blocked exit and a full restart. Keep both the new boss checkpoint test and the existing chapter test until a replacement proves the entire new path.
 4. Finish [#11](https://github.com/blisspixel/when-apes-attack/issues/11). During the first two-player climb, both riders must remain readable. One person can fall, recover and rejoin while the other keeps moving.
 
 **Move on when** strangers can explain the goal with dialogue skipped, complete it solo and together, and choose different routes on replay. Check that no upgrade or second controller is required.

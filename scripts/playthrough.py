@@ -32,6 +32,7 @@ SCRIPTS = {
     "steal": "STEAL",
     "kinematics": "KINEMATICS",
     "combat": "COMBAT",
+    "tenx": "TENX",
     "polish": "POLISH",
     "ghost": "GHOST",
     "chase": "CHASE",

@@ -28,6 +28,7 @@ var _exit_x: float = 2000.0
 var _bg_tex: Texture2D
 var _conveyors: Array = []
 var _conveyor_dir_mult: float = 1.0
+var _socket_surge_timer: float = 0.0
 var _platforms: Array = []
 var _conveyor_anim: float = 0.0
 var _paused: bool = false
@@ -250,6 +251,8 @@ func _load_stage(idx: int) -> void:
 	_platforms = _stage["platforms"]
 	_conveyors = _stage["conveyors"]
 	_conveyor_dir_mult = 1.0
+	_socket_surge_timer = 0.0
+	GameData.reset_act_metrics()
 	_stage_cleared = false
 	_mid_boss_spawned = false
 	_mid_boss_alive = false
@@ -405,6 +408,15 @@ func _load_stage(idx: int) -> void:
 		term.lore_activated.connect(_on_lore_activated)
 		add_child(term)
 
+	# Overhead Crown Power Socket: redirect a banana or fire the 999-Volt Rail into it!
+	if not _stage["is_boss"]:
+		var sock := Area2D.new()
+		sock.set_script(_prop_script)
+		sock.global_position = Vector2(1240.0, gx - 165.0) if idx == 0 else Vector2(clampf(stage_w * 0.48, 720.0, stage_w - 420.0), gx - 175.0)
+		sock.set("prop_kind", "socket")
+		sock.socket_powered.connect(_on_socket_powered)
+		add_child(sock)
+
 	# Act 6 Final Boss: KING BANANALATOR!
 	if _stage["is_boss"]:
 		_spawn_boss()
@@ -459,6 +471,8 @@ func _process(delta: float) -> void:
 		return
 
 	_conveyor_anim += delta
+	_socket_surge_timer = maxf(0.0, _socket_surge_timer - delta)
+	GameData.act_elapsed += delta
 	_step_stage_setpieces(delta)
 	_world_draw.queue_redraw()
 	queue_redraw() # Updates neon aim crosshair
@@ -862,7 +876,31 @@ func _on_lore_activated(lore_id: String) -> void:
 func _effective_conveyor_mult() -> float:
 	if is_instance_valid(_mid_boss) and str(_mid_boss.get("boss_id")) == "bananalator_overseer" and float(_mid_boss.get("counter_window")) > 0.0:
 		return 0.0
+	if _socket_surge_timer > 0.0:
+		return 1.45
 	return _conveyor_dir_mult
+
+
+func _on_socket_powered(pos: Vector2) -> void:
+	GameData.act_sockets += 1
+	GameData.add_score(250)
+	for p_node in get_tree().get_nodes_in_group("player"):
+		if p_node is CharacterBody2D and is_instance_valid(p_node) and not bool(p_node.get("is_downed")):
+			p_node.set("jet_fuel", float(p_node.get("max_jet_fuel")))
+	var gx := float(_stage["ground_y"])
+	for bx in [-24.0, 24.0]:
+		var b := Area2D.new()
+		b.set_script(_pickup_script)
+		b.global_position = pos
+		b.set("kind", "banana")
+		b.set("velocity", Vector2(bx * 3.0, -180.0))
+		b.set("ground_y", gx)
+		call_deferred("add_child", b)
+	if not _stage["is_boss"] and not GameData.endless_mode and not _stage_cleared:
+		GameData.stage_kills = mini(int(_stage["kills_goal"]), GameData.stage_kills + 2)
+		_check_stage_objective()
+	if not _conveyors.is_empty():
+		_socket_surge_timer = 6.0
 
 
 func _spawn_mid_boss(mid_id: String) -> void:

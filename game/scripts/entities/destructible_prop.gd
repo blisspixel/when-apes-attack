@@ -7,14 +7,17 @@ extends Area2D
 
 signal prop_destroyed(prop_kind: String, pos: Vector2)
 signal lore_activated(lore_id: String)
+signal socket_powered(pos: Vector2)
 
-var prop_kind: String = "barrel" # core, barrel, sign, terminal
+var prop_kind: String = "barrel" # core, barrel, sign, terminal, socket
 var lore_id: String = ""
 var max_hp: float = 40.0
 var hp: float = 40.0
 var label_text: String = ""
 var _flash: float = 0.0
 var _pulse: float = 0.0
+var _socket_charge: float = 0.0
+var _socket_hint_cd: float = 0.0
 var _destroyed: bool = false
 var _rng: RandomNumberGenerator
 var _pickup_script := preload("res://scripts/entities/pickup.gd")
@@ -22,7 +25,10 @@ var _pickup_script := preload("res://scripts/entities/pickup.gd")
 
 func _ready() -> void:
 	_rng = GameData.make_entity_rng(2005)
-	add_to_group("damageable_props")
+	if prop_kind == "socket":
+		add_to_group("power_sockets")
+	else:
+		add_to_group("damageable_props")
 	collision_layer = 64 # props
 	collision_mask = 2 if prop_kind == "terminal" else 0
 	z_index = 14
@@ -42,6 +48,9 @@ func _ready() -> void:
 		"terminal":
 			max_hp = 10.0
 			rect.size = Vector2(38, 48)
+		"socket":
+			max_hp = 9999.0
+			rect.size = Vector2(54, 46)
 	hp = max_hp
 	col.shape = rect
 	add_child(col)
@@ -55,6 +64,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_pulse += delta * 5.0
 	_flash = maxf(0.0, _flash - delta)
+	_socket_charge = maxf(0.0, _socket_charge - delta)
+	_socket_hint_cd = maxf(0.0, _socket_hint_cd - delta)
 	queue_redraw()
 
 
@@ -99,9 +110,50 @@ func _draw() -> void:
 			draw_rect(Rect2(-16, -24, 32, 44), Color.BLACK, false, 2.5)
 			draw_line(Vector2(-8, -14), Vector2(8, -14), Color(0.05, 0.2, 0.1), 2.5)
 			draw_line(Vector2(-8, -8), Vector2(4, -8), Color(0.05, 0.2, 0.1), 2.5)
+		"socket":
+			var active := _socket_charge > 0.0
+			var accent := Color(0.0, 0.96, 1.0) if active else Color(1.0, 0.86, 0.18)
+			draw_line(Vector2(0, -90), Vector2(0, -24), Color("171124"), 7.0)
+			draw_line(Vector2(0, -90), Vector2(0, -24), accent, 3.0)
+			if active:
+				draw_circle(Vector2.ZERO, 36.0 + sin(_pulse * 2.0) * 5.0, Color(0.0, 0.96, 1.0, 0.25))
+			draw_rect(Rect2(-24, -22, 48, 44), Color(0.1, 0.13, 0.22))
+			draw_rect(Rect2(-24, -22, 48, 44), Color.WHITE if flashing else accent, false, 3.0)
+			# Crown prongs + twin receiver slots
+			draw_polyline(PackedVector2Array([Vector2(-15, -14), Vector2(-15, -26), Vector2(-5, -18), Vector2(0, -29), Vector2(5, -18), Vector2(15, -26), Vector2(15, -14)]), accent, 2.5)
+			draw_rect(Rect2(-11, -6, 6, 16), accent)
+			draw_rect(Rect2(5, -6, 6, 16), accent)
+			if active:
+				draw_rect(Rect2(-20, 26, 40.0 * clampf(_socket_charge / 8.0, 0.0, 1.0), 4), accent)
 
 
-func take_damage(amount: float, _knock: Vector2 = Vector2.ZERO, _weapon_id: String = "") -> void:
+func is_socket_powered() -> bool:
+	return _socket_charge > 0.0
+
+
+func power_from_banana() -> bool:
+	if prop_kind != "socket" or _socket_charge > 0.0:
+		return false
+	_socket_charge = 8.0
+	_flash = 0.2
+	AudioEngine.play_synth("reply", 0.98, 1.05, -2.0)
+	Juice.spawn_shockwave(get_parent(), global_position, 130.0, Color(0.0, 0.96, 1.0))
+	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -48), "POWER SURGE! +250", Color(0.0, 0.96, 1.0), 19)
+	socket_powered.emit(global_position)
+	return true
+
+
+func take_damage(amount: float, _knock: Vector2 = Vector2.ZERO, weapon_id: String = "") -> void:
+	if prop_kind == "socket":
+		if weapon_id == "banana_parry" or weapon_id == "lasergun":
+			power_from_banana()
+		elif _socket_charge <= 0.0:
+			_flash = 0.08
+			Juice.spawn_burst(get_parent(), global_position, Color(1.0, 0.86, 0.18), 4, 120.0, 140.0, 3.0)
+			if _socket_hint_cd <= 0.0:
+				_socket_hint_cd = 1.4
+				Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -40), "PARRY OR RAIL!", Color(1.0, 0.86, 0.18), 13)
+		return
 	if _destroyed or hp <= 0.0:
 		return
 	hp -= amount

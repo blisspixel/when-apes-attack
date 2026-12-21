@@ -2,11 +2,18 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.12.0** builds on [v0.11.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.11.0). Read King Bananalator & mid-boss telegraphs with sound muted, share medkits with injured co-op partners, and enforce seat-isolated `B`-button controls across pause and overlay menus.
+Version **0.13.0** builds on [v0.12.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.12.0). Charge campaign Crown Power Sockets mid-fight, earn an `S`–`C` courier scorecard in the Scrap Shop, and feel low-fuel sputters, brake chirps, and wheelie cooldown arcs on the chair. See [10x Design Vision](TEN_X_VISION.md) for the broader elevation plan.
 
-[Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
+[10x Design vision](TEN_X_VISION.md) · [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.13.0
+
+| Wave | Available to play or verify | Next evidence needed |
+| --- | --- | --- |
+| 1 & 2 | **Campaign Crown Power Sockets & tactile wheelchair foley**: Acts 1–5 spawn overhead Crown Power Sockets that charge from deflected bananas (`banana_parry`) or `999-Volt Rail` beams (`lasergun`) to emit a courier chime (`"reply"`), refuel both jetpacks, drop two bananas, boost conveyor speed (`+1.45×` for 6 s), and advance stage progress (+2); `player.gd` adds a wheelie cooldown rim arc, low-fuel hover sputter (`"sputter"`), and high-speed brake tire chirp (`"chirp"`), while `AudioEngine` layers combo/boss harmonic shimmer onto phase-continuous beat synthesis. | Observe whether campaign players spot overhead sockets cleanly and purposefully fish for deflects or Rail lines ([#13](https://github.com/blisspixel/when-apes-attack/issues/13), [#1](https://github.com/blisspixel/when-apes-attack/issues/1)). |
+| 3 & 4 | **Scrap Shop Act Scorecard & `10x` roadmap**: Between-act Scrap Shop computes and displays `ACT RECEIPT · ... · RANK S/A/B/C` from act speed, Parries, Close Calls, Crown Sockets, and co-op Team Assists without altering campaign save bytes (`verify_tenx.gd`); [10x Design Vision](TEN_X_VISION.md) synthesizes six elevation pillars alongside three follow-up issues. | Playtest whether the Act Receipt sparks friendly replay chase and gather human controller & diagnostic preferences ([#14](https://github.com/blisspixel/when-apes-attack/issues/14), [#11](https://github.com/blisspixel/when-apes-attack/issues/11)). |
 
 ## Changes in 0.12.0
 

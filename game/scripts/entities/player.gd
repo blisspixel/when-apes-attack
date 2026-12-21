@@ -52,6 +52,8 @@ var _fire_cooldown: float = 0.0
 var _invuln_timer: float = 0.0
 var _muzzle_anim_timer: float = 0.0
 var _flash_timer: float = 0.0
+var _sputter_cd: float = 0.0
+var _chirp_cd: float = 0.0
 var _was_on_floor: bool = false
 var _using_mouse_aim: bool = false
 var _afterimage_timer: float = 0.0
@@ -222,6 +224,7 @@ func revive_full() -> void:
 	is_downed = false
 	_revive_progress = 0.0
 	_set_hp(int(GameData.max_health * 0.65))
+	GameData.act_team_assists += 1
 	_invuln_timer = 1.6
 	AudioEngine.play_health_up()
 	Juice.spawn_shockwave(get_parent(), global_position, 120.0, Color(0.25, 1.0, 0.4))
@@ -230,6 +233,10 @@ func revive_full() -> void:
 
 func _draw() -> void:
 	var fnt := ThemeDB.fallback_font
+	if _dash_cooldown > 0.0 and not is_downed:
+		var ready_prog := 1.0 - clampf(_dash_cooldown / 0.85, 0.0, 1.0)
+		var rim_center := Vector2(-6.0 * facing, 14.0)
+		draw_arc(rim_center, 16.0, -PI * 0.5, -PI * 0.5 + TAU * ready_prog, 18, Color(0.0, 0.96, 1.0, 0.72), 2.5)
 	if GameData.coop_mode:
 		var tag := "P1" if player_id == 0 else "P2"
 		var col := Color(1.0, 0.9, 0.2) if player_id == 0 else Color(0.0, 0.96, 1.0)
@@ -250,6 +257,8 @@ func _physics_process(delta: float) -> void:
 	_invuln_timer = maxf(0.0, _invuln_timer - delta)
 	_muzzle_anim_timer = maxf(0.0, _muzzle_anim_timer - delta)
 	_flash_timer = maxf(0.0, _flash_timer - delta)
+	_sputter_cd = maxf(0.0, _sputter_cd - delta)
+	_chirp_cd = maxf(0.0, _chirp_cd - delta)
 
 	# Co-Op Downed & Proximity Team Revive state!
 	if is_downed:
@@ -331,6 +340,11 @@ func _physics_process(delta: float) -> void:
 				facing = signf(move_x)
 		else:
 			velocity.x = move_toward(velocity.x, conveyor_push, decel * delta)
+		if braking and absf(velocity.x) > 190.0 and _chirp_cd <= 0.0:
+			_chirp_cd = 0.35
+			AudioEngine.play_synth("chirp", 0.94, 1.08, -12.0)
+			if not GameData.controls.reduced:
+				Juice.spawn_burst(get_parent(), global_position + Vector2(0, 24), Color(0.85, 0.85, 0.78), 3, 95.0, 140.0, 3.0)
 
 		# Jump with coyote time & buffering
 		if _jump_buffer > 0.0 and _coyote_timer > 0.0:
@@ -351,6 +365,11 @@ func _physics_process(delta: float) -> void:
 			jet_fuel = maxf(0.0, jet_fuel - burn * delta)
 			velocity.y -= JETPACK_THRUST * delta
 			velocity.y = maxf(velocity.y, -330.0)
+			if jet_fuel < max_jet_fuel * 0.22 and _sputter_cd <= 0.0:
+				_sputter_cd = 0.28
+				AudioEngine.play_synth("sputter", 0.92, 1.08, -11.0)
+				if not GameData.controls.reduced:
+					Juice.spawn_burst(get_parent(), global_position + Vector2(-facing * 18.0, 6.0), Color(1.0, 0.65, 0.2), 2, 110.0, 120.0, 3.5)
 
 		# Variable jump height on early button release (Hold hover mode only)
 		if not on_floor and not is_jetpacking and not _jump_cut_applied and velocity.y < -150.0 and not bool(inp["jump_held"]) and not GameData.controls.toggle[player_id]:

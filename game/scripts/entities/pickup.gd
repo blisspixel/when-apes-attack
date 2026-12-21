@@ -134,6 +134,7 @@ func _on_body_entered(body: Node) -> void:
 			if target_rider.has_method("heal"):
 				target_rider.heal(30)
 				if shared_heal:
+					GameData.act_team_assists += 1
 					Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -34), "TEAM HEAL +30!", Color(0.25, 1.0, 0.45), 16)
 		"ammo":
 			var refilled := false

@@ -11,7 +11,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week: a gr
 
 ## Play
 
-**[Download the latest release (`v0.12.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds King Bananalator landing shockwave/roar/stagger telegraphs & `66%`/`33%` phase notches, Acts 2–5 mid-boss pre-salvo charge cues, cracked barrel sparks, `"AUDIO MUTED"` & critical HP HUD indicators, co-op Team Heal medkit sharing, and strict seat-ownership guards on pause/arcade `B` buttons (`0.11.0` brought Power steal, precision kinematics, banana grazes, elevator hold DSP & live Act setpieces).
+**[Download the latest release (`v0.13.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds campaign **Crown Power Sockets** (charge from deflected bananas or the 999-Volt Rail to refuel jetpacks, drop bananas, and surge factory belts), the **Scrap Shop Act Scorecard** (`S`/`A`/`B`/`C` rank), tactile wheelchair wheelie arc + low-fuel sputter & brake chirp foley, plus the `0.12.0` boss telegraphs, Team Heal sharing, and seat-ownership guards.
 
 Windows builds are unsigned and macOS builds use an ad hoc signature without notarization; read the [release verification and launch guide](docs/RELEASE_REHEARSAL.md) before opening a download.
 
@@ -84,6 +84,7 @@ Automated runs import a disposable copy, test all six acts, Campaign solo/co-op,
 | --- | --- |
 | [Modes, controls & gallery](docs/MODES_AND_CONTROLS.md) | Full player guide, boss counters, Field trials, controls and screenshots |
 | [Roadmap](docs/ROADMAP.md) | Release milestones, production waves and open evidence gates |
+| [10x Design vision](docs/TEN_X_VISION.md) | Core loop analysis, six 10x elevation pillars and scope filters |
 | [Game direction](docs/GAME_DESIGN_2026.md) | Six-act modern campaign vision and mechanic pillars |
 | [Last Post](docs/LAST_POST.md) | Eight-stop prototype layout, jump math and accessibility choices |
 | [Playtesting](docs/PLAYTESTING.md) | Automated verification inventory, counts and human field protocols |

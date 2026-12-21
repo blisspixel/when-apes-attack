@@ -43,6 +43,7 @@ func _physics_process(delta: float) -> void:
 				var d := global_position.distance_to(player_body.global_position)
 				if d >= 24.0 and d <= 56.0 and (bool(player_body.get("is_dashing")) or not player_body.is_on_floor()):
 					grazed = true
+					GameData.act_close_calls += 1
 					GameData.add_score(35)
 					if player_body.get("max_jet_fuel") != null and player_body.get("jet_fuel") != null:
 						player_body.set("jet_fuel", minf(float(player_body.get("max_jet_fuel")), float(player_body.get("jet_fuel")) + 15.0))
@@ -50,6 +51,13 @@ func _physics_process(delta: float) -> void:
 					Juice.spawn_burst(get_parent(), global_position, Color(0.0, 0.96, 1.0), 6, 140.0, 120.0, 3.5)
 					Juice.spawn_floating_text(get_parent(), player_body.global_position + Vector2(0, -56), "CLOSE CALL! +35", Color(0.0, 0.96, 1.0), 15)
 					break
+	if parried and allow_graze and damage > 0:
+		for sock in get_tree().get_nodes_in_group("power_sockets"):
+			if sock is Node2D and is_instance_valid(sock) and global_position.distance_to((sock as Node2D).global_position) <= 44.0 and sock.has_method("power_from_banana"):
+				if bool(sock.call("power_from_banana")):
+					Juice.spawn_burst(get_parent(), global_position, Color(0.0, 0.96, 1.0), 12, 220.0, 140.0, 4.5)
+					queue_free()
+					return
 	queue_redraw()
 
 
@@ -69,6 +77,8 @@ func deflect_by_player(shot_dir: Vector2) -> void:
 	if parried:
 		return
 	parried = true
+	if allow_graze and damage > 0:
+		GameData.act_parries += 1
 	collision_layer = 8 # now player_bullet!
 	collision_mask = 1 | 4 # world, enemies
 	velocity = shot_dir.normalized() * 680.0

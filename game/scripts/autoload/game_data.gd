@@ -423,6 +423,13 @@ var active_weapon: String = "pistol"
 var weapons: Dictionary = {}
 var owned_upgrades: Dictionary = {}
 
+# Per-act telemetry for Scrap Shop receipt (in-memory only; never written to save file)
+var act_elapsed: float = 0.0
+var act_parries: int = 0
+var act_close_calls: int = 0
+var act_sockets: int = 0
+var act_team_assists: int = 0
+
 const SAVE_PATH := "user://when_apes_attack_save.cfg"
 
 
@@ -532,7 +539,16 @@ func end_practice() -> void:
 	_before_practice.clear()
 
 
+func reset_act_metrics() -> void:
+	act_elapsed = 0.0
+	act_parries = 0
+	act_close_calls = 0
+	act_sockets = 0
+	act_team_assists = 0
+
+
 func reset_run(start_stage: int = 0, is_endless: bool = false, is_coop: bool = false) -> void:
+	reset_act_metrics()
 	if deterministic_seed_enabled:
 		_subseed_counter = 0
 		seed(deterministic_seed ^ (start_stage * 2654435761))

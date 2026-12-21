@@ -43,6 +43,7 @@ var _regroup: Label
 var _shop_panel: Control
 var _shop_cards: HBoxContainer
 var _shop_banana_lbl: Label
+var _shop_receipt_lbl: Label
 var _heal_btn: Button = null
 var _undo_btn: Button = null
 var _shop_offers: Array[Dictionary] = []
@@ -423,6 +424,11 @@ func _build_shop_overlay() -> void:
 	_shop_banana_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_shop_banana_lbl)
 
+	_shop_receipt_lbl = _make_label("", 13, Color(0.0, 0.96, 1.0))
+	_shop_receipt_lbl.name = "ShopReceiptLabel"
+	_shop_receipt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_shop_receipt_lbl)
+
 	_shop_cards = HBoxContainer.new()
 	_shop_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	_shop_cards.add_theme_constant_override("separation", 14)
@@ -715,6 +721,18 @@ func show_stage_intro(stage: Dictionary) -> void:
 	_intro_tween.tween_callback(func() -> void: _intro_panel.visible = false)
 
 
+static func compute_act_rank(elapsed: float, parries: int, close_calls: int, sockets: int, assists: int) -> String:
+	var time_pts := 4 if (elapsed > 0.0 and elapsed <= 75.0) else (2 if elapsed <= 120.0 else 0)
+	var pts := parries * 2 + close_calls * 2 + sockets * 4 + assists * 3 + time_pts
+	if pts >= 9:
+		return "S"
+	if pts >= 5:
+		return "A"
+	if pts >= 2:
+		return "B"
+	return "C"
+
+
 func open_shop(reset_session: bool = true) -> void:
 	_shop_panel.visible = true
 	if reset_session:
@@ -739,6 +757,9 @@ func open_shop(reset_session: bool = true) -> void:
 		_shop_banana_lbl.text = "GOLDEN BANANAS: %d   |   P1 HP: %d/%d   |   P2 HP: %d/%d" % [GameData.bananas, GameData.health, GameData.max_health, GameData.p2_health, GameData.max_health]
 	else:
 		_shop_banana_lbl.text = "GOLDEN BANANAS: %d   |   HP: %d/%d" % [GameData.bananas, GameData.health, GameData.max_health]
+	if _shop_receipt_lbl != null:
+		var act_rank := compute_act_rank(GameData.act_elapsed, GameData.act_parries, GameData.act_close_calls, GameData.act_sockets, GameData.act_team_assists)
+		_shop_receipt_lbl.text = "ACT RECEIPT  ·  %.1fs  ·  PARRIES %d  ·  CLOSE CALLS %d  ·  SOCKETS %d  ·  ASSISTS %d  ·  RANK %s" % [GameData.act_elapsed, GameData.act_parries, GameData.act_close_calls, GameData.act_sockets, GameData.act_team_assists, act_rank]
 	for child in _shop_cards.get_children():
 		_shop_cards.remove_child(child)
 		child.queue_free()

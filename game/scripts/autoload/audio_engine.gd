@@ -358,6 +358,22 @@ func _build_synth_sfx() -> void:
 		var saw := fmod(f * t, 1.0) * 2.0 - 1.0
 		return clampf(saw * 0.65 + _rng.randf_range(-0.35, 0.35), -1.0, 1.0) * env
 	)
+	_synth_cache["reply"] = _make_pcm(0.22, func(t: float, dur: float) -> float:
+		var env := pow(1.0 - t / dur, 1.35)
+		var f := 587.33 if t < 0.095 else 880.0
+		return sin(TAU * f * t) * 0.55 * env
+	)
+	_synth_cache["chirp"] = _make_pcm(0.08, func(t: float, dur: float) -> float:
+		var env := pow(1.0 - t / dur, 1.6)
+		var f := lerpf(1180.0, 720.0, t / dur)
+		return clampf(sin(TAU * f * t) * 0.48 + _rng.randf_range(-0.22, 0.22), -1.0, 1.0) * env
+	)
+	_synth_cache["sputter"] = _make_pcm(0.11, func(t: float, dur: float) -> float:
+		var env := sin(PI * (t / dur))
+		var f := lerpf(165.0, 88.0, t / dur)
+		var pulse := 1.0 if sin(TAU * 36.0 * t) >= 0.0 else 0.3
+		return clampf((sin(TAU * f * t) * 0.4 + _rng.randf_range(-0.45, 0.45)) * pulse, -1.0, 1.0) * env
+	)
 
 
 func _make_pcm(duration: float, sample_fn: Callable) -> AudioStreamWAV:
@@ -438,6 +454,8 @@ func _fill_music_buffer() -> void:
 			drum_s += _rng.randf_range(-1.0, 1.0) * (1.0 - sub_pos / 0.25) * 0.22
 		elif step_idx % 2 == 1 and sub_pos < 0.1:
 			drum_s += _rng.randf_range(-1.0, 1.0) * (1.0 - sub_pos / 0.1) * 0.09
+		if (GameData.combo >= 6 or _current_track == "boss") and step_idx % 2 == 1 and sub_pos < 0.18:
+			drum_s += sin(TAU * 980.0 * sub_pos) * (1.0 - sub_pos / 0.18) * 0.08
 
 		var mix := clampf(bass_s + lead_s + arp_s + drum_s, -0.95, 0.95)
 		_music_playback.push_frame(Vector2(mix, mix))

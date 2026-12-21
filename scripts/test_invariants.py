@@ -127,6 +127,26 @@ class RepoInvariantTests(unittest.TestCase):
                 if "/autoload/" not in rel and "SeatInput.seat_" in text and ".connect(" in text:
                     self.assertIn(".disconnect(", text)
 
+    def test_pause_b_handlers_enforce_seat_ownership(self):
+        for rel in (
+            "game/scripts/ui/hud.gd",
+            "game/scripts/ui/arcade_actions.gd",
+            "game/scripts/ui/cutscene_overlay.gd",
+        ):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            with self.subTest(script=rel):
+                self.assertIn("SeatInput.is_device_active_for_current_mode(", text)
+
+    def test_boss_knockback_never_zero_sign(self):
+        raw_sign_re = re.compile(r"take_damage\(.*signf\(")
+        for rel in (
+            "game/scripts/entities/boss_bananalator.gd",
+            "game/scripts/entities/mini_boss.gd",
+            "game/scripts/entities/enemy_monkey.gd",
+        ):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIsNone(raw_sign_re.search(text), f"Raw signf() in take_damage in {rel}")
+
     def test_shell_scripts_lf_only_and_no_secrets(self):
         for sh in sorted((ROOT / "scripts").glob("*.sh")):
             self.assertNotIn(b"\r\n", sh.read_bytes(), f"CRLF found in {sh.name}")

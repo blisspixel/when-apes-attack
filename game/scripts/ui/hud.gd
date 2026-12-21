@@ -22,11 +22,13 @@ var _banana_lbl: Label
 var _obj_lbl: Label
 var _combo_lbl: Label
 var _remake_badge: Label
+var _mute_badge: PanelContainer
 var _weapon_boxes: Dictionary = {}
 
 # Boss bar
 var _boss_panel: PanelContainer
 var _boss_bar: ProgressBar
+var _boss_notches: Control
 var _boss_lbl: Label
 
 # Overlays
@@ -88,6 +90,7 @@ func _ready() -> void:
 	_build_lore_toast()
 
 	GameData.stats_changed.connect(refresh_hud)
+	GameData.settings_changed.connect(refresh_hud)
 	GameData.weapon_changed.connect(_on_weapon_changed)
 	GameData.combo_changed.connect(_on_combo_changed)
 	refresh_hud()
@@ -96,6 +99,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if GameData.stats_changed.is_connected(refresh_hud):
 		GameData.stats_changed.disconnect(refresh_hud)
+	if GameData.settings_changed.is_connected(refresh_hud):
+		GameData.settings_changed.disconnect(refresh_hud)
 	if GameData.weapon_changed.is_connected(_on_weapon_changed):
 		GameData.weapon_changed.disconnect(_on_weapon_changed)
 	if GameData.combo_changed.is_connected(_on_combo_changed):
@@ -109,6 +114,8 @@ func _on_weapon_changed(_w: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if (_pause_panel.visible and event is InputEventJoypadButton
 			and event.pressed and event.button_index == JOY_BUTTON_B):
+		if not SeatInput.is_device_active_for_current_mode(event.device):
+			return
 		get_viewport().set_input_as_handled()
 		resume_pressed.emit()
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -266,6 +273,27 @@ func _build_hud() -> void:
 	_remake_badge.name = "RemakeModeBadge"
 	badge_box.add_child(_remake_badge)
 
+	_mute_badge = PanelContainer.new()
+	_mute_badge.name = "MuteBadge"
+	_mute_badge.position = Vector2(12, 36)
+	_mute_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mute_badge.visible = _is_audio_muted()
+	var msb := StyleBoxFlat.new()
+	msb.bg_color = Color(0.14, 0.05, 0.06, 0.88)
+	msb.border_width_left = 2
+	msb.border_width_right = 1
+	msb.border_width_top = 1
+	msb.border_width_bottom = 1
+	msb.border_color = Color(1.0, 0.65, 0.2, 0.9)
+	msb.set_corner_radius_all(4)
+	msb.content_margin_left = 8
+	msb.content_margin_right = 8
+	msb.content_margin_top = 2
+	msb.content_margin_bottom = 2
+	_mute_badge.add_theme_stylebox_override("panel", msb)
+	_mute_badge.add_child(_make_label("AUDIO MUTED", 10, Color(1.0, 0.72, 0.24)))
+	add_child(_mute_badge)
+
 	# Top-right floating Combo / Style Rank badge
 	_combo_lbl = _make_label("", 22, Color(1.0, 0.25, 0.85))
 	_combo_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -320,6 +348,18 @@ func _build_boss_bar() -> void:
 	_boss_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_boss_lbl)
 	_boss_bar = _make_bar(Color(1.0, 0.2, 0.55), 14)
+	_boss_notches = Control.new()
+	_boss_notches.name = "BossPhaseNotches"
+	_boss_notches.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_boss_notches.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_notches.visible = false
+	_boss_notches.draw.connect(func() -> void:
+		var sz := _boss_notches.size
+		for frac in [0.33, 0.66]:
+			var nx := sz.x * float(frac)
+			_boss_notches.draw_line(Vector2(nx, 0.0), Vector2(nx, sz.y), Color(1.0, 0.9, 0.25, 0.95), 2.0)
+	)
+	_boss_bar.add_child(_boss_notches)
 	vb.add_child(_boss_bar)
 
 
@@ -845,6 +885,7 @@ func show_lore_toast(title: String, text: String) -> void:
 
 func update_named_boss_bar(boss_name: String, hp: float, max_hp: float) -> void:
 	_boss_panel.visible = hp > 0.0
+	_boss_notches.visible = false
 	_boss_bar.max_value = max_hp
 	_boss_bar.value = hp
 	_boss_lbl.text = boss_name
@@ -852,6 +893,7 @@ func update_named_boss_bar(boss_name: String, hp: float, max_hp: float) -> void:
 
 func update_boss_bar(hp: float, max_hp: float, phase: int) -> void:
 	_boss_panel.visible = hp > 0.0
+	_boss_notches.visible = true
 	_boss_bar.max_value = max_hp
 	_boss_bar.value = hp
 	_boss_lbl.text = "KING BANANALATOR — PHASE %d" % phase
@@ -973,16 +1015,28 @@ func show_victory() -> void:
 		b.call_deferred("grab_focus")
 
 
+func _is_audio_muted() -> bool:
+	return (GameData.sfx_volume <= 0.01 or not AudioEngine.sfx_enabled) and (GameData.music_volume <= 0.01 or not AudioEngine.music_enabled)
+
+
 func refresh_hud() -> void:
+	if _mute_badge != null:
+		_mute_badge.visible = _is_audio_muted()
+	var low_cut := int(GameData.max_health * 0.25)
+	var p1_low := GameData.health > 0 and GameData.health <= low_cut
 	_hp_bar.max_value = GameData.max_health
 	_hp_bar.value = GameData.health
 	if _partner_hp:
-		_hp_lbl.text = "P1 %d" % GameData.health
-		_partner_label.text = "P2 %d" % GameData.p2_health
+		var p2_low := GameData.p2_health > 0 and GameData.p2_health <= low_cut
+		_hp_lbl.text = "P1 %d%s" % [GameData.health, " !" if p1_low else ""]
+		_hp_lbl.add_theme_color_override("font_color", Color("ff6b35") if p1_low else Color("ffe633"))
+		_partner_label.text = "P2 %d%s" % [GameData.p2_health, " !" if p2_low else ""]
+		_partner_label.add_theme_color_override("font_color", Color("ff6b35") if p2_low else Color("44f8ff"))
 		_partner_hp.max_value = GameData.max_health
 		_partner_hp.value = GameData.p2_health
 	else:
-		_hp_lbl.text = "HP %d/%d" % [GameData.health, GameData.max_health]
+		_hp_lbl.text = "HP %d/%d%s" % [GameData.health, GameData.max_health, " !" if p1_low else ""]
+		_hp_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.2) if p1_low else Color(1.0, 0.32, 0.32))
 	_lives_lbl.text = "LIVES x%d" % GameData.lives
 	_score_lbl.text = "SCORE %d" % GameData.score
 	_banana_lbl.text = "BANANAS: %d" % GameData.bananas

@@ -321,6 +321,7 @@ func run(main_node: Node) -> void:
 	# Unassigned Pad 9 must NOT navigate or dismiss Pause menu via ui_*!
 	_tap_joy_button(PAD_UNASSIGNED, JOY_BUTTON_DPAD_RIGHT)
 	_tap_joy_button(PAD_UNASSIGNED, JOY_BUTTON_A)
+	_tap_joy_button(PAD_UNASSIGNED, JOY_BUTTON_B)
 	_tap_joy_button(PAD_UNASSIGNED, JOY_BUTTON_START)
 	await _step_process(2)
 	var focus_after_pad9 := get_viewport().gui_get_focus_owner()

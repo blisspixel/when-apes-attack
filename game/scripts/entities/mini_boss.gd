@@ -12,6 +12,7 @@ signal mid_boss_defeated(pos: Vector2)
 
 const RING_WINDOW := 1.5
 const THROW_WARNING := 0.55
+const SALVO_WARNING := 0.42
 
 const CONFIGS: Dictionary = {
 	"palm_gorilla": {
@@ -251,6 +252,12 @@ func _draw() -> void:
 			_draw_overseer()
 		"elevator_warden":
 			_draw_warden()
+	if boss_id != "palm_gorilla" and counter_window <= 0.0 and _attack_timer <= SALVO_WARNING:
+		var hand := Vector2((1.0 if _facing_right else -1.0) * 38.0, -24.0)
+		var glow_col: Color = _cfg.get("glow", Color(1.0, 0.85, 0.1))
+		draw_circle(hand, 14.0, Color(glow_col.r, glow_col.g, glow_col.b, 0.32))
+		draw_arc(hand, 14.0, 0.0, TAU, 16, glow_col, 2.5)
+		draw_arc(hand, 8.0, -0.4, PI * 0.9, 12, Color(1.0, 0.94, 0.25), 3.0)
 	# Cyber Hover-Tank / Warden levitation thruster platform beneath feet!
 	if bool(_cfg.get("hover", false)):
 		var col: Color = _cfg["glow"]

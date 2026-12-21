@@ -55,16 +55,25 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.y = 0.0
 
-	# Magnetic pull toward nearest living (non-downed) player when nearby
+	# Magnetic pull toward nearest living (non-downed) player when nearby; injured riders draw medkits first
 	if kind != "weapon":
 		var nearest_player: Node2D = null
 		var best_dist := 125.0
-		for n in get_tree().get_nodes_in_group("player"):
-			if n is Node2D and is_instance_valid(n) and not bool(n.get("is_downed")):
-				var dist := global_position.distance_to(n.global_position)
-				if dist < best_dist:
-					best_dist = dist
-					nearest_player = n
+		if kind == "health":
+			var injured_dist := 155.0
+			for n in get_tree().get_nodes_in_group("player"):
+				if n is Node2D and is_instance_valid(n) and not bool(n.get("is_downed")) and n.has_method("_get_hp"):
+					var dist := global_position.distance_to(n.global_position)
+					if int(n.call("_get_hp")) < GameData.max_health and dist < injured_dist:
+						injured_dist = dist
+						nearest_player = n
+		if nearest_player == null:
+			for n in get_tree().get_nodes_in_group("player"):
+				if n is Node2D and is_instance_valid(n) and not bool(n.get("is_downed")):
+					var dist := global_position.distance_to(n.global_position)
+					if dist < best_dist:
+						best_dist = dist
+						nearest_player = n
 		if nearest_player != null:
 			global_position = global_position.move_toward(nearest_player.global_position, 440.0 * delta)
 
@@ -114,8 +123,18 @@ func _on_body_entered(body: Node) -> void:
 			AudioEngine.play_synth("banana", 0.95, 1.15, -6.0)
 			Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -24), "+1 BANANA", Color(1.0, 0.92, 0.2), 13)
 		"health":
-			if body.has_method("heal"):
-				body.heal(30)
+			var target_rider := body
+			var shared_heal := false
+			if GameData.coop_mode and body.has_method("_get_hp") and int(body.call("_get_hp")) >= GameData.max_health:
+				for n in get_tree().get_nodes_in_group("player"):
+					if n != body and n is Node2D and is_instance_valid(n) and not bool(n.get("is_downed")) and n.has_method("_get_hp") and int(n.call("_get_hp")) < GameData.max_health:
+						target_rider = n
+						shared_heal = true
+						break
+			if target_rider.has_method("heal"):
+				target_rider.heal(30)
+				if shared_heal:
+					Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -34), "TEAM HEAL +30!", Color(0.25, 1.0, 0.45), 16)
 		"ammo":
 			var refilled := false
 			for wid in ["lasergun", "minigun", "shotgun"]:

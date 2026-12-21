@@ -11,7 +11,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week: a gr
 
 ## Play
 
-**[Download the latest release (`v0.11.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds **Power steal** (`Trial.STEAL`) in **Field trials / Loading bay**, Bomber telegraphs & Cyber flank bonuses, variable jump + apex hang-time + 100 ms dash buffer, close-call banana grazes, phase-continuous audio DSP with Act 5 elevator hold music, living Act 2/3/5/6 setpieces, cutscene isolation & rally slipstream feedback.
+**[Download the latest release (`v0.12.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds King Bananalator landing shockwave/roar/stagger telegraphs & `66%`/`33%` phase notches, Acts 2–5 mid-boss pre-salvo charge cues, cracked barrel sparks, `"AUDIO MUTED"` & critical HP HUD indicators, co-op Team Heal medkit sharing, and strict seat-ownership guards on pause/arcade `B` buttons (`0.11.0` brought Power steal, precision kinematics, banana grazes, elevator hold DSP & live Act setpieces).
 
 Windows builds are unsigned and macOS builds use an ad hoc signature without notarization; read the [release verification and launch guide](docs/RELEASE_REHEARSAL.md) before opening a download.
 

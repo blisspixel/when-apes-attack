@@ -2,11 +2,18 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.11.0** builds on [v0.10.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.10.0). Steal power between belt and lift in Field trials, read Bomber banana telegraphs and Cyber Ape rear plugs in combat and race with slipstream feedback.
+Version **0.12.0** builds on [v0.11.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.11.0). Read King Bananalator & mid-boss telegraphs with sound muted, share medkits with injured co-op partners, and enforce seat-isolated `B`-button controls across pause and overlay menus.
 
 [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.12.0
+
+| Wave | Available to play or verify | Next evidence needed |
+| --- | --- | --- |
+| 1 & 2 | **Boss telegraphs, HUD cues & input defense**: King Bananalator projects a ground leap-slam bracket, roar arcs, and a `"CROWN STAGGERED!"` recoil banner with `66%`/`33%` HUD phase notches; zero-overlap contact & leap timer failsafes prevent soft-locks; Acts 2–5 mid-bosses charge a `SALVO_WARNING` glow before firing; damaged barrels spark; HUD displays `"AUDIO MUTED"` and critical `<= 25%` HP (`!`) flags; and `hud.gd` / `arcade_actions.gd` strictly enforce `SeatInput.is_device_active_for_current_mode()` on `JOY_BUTTON_B` (`verify_combat.gd`). | Playtest boss readability muted, critical-HP awareness at couch distance, and physical multi-pad pause/overlay handoffs ([#13](https://github.com/blisspixel/when-apes-attack/issues/13), [#1](https://github.com/blisspixel/when-apes-attack/issues/1), [#11](https://github.com/blisspixel/when-apes-attack/issues/11)). |
+| 3 & 4 | **Smart co-op Team Heal & deeper static invariants**: Medkits magnetize toward injured players (`< max_health`), full-HP co-op pickups transfer `+30 HP` (`TEAM HEAL +30!`) to an injured living partner, downed riders ignore lore terminals, and `test_invariants.py` adds pause-handler seat-ownership and non-zero boss knockback guards. | Gather two-player campaign feedback on shared medkit recovery and Act 6 finale clarity ([#11](https://github.com/blisspixel/when-apes-attack/issues/11), [#13](https://github.com/blisspixel/when-apes-attack/issues/13)). |
 
 ## Changes in 0.11.0
 

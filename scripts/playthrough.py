@@ -31,6 +31,7 @@ SCRIPTS = {
     "bay": "BAY-VERIFY",
     "steal": "STEAL",
     "kinematics": "KINEMATICS",
+    "combat": "COMBAT",
     "polish": "POLISH",
     "ghost": "GHOST",
     "chase": "CHASE",

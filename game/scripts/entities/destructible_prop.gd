@@ -47,7 +47,7 @@ func _ready() -> void:
 	add_child(col)
 	if prop_kind == "terminal":
 		body_entered.connect(func(body: Node) -> void:
-			if body.is_in_group("player"):
+			if body.is_in_group("player") and not bool(body.get("is_downed")):
 				_destroy()
 		)
 
@@ -77,6 +77,10 @@ func _draw() -> void:
 			draw_rect(Rect2(-15, -20, 30, 40), c)
 			draw_rect(Rect2(-15, -6, 30, 12), Color(1.0, 0.92, 0.15))
 			draw_rect(Rect2(-15, -20, 30, 40), Color.BLACK, false, 2.5)
+			if hp < max_hp:
+				draw_line(Vector2(-11, -15), Vector2(10, 12), Color("171124"), 2.5)
+				var spark_r := 3.5 if GameData.controls.reduced else 3.5 + 1.8 * sin(_pulse * 3.0)
+				draw_circle(Vector2(0, -23), spark_r, Color(1.0, 0.85, 0.15))
 		"sign":
 			# Slanted wooden "DOG POOP MAKES ME CRY" sign from Bannaplant OutsideBOSS.bmp!
 			draw_line(Vector2(0, 10), Vector2(18, 46), Color(0.75, 0.4, 0.18), 10.0)

@@ -119,10 +119,16 @@ func _physics_process(delta: float) -> void:
 				for p_node in get_tree().get_nodes_in_group("player"):
 					if p_node is Node2D and is_instance_valid(p_node) and not bool(p_node.get("is_downed")) and p_node.has_method("take_damage"):
 						if absf(p_node.global_position.x - global_position.x) < 235.0 and p_node.global_position.y > 320.0:
-							p_node.take_damage(16, Vector2(signf(p_node.global_position.x - global_position.x) * 320.0, -260.0))
+							var push_dir := signf(p_node.global_position.x - global_position.x)
+							if push_dir == 0.0:
+								push_dir = 1.0
+							p_node.take_damage(16, Vector2(push_dir * 320.0, -260.0))
 				_fire_banana_fan(3 if phase == 1 else 5)
 				_state = "stalk"
 				_state_timer = 1.45 if phase < 3 else 0.9
+			elif _state_timer <= 0.0 and is_on_floor():
+				_state = "stalk"
+				_state_timer = 1.0
 
 		"roar":
 			_sprite.texture = _tex_roar
@@ -179,7 +185,10 @@ func _physics_process(delta: float) -> void:
 	# Contact hurtbox
 	for body in _hurt_area.get_overlapping_bodies():
 		if body.is_in_group("player") and body.has_method("take_damage"):
-			body.take_damage(18, Vector2(signf(body.global_position.x - global_position.x) * 320.0, -240.0))
+			var push_dir := signf(body.global_position.x - global_position.x)
+			if push_dir == 0.0:
+				push_dir = 1.0
+			body.take_damage(18, Vector2(push_dir * 320.0, -240.0))
 
 	queue_redraw()
 
@@ -196,6 +205,28 @@ func _draw() -> void:
 		draw_line(origin, end_pt, Color(1.0, 0.9, 0.1, 0.45), 34.0, true)
 		draw_line(origin, end_pt, Color(1.0, 0.2, 0.8, 0.9), 16.0, true)
 		draw_line(origin, end_pt, Color.WHITE, 6.0, true)
+	elif _state == "leap" and not is_on_floor():
+		var floor_dy := clampf(420.0 - global_position.y, 40.0, 320.0)
+		var warn_col := Color(1.0, 0.35, 0.85, 0.82)
+		draw_line(Vector2(-235.0, floor_dy), Vector2(235.0, floor_dy), Color("171124"), 7.0)
+		draw_line(Vector2(-235.0, floor_dy), Vector2(235.0, floor_dy), warn_col, 3.0)
+		for sx in [-235.0, 235.0]:
+			draw_line(Vector2(sx, floor_dy - 14.0), Vector2(sx, floor_dy + 4.0), warn_col, 3.5)
+	elif _state == "recoil":
+		var cx := clampf(global_position.x, 110.0, arena_width - 110.0) - global_position.x
+		var frame := Rect2(cx - 96.0, -148.0, 192.0, 32.0)
+		draw_rect(frame, Color("171124"))
+		draw_rect(frame, Color(0.0, 0.96, 1.0), false, 2.0)
+		draw_string(ThemeDB.fallback_font, Vector2(frame.position.x, -128.0), "CROWN STAGGERED!", HORIZONTAL_ALIGNMENT_CENTER, frame.size.x, 14, Color.WHITE)
+		draw_rect(Rect2(cx - 90.0, -124.0, 180.0 * clampf(_state_timer / 0.7, 0.0, 1.0), 5.0), Color(0.0, 0.96, 1.0))
+	elif _state == "roar":
+		var roar_col := Color(1.0, 0.85, 0.15, 0.65)
+		if GameData.controls.reduced:
+			draw_arc(Vector2(0, -48), 72.0, -PI * 0.85, -PI * 0.15, 20, roar_col, 3.5)
+		else:
+			for r_idx in range(2):
+				var rad := fposmod((0.95 - _state_timer) * 140.0 + float(r_idx) * 48.0, 96.0) + 34.0
+				draw_arc(Vector2(0, -48), rad, -PI * 0.88, -PI * 0.12, 20, roar_col, 3.5)
 
 
 func _find_nearest_living_player() -> Node2D:

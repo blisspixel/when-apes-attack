@@ -51,6 +51,7 @@ func _ready() -> void:
 	GameData.settings_changed.connect(
 		func() -> void: _crt_mat.set_shader_parameter("enabled", GameData.crt_enabled)
 	)
+	get_window().size_changed.connect(_sync_fullscreen_label)
 	_show_menu()
 	if "--smoke-test" in OS.get_cmdline_user_args():
 		call_deferred("_run_smoke_test")
@@ -178,6 +179,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				GameData.activate_andrew_mode()
 
 
+func _sync_fullscreen_label() -> void:
+	if _menu_layer != null and _menu_layer.visible and _sub_panel != null and _sub_panel.visible:
+		var btn := _sub_panel.find_child("fullscreen", true, false)
+		if btn:
+			btn.get_node("Detail").text = _setting_text("fullscreen")
+
+
 func _toggle_fullscreen() -> void:
 	var mode := DisplayServer.window_get_mode()
 	if (
@@ -187,10 +195,7 @@ func _toggle_fullscreen() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	if _menu_layer.visible and _sub_panel.visible:
-		var btn := _sub_panel.find_child("fullscreen", true, false)
-		if btn:
-			btn.get_node("Detail").text = _setting_text("fullscreen")
+	_sync_fullscreen_label()
 
 
 func _build_menu_ui() -> void:

@@ -702,7 +702,9 @@ func _wait_players_settled(p1: CharacterBody2D, p2: CharacterBody2D, game: Node)
 	for _i in range(60):
 		await get_tree().physics_frame
 		if Engine.time_scale >= 0.99 and p1.is_on_floor() and p2.is_on_floor() and p1.velocity.length() < 1.0 and p2.velocity.length() < 1.0 and not bool(p1.get("is_dashing")) and not bool(p2.get("is_dashing")):
+			_clear_stray_hazards(game)
 			return
+	_clear_stray_hazards(game)
 
 
 func _step_physics(count: int) -> void:

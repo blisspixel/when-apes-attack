@@ -646,6 +646,57 @@ func get_exit_x() -> float:
 	return _exit_x
 
 
+func _min_player_dist(spawn_x: float, player_xs: Array[float]) -> float:
+	var best := INF
+	for px in player_xs:
+		best = minf(best, absf(spawn_x - px))
+	return best
+
+
+func _pick_safe_enemy_spawn_x(stage_w: float) -> float:
+	const MIN_PLAYER_CLEARANCE := 280.0
+	var player_xs: Array[float] = []
+	if _player != null and is_instance_valid(_player):
+		player_xs.append(_player.global_position.x)
+	if _player2 != null and is_instance_valid(_player2):
+		player_xs.append(_player2.global_position.x)
+	if player_xs.is_empty():
+		return stage_w * 0.5
+
+	var min_px := player_xs[0]
+	var max_px := player_xs[0]
+	for px in player_xs:
+		min_px = minf(min_px, px)
+		max_px = maxf(max_px, px)
+
+	var offset := _stage_rng.randf_range(440.0, 580.0)
+	var right_x := clampf(max_px + offset, 60.0, stage_w - 60.0)
+	var left_x := clampf(min_px - offset, 60.0, stage_w - 60.0)
+	var right_safe := _min_player_dist(right_x, player_xs) >= MIN_PLAYER_CLEARANCE
+	var left_safe := _min_player_dist(left_x, player_xs) >= MIN_PLAYER_CLEARANCE
+	var prefer_right := _stage_rng.randf() < 0.72
+	if prefer_right:
+		if right_safe:
+			return right_x
+		if left_safe:
+			return left_x
+	else:
+		if left_safe:
+			return left_x
+		if right_safe:
+			return right_x
+
+	# If one side was wall-clamped and players are separated, maximize minimum clearance.
+	var best_x := right_x
+	var best_dist := _min_player_dist(best_x, player_xs)
+	for cand in [left_x, 60.0, stage_w - 60.0, (min_px + max_px) * 0.5]:
+		var d := _min_player_dist(cand, player_xs)
+		if d > best_dist:
+			best_dist = d
+			best_x = cand
+	return best_x
+
+
 func _spawn_enemy(forced_pos: Vector2 = Vector2.ZERO) -> void:
 	var kinds: Array = _stage["enemies"]
 	var k: String = kinds[_stage_rng.randi() % kinds.size()]
@@ -659,9 +710,7 @@ func _spawn_enemy(forced_pos: Vector2 = Vector2.ZERO) -> void:
 	if forced_pos != Vector2.ZERO:
 		e.global_position = forced_pos
 	else:
-		# Spawn just outside Frodo's current screen view so apes charge in cleanly!
-		var side := 1.0 if _stage_rng.randf() < 0.72 else -1.0
-		var sx := clampf(_player.global_position.x + side * _stage_rng.randf_range(440.0, 580.0), 60.0, float(_stage["width"]) - 60.0)
+		var sx := _pick_safe_enemy_spawn_x(float(_stage["width"]))
 		e.global_position = Vector2(sx, float(_stage["ground_y"]) - 55.0)
 
 	e.enemy_killed.connect(_on_enemy_killed)

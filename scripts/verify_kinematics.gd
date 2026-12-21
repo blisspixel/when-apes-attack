@@ -186,6 +186,21 @@ func _test_live_act_setpieces() -> void:
 	var audio := root.get_node("AudioEngine")
 	_check(audio._current_track == "elevator" and int(act5._elevator_floor) >= 1, "Act 5 activates elevator music and floor counter")
 
+	# 2P co-op wall-edge spawn clearance regression check
+	_main._start_deluxe(0, false, true)
+	await process_frame
+	var act1: Node = _main._active_scene
+	if act1._cutscene and act1._cutscene.is_active():
+		act1._cutscene._finish()
+	act1._hud.hide_stage_intro()
+	act1._player.global_position = Vector2(340.0, 380.0)
+	act1._player2.global_position = Vector2(42.0, 380.0)
+	var min_clear := INF
+	for _i in 30:
+		var sx := float(act1._pick_safe_enemy_spawn_x(2240.0))
+		min_clear = minf(min_clear, minf(absf(sx - 340.0), absf(sx - 42.0)))
+	_check(min_clear >= 280.0, "Co-op wall-edge enemy spawns stay >= 280 px clear of both players (min=%.1f)" % min_clear)
+
 	_main._show_menu()
 	await process_frame
 	_main.free()

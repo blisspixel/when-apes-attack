@@ -176,19 +176,24 @@ func _stripe() -> void:
 
 
 func _sapling(p: Vector2) -> void:
-	var top := p + Vector2(4 * sin(3 * _now + p.x), -50)
+	var bend: float = cup.sapling_bend(p)
+	var top := p + Vector2(4 * sin(3 * _now + p.x) * (1.0 - bend * 0.6), -50.0 + bend * 16.0)
+	var foliage := JADE if cup.decorative_trees else LEAF
 	draw_line(p, top, NIGHT, 10)
-	draw_line(p, top, LEAF, 5)
+	draw_line(p, top, foliage, 5)
 	for side in [-1, 1]:
 		var base := top + Vector2(0, 20)
-		var tip := top + Vector2(side * 31, -3)
+		var tip := top + Vector2(side * (31.0 + bend * 11.0), -3.0 + bend * 10.0)
 		draw_line(base, tip, MOSS, 16)
-		draw_line(base, tip, LEAF, 8)
+		draw_line(base, tip, foliage, 8)
 	draw_circle(top, 15, NIGHT)
-	draw_circle(top, 11, LEAF)
-	draw_polyline(PackedVector2Array([
-		top + Vector2(-6, 3), top + Vector2(0, -4), top + Vector2(6, 3)
-	]), MOSS, 3)
+	draw_circle(top, 11, foliage)
+	if not cup.decorative_trees:
+		if bend > 0.05:
+			draw_arc(top, 15.0 + bend * 6.0, PI * 1.15, PI * 1.85, 10, Color(WHITE, 0.35 + bend * 0.55), 3.0)
+		draw_polyline(PackedVector2Array([
+			top + Vector2(-6, 3), top + Vector2(0, -4), top + Vector2(6, 3)
+		]), WHITE if bend > 0.25 else MOSS, 3)
 
 
 func _seed() -> void:
@@ -217,7 +222,8 @@ func _seed() -> void:
 
 func _draw_overlay() -> void:
 	_overlay.draw_rect(Rect2(0, 0, 960, 66), NIGHT)
-	_label(480, 29, "THE LAST TREE CUP", 21, WHITE)
+	var header := "THE LAST TREE CUP   /   PLAIN COURT" if cup.decorative_trees else "THE LAST TREE CUP"
+	_label(480, 29, header, 21, WHITE)
 	_label(480, 54, "RALLY  %02d     /     FIRST TO 3" % cup.rally, 15, LEAF)
 	for seat in 2:
 		var color := GOLD if seat == 0 else ICE
@@ -245,7 +251,7 @@ func _draw_overlay() -> void:
 			help = "Land the seed on your rival's side"
 		_notice(serve, help)
 	elif cup.state == cup.State.POINT:
-		var help := "The new sapling springs one shot back"
+		var help := "Decorative trees only — plain court" if cup.decorative_trees else "The new sapling springs one shot back"
 		if cup.banner.begins_with("OFF"):
 			help = "Try the move on the green stripe"
 		_notice(cup.banner, help)

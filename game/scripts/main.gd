@@ -514,9 +514,10 @@ func _start_special_delivery(is_coop: bool, trial := 0) -> void:
 	_start_scene(delivery)
 
 
-func _start_tree_cup(versus: bool) -> void:
+func _start_tree_cup(versus: bool, decorative := false) -> void:
 	var cup := preload("res://scripts/modes/tree_cup.gd").new()
 	cup.coop_mode = versus
+	cup.decorative_trees = decorative
 	cup.return_to_menu.connect(_return_to_arcade)
 	_start_scene(cup)
 

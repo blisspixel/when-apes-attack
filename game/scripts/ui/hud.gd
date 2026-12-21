@@ -42,6 +42,10 @@ var _shop_panel: Control
 var _shop_cards: HBoxContainer
 var _shop_banana_lbl: Label
 var _heal_btn: Button = null
+var _undo_btn: Button = null
+var _shop_offers: Array[Dictionary] = []
+var _shop_bought: Array[Dictionary] = []
+var _shop_free_repair_used := false
 
 var _pause_panel: Control
 var _pause_actor_lbl: Label
@@ -389,21 +393,37 @@ func _build_shop_overlay() -> void:
 	btn_row.add_theme_constant_override("separation", 16)
 	vb.add_child(btn_row)
 
-	var heal_btn := _make_button("PATCH WHEELCHAIR (+40 HP · 3 BANANAS)")
+	var heal_btn := _make_button("FREE REPAIR (+40 HP)")
 	heal_btn.name = "ShopHealBtn"
 	_heal_btn = heal_btn
 	heal_btn.pressed.connect(func() -> void:
 		var needs_heal := (GameData.health < GameData.max_health) or (GameData.coop_mode and GameData.p2_health < GameData.max_health)
-		if GameData.bananas >= 3 and needs_heal:
-			GameData.bananas -= 3
+		var repair_cost := 0 if not _shop_free_repair_used else 3
+		if needs_heal and GameData.bananas >= repair_cost:
+			GameData.bananas -= repair_cost
+			_shop_free_repair_used = true
 			GameData.health = mini(GameData.max_health, GameData.health + 40)
 			if GameData.coop_mode:
 				GameData.p2_health = mini(GameData.max_health, GameData.p2_health + 40)
 			AudioEngine.play_health_up()
 			GameData.stats_changed.emit()
-			open_shop()
+			open_shop(false)
 	)
 	btn_row.add_child(heal_btn)
+
+	_undo_btn = _make_button("UNDO LAST BUY")
+	_undo_btn.name = "ShopUndoBtn"
+	_undo_btn.visible = false
+	_undo_btn.disabled = true
+	_undo_btn.pressed.connect(func() -> void:
+		if _shop_bought.is_empty():
+			return
+		var last: Dictionary = _shop_bought.pop_back()
+		if GameData.refund_upgrade(str(last.get("id", "")), int(last.get("prev_hp", 100)), int(last.get("prev_p2_hp", 100))):
+			AudioEngine.play_synth("punch", 0.85, 0.95, -8.0)
+			open_shop(false)
+	)
+	btn_row.add_child(_undo_btn)
 
 	var next_btn := _make_button("LAUNCH NEXT ACT >>>")
 	next_btn.name = "ShopNextBtn"
@@ -655,8 +675,26 @@ func show_stage_intro(stage: Dictionary) -> void:
 	_intro_tween.tween_callback(func() -> void: _intro_panel.visible = false)
 
 
-func open_shop() -> void:
+func open_shop(reset_session: bool = true) -> void:
 	_shop_panel.visible = true
+	if reset_session:
+		_shop_bought.clear()
+		_shop_free_repair_used = false
+		var pool: Array[Dictionary] = []
+		for u in GameData.UPGRADES:
+			if not GameData.has_upgrade(u["id"]):
+				pool.append(u)
+		if GameData.deterministic_seed_enabled:
+			var shop_rng := GameData.make_rng(GameData.stage_index * 131 + GameData.owned_upgrades.size() * 37 + GameData.bananas * 7 + 911)
+			for i in range(pool.size() - 1, 0, -1):
+				var j := shop_rng.randi_range(0, i)
+				var tmp: Dictionary = pool[i]
+				pool[i] = pool[j]
+				pool[j] = tmp
+		else:
+			pool.shuffle()
+		_shop_offers = pool.slice(0, mini(3, pool.size()))
+
 	if GameData.coop_mode:
 		_shop_banana_lbl.text = "GOLDEN BANANAS: %d   |   P1 HP: %d/%d   |   P2 HP: %d/%d" % [GameData.bananas, GameData.health, GameData.max_health, GameData.p2_health, GameData.max_health]
 	else:
@@ -666,28 +704,22 @@ func open_shop() -> void:
 		child.queue_free()
 	if _heal_btn != null:
 		var needs_heal := (GameData.health < GameData.max_health) or (GameData.coop_mode and GameData.p2_health < GameData.max_health)
-		_heal_btn.disabled = GameData.bananas < 3 or not needs_heal
+		_heal_btn.text = "FREE REPAIR (+40 HP)" if not _shop_free_repair_used else "PATCH WHEELCHAIR (+40 HP · 3 BANANAS)"
+		_heal_btn.disabled = not needs_heal or (_shop_free_repair_used and GameData.bananas < 3)
+	if _undo_btn != null:
+		_undo_btn.visible = not _shop_bought.is_empty()
+		_undo_btn.disabled = _shop_bought.is_empty()
 
-	var pool: Array[Dictionary] = []
-	for u in GameData.UPGRADES:
+	var displayed: Array[Dictionary] = []
+	for u in _shop_offers:
 		if not GameData.has_upgrade(u["id"]):
-			pool.append(u)
-	if GameData.deterministic_seed_enabled:
-		var shop_rng := GameData.make_rng(GameData.stage_index * 131 + GameData.owned_upgrades.size() * 37 + GameData.bananas * 7 + 911)
-		for i in range(pool.size() - 1, 0, -1):
-			var j := shop_rng.randi_range(0, i)
-			var tmp: Dictionary = pool[i]
-			pool[i] = pool[j]
-			pool[j] = tmp
-	else:
-		pool.shuffle()
+			displayed.append(u)
 
-	if pool.is_empty():
-		_shop_cards.add_child(_make_label("ALL WHEELCHAIR UPGRADES MAXED OUT!", 20, Color(0.25, 1.0, 0.35)))
+	if displayed.is_empty():
+		var msg := "ALL OFFERED UPGRADES EQUIPPED!" if not _shop_offers.is_empty() else "ALL WHEELCHAIR UPGRADES MAXED OUT!"
+		_shop_cards.add_child(_make_label(msg, 20, Color(0.25, 1.0, 0.35)))
 	else:
-		var shown := mini(3, pool.size())
-		for i in range(shown):
-			var upg: Dictionary = pool[i]
+		for upg in displayed:
 			var card := PanelContainer.new()
 			card.custom_minimum_size = Vector2(250, 175)
 			var csb := StyleBoxFlat.new()
@@ -728,9 +760,12 @@ func open_shop() -> void:
 			btn.disabled = not can_buy
 			var uid: String = upg["id"]
 			btn.pressed.connect(func() -> void:
+				var prev_hp := GameData.health
+				var prev_p2 := GameData.p2_health
 				if GameData.buy_upgrade(uid):
+					_shop_bought.append({"id": uid, "prev_hp": prev_hp, "prev_p2_hp": prev_p2})
 					AudioEngine.play_synth("unlock", 1.0, 1.1, -3.0)
-					open_shop()
+					open_shop(false)
 			)
 			cvb.add_child(btn)
 

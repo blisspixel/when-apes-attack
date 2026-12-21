@@ -11,7 +11,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week: a gr
 
 ## Play
 
-**[Download the latest release (`v0.9.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds the **Loading Bay** parcel-tossing sandbox and **Handoff line** trial, distinct silhouettes and counter openings for the Act 2–5 mid-bosses, King Bananalator co-op/crown-counter polish, live Time Trial split deltas with gamepad `Y` ghost toggle, and stability/security hardening.
+**[Download the latest release (`v0.10.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds a **Tree Cup comparison** in Field trials (spring vs decorative saplings with bending rebound anticipation), a 120 ms belt-carry launch grace with tire streak in **Handoff line**, one free repair and upgrade undo per Bananalator Scrap Shop visit, and 999-Volt Rail mid-air banana parry fixes on top of the 0.9.0 Loading Bay and mid-boss counters.
 
 Windows builds are unsigned and macOS builds use an ad hoc signature without notarization; read the [release verification and launch guide](docs/RELEASE_REHEARSAL.md) before opening a download.
 
@@ -35,7 +35,7 @@ Linux source builds require glibc 2.34 or later. On Windows, set `GODOT_BIN` to 
 | **Time trial** | 1 | 1,800 m express run under 42 s with a persistent local ghost and live 600 m / 1,200 m split deltas. |
 | **Endless Horde** | 1 or 2 local | Survive waves on the Banana Plant floor solo or together. |
 | **Lookout 3D** | 1 | Offline 3D planetary globe, collectible souvenirs and Freight Watch minigame (keys, pointer or optional camera). |
-| **Field trials** | 1 or 2 local | Loading Bay & Handoff line, Last Post (8 stops with reverse Bananalator 336), Truck chase + depot bookmark, Switch/Open belt and Sound check. |
+| **Field trials** | 1 or 2 local | Loading Bay & Handoff line, Tree Cup (spring vs plain court), Last Post, Truck chase + depot bookmark, Switch/Open belt and Sound check. |
 | **Benchmark** | Automatic | Automated 1,800 m pass reporting average FPS, 99th-percentile frame time and missed 60 Hz frames. |
 | **Stage Practice** | 1 | Jump into any act without overwriting campaign saves or Continue checkpoints. |
 

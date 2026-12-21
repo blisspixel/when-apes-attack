@@ -620,6 +620,17 @@ func _fire_laser_beam(origin: Vector2, damage: float, col: Color) -> void:
 				target.take_damage(damage, beam_n * 190.0, "lasergun")
 				Juice.spawn_burst(get_parent(), target.global_position, col, 10, 220.0, 120.0, 4.5)
 
+	for banana in get_tree().get_nodes_in_group("enemy_bananas"):
+		if not is_instance_valid(banana) or bool(banana.get("parried")) or not banana.has_method("deflect_by_player"):
+			continue
+		var rel_b: Vector2 = banana.global_position - origin
+		var proj_b := rel_b.dot(beam_n)
+		if proj_b >= -20.0 and proj_b <= beam_len + 25.0:
+			var closest_b := origin + beam_n * clampf(proj_b, 0.0, beam_len)
+			if banana.global_position.distance_to(closest_b) <= 26.0:
+				banana.deflect_by_player(beam_n)
+				Juice.spawn_burst(get_parent(), banana.global_position, col, 8, 180.0, 120.0, 4.0)
+
 	var beam := Node2D.new()
 	beam.set_script(_laser_script)
 	get_parent().add_child(beam)

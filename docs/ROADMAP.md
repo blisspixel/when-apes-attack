@@ -2,11 +2,19 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.9.0** builds on [v0.8.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.8.0). Test parcel tossing and passing before timing pressure in the Loading Bay, exploit distinct counters across Acts 2–6 and race your live splits on Royal Freight Road.
+Version **0.10.0** builds on [v0.9.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.9.0). Compare spring vs plain courts in Field trials, test 120 ms belt-launch carry grace in Handoff line, parry bananas with the 999-Volt Rail and preview campaign shop buys with free repair + undo.
 
 [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.10.0
+
+| Wave | Available to play or verify | Next evidence needed |
+| --- | --- | --- |
+| 1 & 4 | **Arcade / Field trials / Tree Cup** alternates **Spring saplings** vs **Decorative trees** (Solo & Versus) with identical serves, speeds and scoring; spring saplings visibly bend and load before contact (`sapling_bend()`). | Alternate Spring vs Plain courts with human players per [#14](https://github.com/blisspixel/when-apes-attack/issues/14) to verify whether rebounds prompt deliberate shot changes. |
+| 1 | **Handoff line** adds a 120 ms belt-carry launch grace with a rear tire streak when launching off or past a closing express belt (`_belt_grace`). | Compare late-jump feel during uncoached Loading bay and Handoff line sessions per [#10](https://github.com/blisspixel/when-apes-attack/issues/10). |
+| 3 | **999-Volt Rail** beams now deflect thrown bananas mid-air (`enemy_bananas`). Between campaign acts, the **Bananalator Scrap Shop** keeps its three upgrade offers steady across a visit, adds one free `+40 HP` repair per visit and supports **Undo last buy** (`refund_upgrade()`). | Observe whether players experiment with upgrades before confirming and finish full campaign acts with players ([#13](https://github.com/blisspixel/when-apes-attack/issues/13)). |
 
 ## Changes in 0.9.0
 

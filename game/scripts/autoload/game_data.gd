@@ -653,6 +653,22 @@ func buy_upgrade(upgrade_id: String) -> bool:
 	return false
 
 
+func refund_upgrade(upgrade_id: String, restore_hp: int, restore_p2_hp: int) -> bool:
+	if not has_upgrade(upgrade_id):
+		return false
+	for upg in UPGRADES:
+		if upg["id"] == upgrade_id:
+			bananas += int(upg["cost"])
+			owned_upgrades.erase(upgrade_id)
+			if upgrade_id == "kevlar_chair":
+				max_health = maxi(100, max_health - 40)
+				health = clampi(restore_hp, 1, max_health)
+				p2_health = clampi(restore_p2_hp, 1, max_health)
+			stats_changed.emit()
+			return true
+	return false
+
+
 func add_kill(base_points: int = 100) -> int:
 	total_kills += 1
 	stage_kills += 1

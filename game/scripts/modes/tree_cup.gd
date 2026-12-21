@@ -22,6 +22,7 @@ const GRAVITY := 830.0
 const ORIGIN := Vector2(MID, 137)
 
 var coop_mode := false
+var decorative_trees := false
 var state := State.READY
 var riders: Array[Rider] = []
 var scores: Array[int] = [0, 0]
@@ -170,6 +171,15 @@ func landing_x() -> float:
 	return ball.x + velocity.x * flight
 
 
+func sapling_bend(plant: Vector2) -> float:
+	if decorative_trees or state != State.LIVE or velocity.y <= 0.0:
+		return 0.0
+	var lx := landing_x()
+	if absf(plant.x - lx) < 60.0 and absf(ball.x - plant.x) < 110.0 and ball.y > GROUND - 170.0:
+		return clampf((ball.y - (GROUND - 170.0)) / 124.0, 0.0, 1.0)
+	return 0.0
+
+
 func _step_seed(delta: float) -> void:
 	trail.push_front(ball)
 	if trail.size() > 10:
@@ -185,7 +195,7 @@ func _step_seed(delta: float) -> void:
 		if rider.position.distance_to(ball) <= reach:
 			_volley(rider, facing)
 			return
-	if velocity.y > 0 and ball.y >= GROUND - 46:
+	if not decorative_trees and velocity.y > 0 and ball.y >= GROUND - 46:
 		for plant in gardens:
 			if absf(plant.x - landing_x()) < 60 and absf(ball.x - plant.x) < 65:
 				gardens.erase(plant)

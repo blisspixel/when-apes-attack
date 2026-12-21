@@ -281,6 +281,16 @@ func _draw_overlay() -> void:
 	_hud.draw_rect(Rect2(-4, -14, 8, 28), Color("e58a32"))
 	_hud.draw_rect(Rect2(-15, 1, 11, 8), MILK)
 	_hud.draw_set_transform(Vector2.ZERO, 0.0)
+	if game.trial == game.Trial.HANDOFF:
+		for rider in game.riders:
+			var g_left: float = float(game._belt_grace[rider.player_id])
+			if g_left > 0.0 and (not rider.is_on_floor() or not game._belt_active()):
+				var g_dir: float = float(game._belt_grace_dir[rider.player_id])
+				if g_dir != 0.0:
+					var base: Vector2 = rider.position + Vector2(-g_dir * 14.0, 24.0)
+					var streak: float = 32.0 * (g_left / 0.12)
+					_hud.draw_line(base, base + Vector2(-g_dir * streak, 0.0), Color(MINT, 0.85), 4.0)
+					_hud.draw_line(base + Vector2(0.0, -5.0), base + Vector2(-g_dir * streak * 0.7, -5.0), Color(GOLD, 0.75), 2.5)
 	for rider in game.riders:
 		if rider.jet_fuel < 99:
 			var bar: Vector2 = rider.position + Vector2(-23, 37)

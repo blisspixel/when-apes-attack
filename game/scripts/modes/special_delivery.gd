@@ -59,6 +59,8 @@ var _land_flash := 0.0
 var _land_pos := Vector2.ZERO
 var _parcel_squash := 0.0
 var _belt_phase := 0.0
+var _belt_grace: Array[float] = [0.0, 0.0]
+var _belt_grace_dir: Array[float] = [0.0, 0.0]
 var _previous_coop: bool
 var _previous_weapon: String
 var _previous_upgrades: Dictionary
@@ -119,6 +121,8 @@ func _restart() -> void:
 	_land_flash = 0.0
 	_parcel_squash = 0.0
 	_belt_phase = 0.0
+	_belt_grace = [0.0, 0.0]
+	_belt_grace_dir = [0.0, 0.0]
 	elapsed = 0
 	clock = 0
 	dispatch = EAST
@@ -299,7 +303,14 @@ func _physics_process(delta: float) -> void:
 		if trial != Trial.TOY and elapsed == 0 and rider.velocity.length() > 5:
 			elapsed = delta
 		if _belt_active() and rider.is_on_floor() and GAP.has_point(rider.position + Vector2(0, 38)):
-			rider.conveyor_push = signf(dispatch.x - 480) * 360
+			var belt_dir: float = signf(dispatch.x - 480.0)
+			rider.conveyor_push = belt_dir * 360.0
+			if trial == Trial.HANDOFF:
+				_belt_grace[rider.player_id] = 0.12
+				_belt_grace_dir[rider.player_id] = belt_dir
+		elif trial == Trial.HANDOFF and _belt_grace[rider.player_id] > 0.0:
+			_belt_grace[rider.player_id] = maxf(0.0, _belt_grace[rider.player_id] - delta)
+			rider.conveyor_push = _belt_grace_dir[rider.player_id] * 360.0
 		if trial not in [Trial.TOY, Trial.HANDOFF] and SPILL.has_point(rider.position + Vector2(0, 14)) and not rider.is_dashing:
 			_rescue(rider)
 		var brk := _is_brake_held(rider.player_id)

@@ -77,6 +77,9 @@ static func trials(main: Node) -> void:
 	var bay := Menu.option(box, "BayBtn", "Loading bay", bay_menu.bind(main))
 	Menu.detail(bay, "Toy test & handoff")
 	choices.append(bay)
+	var cup_cmp := Menu.option(box, "CupTrialBtn", "Tree Cup", cup_menu.bind(main))
+	Menu.detail(cup_cmp, "Spring vs plain court")
+	choices.append(cup_cmp)
 	var snapshot := Depot.read()
 	if not snapshot.is_empty():
 		box.add_theme_constant_override("separation", 2)
@@ -133,6 +136,26 @@ static func bay_menu(main: Node) -> void:
 			var id := "Bay%s%s" % ["Toy" if trial == Relay.Trial.TOY else "Handoff", "Pair" if pair else "Solo"]
 			var option := Menu.option(box, id, title, start)
 			Menu.detail(option, ("Co-op" if pair else "Solo") + (" · No clock" if trial == Relay.Trial.TOY else " · 3 parcels"))
+			choices.append(option)
+	choices.append(Menu.option(box, "BackBtn", "Back", main._close_sub_panel))
+	Menu.column(choices)
+
+
+static func cup_menu(main: Node) -> void:
+	var box: VBoxContainer = main._page("Tree Cup comparison", 610)
+	main._back_action = trials.bind(main)
+	Menu.label(box, "Keep serves, speed and scoring identical across both courts.", 17, Menu.GOLD)
+	Menu.label(box, "Compare rebounding spring saplings against decorative trees.", 16)
+	var choices := []
+	for decorative in [false, true]:
+		var title := "Decorative trees" if decorative else "Spring saplings"
+		for versus in [false, true]:
+			var start: Callable = main._start_tree_cup.bind(versus, decorative)
+			if versus:
+				start = main._choose_coop_seat.bind(start)
+			var id := "Cup%s%s" % ["Plain" if decorative else "Spring", "Pair" if versus else "Solo"]
+			var option := Menu.option(box, id, title, start)
+			Menu.detail(option, "Versus" if versus else "Solo")
 			choices.append(option)
 	choices.append(Menu.option(box, "BackBtn", "Back", main._close_sub_panel))
 	Menu.column(choices)

@@ -12,6 +12,7 @@ var _life: float = 3.5
 
 
 func _ready() -> void:
+	add_to_group("enemy_bananas")
 	collision_layer = 16 # enemy_bullets
 	collision_mask = 1 | 2 # world, player
 	z_index = 34

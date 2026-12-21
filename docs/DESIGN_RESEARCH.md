@@ -14,7 +14,7 @@ tests. We have no player results to report here.
 
 ## What changed after the first prototypes
 
-The [route study](ROUTE_STUDY.md) works through two timing failures using the actual integrators, documents the globe projection and depth buffer, and connects environmental storytelling with a playtest that allows comic skip. See the [current controls and rewards](../README.md#lookout-3d-and-field-trials). Freight Watch, the planetary viewer and the collection share one offline page. Keep camera comfort separate from the test of whether someone wants to inspect a second souvenir.
+The [route study](ROUTE_STUDY.md) works through two timing failures using the actual integrators, documents the globe projection and depth buffer, and connects environmental storytelling with a playtest that allows comic skip. See the [current controls and rewards](MODES_AND_CONTROLS.md#lookout-3d-and-field-trials). Freight Watch, the planetary viewer and the collection share one offline page. Keep camera comfort separate from the test of whether someone wants to inspect a second souvenir.
 
 ## What the current game rewards
 
@@ -76,6 +76,8 @@ return belt stops. Can you launch off it just before it dies? A sleepy ape
 on a stool raises both feet as you shoot past. The smiling banana on the
 sack winces. Save the [crooked title letters][title] for the escape, when
 the King hoists ATTACK and you ride up the A to your ship.
+
+**Try next: the Loading Bay and Handoff line (`0.9.0`).** Before tightening switches or timing gates, verify whether carrying, Brake-tossing (`S` / `K` / `B`), catching a partner's pass (`NICE PASS!`) and banking a box across the central pass shelf onto the lit dock (`LANDED!`) feels rewarding with zero clock or spill penalty. **Arcade / Field trials / Loading bay** pairs that open toy test with **Handoff line**, a point-free three-parcel run whose overhead belt cycles on a 2.6 s rhythm (1.8 s running with a 0.45 s warning flash before an 0.8 s gap). Compare both solo and in pairs to see when players choose the upper belt versus tossing below.
 
 ## B. The Last Tree Cup
 

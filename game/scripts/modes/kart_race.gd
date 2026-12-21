@@ -57,6 +57,12 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if SeatInput.seat_pause_pressed.is_connected(_pause):
+		SeatInput.seat_pause_pressed.disconnect(_pause)
+	if SeatInput.seat_controller_disconnected.is_connected(_disconnect):
+		SeatInput.seat_controller_disconnected.disconnect(_disconnect)
+	if SeatInput.seat_controller_reassigned.is_connected(_reconnect):
+		SeatInput.seat_controller_reassigned.disconnect(_reconnect)
 	SeatInput.unregister_gameplay_owner(self)
 	if not campaign:
 		GameData.coop_mode = _was_coop

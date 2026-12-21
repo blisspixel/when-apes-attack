@@ -14,10 +14,11 @@ signal summon_minions(pos: Vector2)
 const MAX_HP := 950.0
 var hp: float = MAX_HP
 var phase: int = 1
+var counter_hits: int = 0
 var arena_width: float = 1280.0
 var gravity_scale: float = 0.62
 
-var _state: String = "stalk" # stalk, leap, roar, beam_windup, beam_fire, dead
+var _state: String = "stalk" # stalk, leap, roar, recoil, beam_windup, beam_fire, dead
 var _state_timer: float = 1.6
 var _flash_timer: float = 0.0
 var _beam_angle: float = PI
@@ -75,7 +76,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_flash_timer = maxf(0.0, _flash_timer - delta)
-	_shader_mat.set_shader_parameter("flash_amount", 1.0 if _flash_timer > 0.0 else 0.0)
+	var flashing := GameData.hit_flash and _flash_timer > 0.0
+	_shader_mat.set_shader_parameter("flash_amount", 1.0 if flashing else 0.0)
 
 	if _state == "dead":
 		_death_timer -= delta
@@ -114,8 +116,10 @@ func _physics_process(delta: float) -> void:
 				Juice.add_shake(0.65)
 				Juice.spawn_shockwave(get_parent(), global_position + Vector2(0, 92), 230.0, Color(1.0, 0.35, 0.85))
 				AudioEngine.play_synth("explosion", 0.75, 0.9, -2.0)
-				if player != null and absf(player.global_position.x - global_position.x) < 235.0 and player.global_position.y > 320.0:
-					player.take_damage(16, Vector2(signf(player.global_position.x - global_position.x) * 320.0, -260.0))
+				for p_node in get_tree().get_nodes_in_group("player"):
+					if p_node is Node2D and is_instance_valid(p_node) and not bool(p_node.get("is_downed")) and p_node.has_method("take_damage"):
+						if absf(p_node.global_position.x - global_position.x) < 235.0 and p_node.global_position.y > 320.0:
+							p_node.take_damage(16, Vector2(signf(p_node.global_position.x - global_position.x) * 320.0, -260.0))
 				_fire_banana_fan(3 if phase == 1 else 5)
 				_state = "stalk"
 				_state_timer = 1.45 if phase < 3 else 0.9
@@ -128,6 +132,13 @@ func _physics_process(delta: float) -> void:
 				_sprite.scale = Vector2(0.84, 0.84)
 				_state = "stalk"
 				_state_timer = 1.1
+
+		"recoil":
+			_sprite.texture = _tex_roar
+			velocity.x = lerpf(velocity.x, 0.0, delta * 9.0)
+			if _state_timer <= 0.0:
+				_state = "stalk"
+				_state_timer = 1.0
 
 		"beam_windup":
 			_sprite.texture = _tex_roar
@@ -146,15 +157,16 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 			if player != null:
 				_beam_angle = lerp_angle(_beam_angle, (player.global_position - (global_position + Vector2(0, -48))).angle(), delta * 1.45)
-				# Check beam hit against Frodo
-				var origin := global_position + Vector2(0, -48)
-				var bdir := Vector2.from_angle(_beam_angle)
-				var rel: Vector2 = player.global_position - origin
-				var proj := rel.dot(bdir)
-				if proj > 20.0 and proj < 900.0:
-					var closest := origin + bdir * proj
-					if player.global_position.distance_to(closest) < 30.0:
-						player.take_damage(14, bdir * 260.0)
+			var origin := global_position + Vector2(0, -48)
+			var bdir := Vector2.from_angle(_beam_angle)
+			for p_node in get_tree().get_nodes_in_group("player"):
+				if p_node is Node2D and is_instance_valid(p_node) and not bool(p_node.get("is_downed")) and p_node.has_method("take_damage"):
+					var rel: Vector2 = p_node.global_position - origin
+					var proj := rel.dot(bdir)
+					if proj > 20.0 and proj < 900.0:
+						var closest := origin + bdir * proj
+						if p_node.global_position.distance_to(closest) < 30.0:
+							p_node.take_damage(14, bdir * 260.0)
 			if _state_timer <= 0.0:
 				_state = "stalk"
 				_state_timer = 1.15
@@ -236,9 +248,18 @@ func _fire_banana_fan(count: int) -> void:
 		get_parent().add_child(b)
 
 
-func take_damage(amount: float, _knock: Vector2 = Vector2.ZERO, _weapon_id: String = "") -> void:
+func take_damage(amount: float, _knock: Vector2 = Vector2.ZERO, weapon_id: String = "") -> void:
 	if _state == "dead":
 		return
+	if weapon_id == "banana_parry":
+		amount += 25.0
+		counter_hits += 1
+		AudioEngine.play_synth("unlock", 0.95, 1.05, -2.0)
+		Juice.spawn_shockwave(get_parent(), global_position, 190.0, Color(0.0, 0.96, 1.0))
+		Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -115), "CROWN CRACKED!", Color(0.0, 0.96, 1.0), 22)
+		if _state in ["beam_windup", "stalk"]:
+			_state = "recoil"
+			_state_timer = 0.7
 	hp = maxf(0.0, hp - amount)
 	_flash_timer = 0.08
 	Juice.spawn_floating_text(get_parent(), global_position + Vector2(_rng.randf_range(-40, 40), -100), "%d" % int(amount), Color(1.0, 0.92, 0.2), 16)

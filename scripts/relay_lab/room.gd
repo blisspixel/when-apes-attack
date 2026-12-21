@@ -51,6 +51,7 @@ func close() -> void:
 		send(_header() + " bye")
 	socket.close()
 	connected = false
+	partner = 0
 
 
 func _header() -> String:
@@ -74,24 +75,32 @@ func packet(axis: int, grip: bool) -> String:
 	)
 
 
+func _const_eq(a: String, b: String) -> bool:
+	var diff := a.length() ^ b.length()
+	for i in mini(a.length(), b.length()):
+		diff |= a.unicode_at(i) ^ b.unicode_at(i)
+	return diff == 0
+
+
 func _accepts(parts: PackedStringArray, source: int) -> bool:
 	if parts.size() not in [5, 6 if host else 10]:
 		return false
 	if (
 		parts[0] != VERSION
-		or parts[1] != invite
+		or not _const_eq(parts[1], invite)
 		or parts[2].length() != 16
 		or not parts[2].is_valid_hex_number()
 	):
 		return false
 	if parts.size() == 5 and parts[4] != "bye":
 		return false
-	if not host or connected or parts[2] == _guest_id or parts.size() == 5:
-		if source != partner or parts[2] != _guest_id:
+	var same_guest := _const_eq(parts[2], _guest_id)
+	if not host or connected or same_guest or parts.size() == 5:
+		if source != partner or not same_guest:
 			return false
 	elif _retired.has(parts[2]) or _retired.size() >= 32:
 		return false
-	return _values_in_range(parts) and (parts[2] != _guest_id or int(parts[3]) > received)
+	return _values_in_range(parts) and (not same_guest or int(parts[3]) > received)
 
 
 func _values_in_range(parts: PackedStringArray) -> bool:
@@ -142,7 +151,7 @@ func accept(bytes: PackedByteArray, source: int) -> bool:
 
 func poll() -> void:
 	quiet += 1
-	for i in mini(16, socket.get_available_packet_count()):
+	for i in mini(64, socket.get_available_packet_count()):
 		var bytes := socket.get_packet()
 		if socket.get_packet_ip() == LOCAL:
 			accept(bytes, socket.get_packet_port())

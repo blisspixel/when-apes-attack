@@ -49,6 +49,12 @@ func hitstop(duration: float = 0.04, scale: float = 0.06) -> void:
 	_hitstop_timer = maxf(_hitstop_timer, duration)
 
 
+func reset() -> void:
+	trauma = 0.0
+	_hitstop_timer = 0.0
+	Engine.time_scale = 1.0
+
+
 func rumble(weak: float = 0.25, strong: float = 0.4, duration: float = 0.12, device_id: int = -1) -> void:
 	if not GameData.rumble_enabled:
 		return

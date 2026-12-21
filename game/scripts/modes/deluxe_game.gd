@@ -22,6 +22,7 @@ var _stage_cleared: bool = false
 var _cores_remaining: int = 0
 var _mid_boss_spawned: bool = false
 var _mid_boss_alive: bool = false
+var _mid_boss: Node = null
 var _boss_spawned: bool = false
 var _exit_x: float = 2000.0
 var _bg_tex: Texture2D
@@ -245,6 +246,7 @@ func _load_stage(idx: int) -> void:
 	_stage_cleared = false
 	_mid_boss_spawned = false
 	_mid_boss_alive = false
+	_mid_boss = null
 	_boss_spawned = false
 	_cores_remaining = 0
 	locked_gate_blocks = 0
@@ -467,13 +469,14 @@ func _process(delta: float) -> void:
 		_hud.set_partner_fuel(_player2.jet_fuel, _player2.max_jet_fuel)
 
 	# Conveyor belt push in Act 4 & 5 for ALL active players!
+	var belt_mult := _effective_conveyor_mult()
 	for p_node in get_tree().get_nodes_in_group("player"):
 		if p_node is CharacterBody2D and p_node.is_on_floor():
 			for c in _conveyors:
 				var r: Rect2 = c["rect"]
 				if p_node.global_position.x >= r.position.x and p_node.global_position.x <= r.position.x + r.size.x:
 					if absf(p_node.global_position.y - r.position.y) < 55.0:
-						p_node.conveyor_push = float(c["speed"]) * _conveyor_dir_mult
+						p_node.conveyor_push = float(c["speed"]) * belt_mult
 
 	# Enemy spawning (scaled up in 2P Co-Op!)
 	if not _stage_cleared and not _stage["is_boss"]:
@@ -513,9 +516,10 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# Draw crisp neon aiming reticle (follows mouse cursor OR right-stick aim on gamepad!)
+	# Draw crisp neon aiming reticle (follows mouse cursor OR right-stick / arrow aim!)
 	if _player != null and is_instance_valid(_player) and not _paused and not _game_over and not SeatInput.reassign_mode:
-		var mp: Vector2 = (_player.global_position + Vector2(0, -10) + (_player.get("aim_dir") as Vector2) * 120.0) if GameData.using_gamepad else get_global_mouse_position()
+		var mouse_aim: bool = bool(_player.get("_using_mouse_aim")) and not GameData.using_gamepad
+		var mp: Vector2 = get_global_mouse_position() if mouse_aim else (_player.global_position + Vector2(0, -10) + (_player.get("aim_dir") as Vector2) * 120.0)
 		var wcol: Color = GameData.WEAPONS[GameData.active_weapon]["color"]
 		draw_arc(mp, 11.0, 0.0, TAU, 24, wcol, 2.0)
 		draw_line(mp + Vector2(-16, 0), mp + Vector2(-6, 0), wcol, 2.0)
@@ -549,9 +553,10 @@ func _draw_world() -> void:
 		_world_draw.draw_rect(r, Color.BLACK, false, 3.0)
 
 	# Draw animated factory conveyor belts (Stage 4 & 5!)
+	var draw_belt_mult := _effective_conveyor_mult()
 	for c in _conveyors:
 		var r: Rect2 = c["rect"]
-		var spd: float = float(c["speed"]) * _conveyor_dir_mult
+		var spd: float = float(c["speed"]) * draw_belt_mult
 		_world_draw.draw_rect(r, Color(0.18, 0.2, 0.26))
 		_world_draw.draw_rect(r, Color.BLACK, false, 3.0)
 		var step := 28.0
@@ -683,12 +688,19 @@ func _on_lore_activated(lore_id: String) -> void:
 		_hud.show_lore_toast(str(info["title"]), str(info["text"]))
 
 
+func _effective_conveyor_mult() -> float:
+	if is_instance_valid(_mid_boss) and str(_mid_boss.get("boss_id")) == "bananalator_overseer" and float(_mid_boss.get("counter_window")) > 0.0:
+		return 0.0
+	return _conveyor_dir_mult
+
+
 func _spawn_mid_boss(mid_id: String) -> void:
 	_mid_boss_spawned = true
 	_mid_boss_alive = true
 	if _stage["has_bananalator"]:
 		_conveyor_dir_mult = -1.35 # Factory Overdrive reverses conveyor belts!
 	var mb := CharacterBody2D.new()
+	_mid_boss = mb
 	mb.set_script(_mini_boss_script)
 	mb.set("boss_id", mid_id)
 	mb.set("stage_width", float(_stage["width"]))
@@ -701,6 +713,7 @@ func _spawn_mid_boss(mid_id: String) -> void:
 	)
 	mb.mid_boss_defeated.connect(func(_pos: Vector2) -> void:
 		_mid_boss_alive = false
+		_mid_boss = null
 		_check_stage_objective()
 	)
 	call_deferred("add_child", mb)
@@ -763,7 +776,15 @@ func _on_boss_defeated(_pos: Vector2) -> void:
 	if not GameData.endless_mode:
 		GameData.mark_stage_cleared(GameData.stage_index)
 	_hud.update_boss_bar(0.0, 1.0, 3)
+	for child in get_children():
+		if child is Area2D and is_instance_valid(child) and child.has_method("deflect_by_player"):
+			child.queue_free()
+	for p_node in get_tree().get_nodes_in_group("player"):
+		if p_node is Node and is_instance_valid(p_node):
+			p_node.set("_invuln_timer", 2.0)
 	await get_tree().create_timer(1.4).timeout
+	if not is_inside_tree() or _game_over:
+		return
 	_game_over = true
 	_paused = false
 	SeatInput.cancel_disconnect_prompt()
@@ -774,6 +795,8 @@ func _on_boss_defeated(_pos: Vector2) -> void:
 		_cutscene.play_cutscene("victory_escape")
 		_sync_input_context()
 		await _cutscene.cutscene_finished
+		if not is_inside_tree():
+			return
 	get_tree().paused = true
 	_hud.show_victory()
 	_sync_input_context()

@@ -124,9 +124,14 @@ async function webcam(){
       if(epoch===id) leave();
       return;
     }
+    const track = stream.getVideoTracks()[0];
+    if(!track){
+      for(const t of stream.getTracks()) t.stop();
+      throw new Error();
+    }
     feed = stream;
     cameraEnd=performance.now()+90000;
-    stream.getVideoTracks()[0].onended = () => {
+    track.onended = () => {
       if(epoch === id) finish("Camera disconnected. You can play with keys.");
     };
     video.srcObject = stream;
@@ -772,7 +777,7 @@ function canvasPoint(e){
 }
 scene.onpointerdown=e=>{
   if(drag) return;
-  scene.setPointerCapture(e.pointerId);
+  try{scene.setPointerCapture(e.pointerId)}catch{}
   const {x,y}=canvasPoint(e);
   if(section!=="watch"){
     if(section==="world"){

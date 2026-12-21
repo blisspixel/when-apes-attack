@@ -45,6 +45,7 @@ var _resume := State.READY
 var _was_coop: bool
 var _notice := ""
 var _notice_until := 0.0
+var _notice_color := GOLD
 var _chain := 0
 var _ring_count := 0
 var _splits: Array[float] = []
@@ -58,6 +59,7 @@ func _ready() -> void:
 	GameData.coop_mode = false
 	SeatInput.register_gameplay_owner(self)
 	SeatInput.seat_pause_pressed.connect(_pause)
+	SeatInput.seat_weapon_cycled.connect(_on_seat_ghost_toggle)
 	SeatInput.seat_controller_disconnected.connect(_disconnect)
 	SeatInput.seat_controller_reassigned.connect(_reconnect)
 	tree_exiting.connect(_release_controls)
@@ -78,8 +80,21 @@ func _build_track() -> void:
 
 
 func _release_controls() -> void:
+	if SeatInput.seat_pause_pressed.is_connected(_pause):
+		SeatInput.seat_pause_pressed.disconnect(_pause)
+	if SeatInput.seat_weapon_cycled.is_connected(_on_seat_ghost_toggle):
+		SeatInput.seat_weapon_cycled.disconnect(_on_seat_ghost_toggle)
+	if SeatInput.seat_controller_disconnected.is_connected(_disconnect):
+		SeatInput.seat_controller_disconnected.disconnect(_disconnect)
+	if SeatInput.seat_controller_reassigned.is_connected(_reconnect):
+		SeatInput.seat_controller_reassigned.disconnect(_reconnect)
 	SeatInput.unregister_gameplay_owner(self)
 	GameData.coop_mode = _was_coop
+
+
+func _on_seat_ghost_toggle(seat: int, dir: int) -> void:
+	if seat == 0 and dir > 0 and best_time > 0.0 and ghost:
+		ghost.visible = not ghost.visible
 
 
 func _course() -> void:
@@ -128,14 +143,30 @@ func _course() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
-		ghost.visible = not ghost.visible
+	var toggle_key: bool = (
+		event is InputEventKey
+		and event.pressed
+		and not event.echo
+		and (event as InputEventKey).keycode == KEY_G
+	)
+	var toggle_pad: bool = (
+		best_time > 0.0
+		and event is InputEventJoypadButton
+		and event.pressed
+		and not event.is_echo()
+		and (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y
+		and SeatInput.get_device_seat(event.device) == 0
+	)
+	if toggle_key or toggle_pad:
+		if ghost:
+			ghost.visible = not ghost.visible
 		get_viewport().set_input_as_handled()
 
 
 func _restart() -> void:
 	if ghost:
 		ghost.attempt.clear()
+	saved = true
 	clock = 0
 	distance = 0
 	speed = 0
@@ -195,8 +226,14 @@ func _advance(delta: float, turn: float, jump: bool, brake: bool) -> void:
 		_cross(gates[_next])
 		_next += 1
 	if _splits.size() < 2 and distance >= 600 * (_splits.size() + 1):
+		var target_m := 600.0 * (_splits.size() + 1)
 		_splits.append(clock)
-		_flash("SPLIT    %05.2f s" % clock)
+		var ref_t := ghost.split_time(target_m) if ghost else 0.0
+		if ref_t > 0.0:
+			var diff := clock - ref_t
+			_flash("SPLIT  %05.2f s (%+.2f s)" % [clock, diff], Color("#72ffda") if diff < 0.0 else RED)
+		else:
+			_flash("SPLIT    %05.2f s" % clock)
 
 
 func _cross(gate: Dictionary) -> void:
@@ -239,8 +276,9 @@ func _cross(gate: Dictionary) -> void:
 			AudioEngine.play_synth("unlock")
 
 
-func _flash(message: String) -> void:
+func _flash(message: String, color := GOLD) -> void:
 	_notice = message
+	_notice_color = color
 	_notice_until = clock + 0.7
 
 
@@ -300,8 +338,8 @@ func _overlay() -> void:
 			"Stick   Steer     %s   Hop     %s   Brake     %s   Pause"
 			% [map.pad(2), map.pad(4), map.pad(6)]
 		)
-	if best_time and not GameData.using_gamepad:
-		help += "          G   Ghost " + ("on" if ghost.visible else "off")
+	if best_time:
+		help += "          %s   Ghost %s" % ["Y" if GameData.using_gamepad else "G", "on" if ghost.visible else "off"]
 	_label(480, 525, help, 16)
 	if state == State.READY:
 		_hud.draw_rect(Rect2(183, 105, 594, 135), INK)
@@ -315,7 +353,7 @@ func _overlay() -> void:
 		_label(480, 216, "%s   /   Start the time trial" % start, 20, ICE)
 	elif state == State.RACING and clock < _notice_until:
 		_hud.draw_rect(Rect2(328, 74, 304, 33), INK)
-		_label(480, 98, _notice, 17, RED if impact else GOLD)
+		_label(480, 98, _notice, 17, RED if impact else _notice_color)
 	elif state in [State.PAUSED, State.FINISHED]:
 		_result()
 

@@ -12,6 +12,7 @@ var velocity: Vector2 = Vector2(0, -190)
 var ground_y: float = 420.0
 var _bob: float = 0.0
 var _life: float = 18.0
+var _collected: bool = false
 var _rng: RandomNumberGenerator
 
 
@@ -103,8 +104,9 @@ func _draw() -> void:
 
 
 func _on_body_entered(body: Node) -> void:
-	if not body.is_in_group("player") or bool(body.get("is_downed")):
+	if _collected or not body.is_in_group("player") or bool(body.get("is_downed")):
 		return
+	_collected = true
 	match kind:
 		"banana":
 			GameData.bananas += 1

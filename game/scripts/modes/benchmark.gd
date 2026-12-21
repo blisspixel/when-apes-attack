@@ -48,6 +48,8 @@ func _run() -> void:
 
 
 func _restore_display() -> void:
+	if RenderingServer.frame_post_draw.is_connected(_frame_drawn):
+		RenderingServer.frame_post_draw.disconnect(_frame_drawn)
 	if DisplayServer.window_get_vsync_mode() != _vsync:
 		DisplayServer.window_set_vsync_mode(_vsync)
 

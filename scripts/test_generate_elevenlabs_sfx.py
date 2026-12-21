@@ -62,8 +62,11 @@ class CueTest(TestCase):
     def test_fail_closed(self):
         self.assertEqual(self.respond(b"ID3test", "text/plain"), 1)
         self.assertEqual(self.respond(b"ID3test", size=8), 1)
+        self.assertEqual(self.respond(b"ID3test", size="abc"), 1)
         self.assertEqual(self.respond(b"test-secret"), 1)
         self.assertEqual(self.respond(b"ID3" + bytes(sfx.MAX_AUDIO_BYTES)), 1)
+        with patch.object(Path, "is_symlink", return_value=True):
+            self.assertEqual(self.respond(b"ID3test"), 1)
         self.opener.return_value.open.side_effect = HTTPError(
             sfx.API_URL, 403, "test-secret", {}, BytesIO(b"test-secret")
         )

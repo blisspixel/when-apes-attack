@@ -16,6 +16,7 @@ var owner_player_id: int = -1
 var _traveled: float = 0.0
 var _prev_pos: Vector2 = Vector2.ZERO
 var _trail: Array[Vector2] = []
+var _consumed: bool = false
 
 
 func _ready() -> void:
@@ -67,7 +68,10 @@ func _draw() -> void:
 
 
 func _on_body_entered(body: Node) -> void:
+	if _consumed:
+		return
 	if body.has_method("take_damage"):
+		_consumed = true
 		if owner_player_id >= 0 and body.has_method("set_last_attacker"):
 			body.set_last_attacker(owner_player_id)
 		body.take_damage(damage, direction * knockback, weapon_id)
@@ -87,16 +91,21 @@ func _on_body_entered(body: Node) -> void:
 		Juice.spawn_burst(get_parent(), global_position, Color.WHITE, 5, 130.0, 100.0, 3.0)
 		AudioEngine.play_synth("punch", 1.5, 1.8, -14.0)
 	else:
+		_consumed = true
 		Juice.spawn_burst(get_parent(), global_position, bullet_color, 5, 120.0, 260.0, 3.0)
 		queue_free()
 
 
 func _on_area_entered(area: Area2D) -> void:
+	if _consumed:
+		return
 	if area.has_method("take_damage"):
+		_consumed = true
 		area.take_damage(damage, direction * knockback, weapon_id)
 		Juice.spawn_burst(get_parent(), global_position, bullet_color, 8, 180.0, 200.0, 4.0)
 		queue_free()
 	elif area.has_method("deflect_by_player"):
+		_consumed = true
 		if owner_player_id >= 0 and area.has_method("set_last_attacker"):
 			area.set_last_attacker(owner_player_id)
 		area.deflect_by_player(direction)

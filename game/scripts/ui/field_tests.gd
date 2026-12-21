@@ -74,6 +74,9 @@ static func trials(main: Node) -> void:
 	var sound := Menu.option(box, "CueBtn", "Sound check", cues.bind(main))
 	Menu.detail(sound, "Five delivery cues")
 	choices.append(sound)
+	var bay := Menu.option(box, "BayBtn", "Loading bay", bay_menu.bind(main))
+	Menu.detail(bay, "Toy test & handoff")
+	choices.append(bay)
 	var snapshot := Depot.read()
 	if not snapshot.is_empty():
 		box.add_theme_constant_override("separation", 2)
@@ -111,6 +114,26 @@ static func depot_menu(main: Node) -> void:
 					box, "ResumePair" if pair else "ResumeSolo", "Co-op" if pair else "Solo", start
 				)
 			)
+	choices.append(Menu.option(box, "BackBtn", "Back", main._close_sub_panel))
+	Menu.column(choices)
+
+
+static func bay_menu(main: Node) -> void:
+	var box: VBoxContainer = main._page("Loading bay", 610)
+	main._back_action = trials.bind(main)
+	Menu.label(box, "Pick up, pass with Brake and land parcels without pressure.", 17, Menu.GOLD)
+	Menu.label(box, "Compare the open sandbox against the split-route handoff line.", 16)
+	var choices := []
+	for trial in [Relay.Trial.TOY, Relay.Trial.HANDOFF]:
+		var title := "Loading bay" if trial == Relay.Trial.TOY else "Handoff line"
+		for pair in [false, true]:
+			var start: Callable = main._start_special_delivery.bind(pair, trial)
+			if pair:
+				start = main._choose_coop_seat.bind(start)
+			var id := "Bay%s%s" % ["Toy" if trial == Relay.Trial.TOY else "Handoff", "Pair" if pair else "Solo"]
+			var option := Menu.option(box, id, title, start)
+			Menu.detail(option, ("Co-op" if pair else "Solo") + (" · No clock" if trial == Relay.Trial.TOY else " · 3 parcels"))
+			choices.append(option)
 	choices.append(Menu.option(box, "BackBtn", "Back", main._close_sub_panel))
 	Menu.column(choices)
 

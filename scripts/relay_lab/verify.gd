@@ -119,6 +119,21 @@ func _run() -> void:
 		await process_frame
 	_check(guest.left and not guest.connected, "Host departure ends play")
 	guest.close()
+	_check(host.partner == 0 and guest.partner == 0, "Closing clears peer state")
+
+	# Verify bounded poll drain survives >16 bad datagrams followed by a valid update
+	var h2 := Room.new()
+	var g2 := Room.new()
+	var c2 := Crypto.new().generate_random_bytes(16).hex_encode()
+	if h2.start(true, c2, 0) and g2.start(false, c2, h2.port):
+		for _i in 24:
+			g2.send("BAD")
+		g2.serial += 1
+		g2.send(g2.packet(1, false))
+		h2.poll()
+		_check(h2.connected and h2.remote_axis == 1, "Flood drain accepts valid trailing packet")
+	h2.close()
+	g2.close()
 	if not failed:
 		print("[BAY] ALL CHECKS PASSED")
 	quit(1 if failed else 0)

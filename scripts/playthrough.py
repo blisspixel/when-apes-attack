@@ -24,9 +24,11 @@ SUITES = {
 SCRIPTS = {
     "original": "ORIGINAL-VERIFY",
     "silverback": "SILVERBACK",
+    "bosses": "BOSSES",
     "menu": "MENU",
     "access": "ACCESS",
     "post": "POST",
+    "bay": "BAY-VERIFY",
     "ghost": "GHOST",
     "chase": "CHASE",
     "depot_save": "DEPOT",

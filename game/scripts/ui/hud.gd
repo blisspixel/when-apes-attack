@@ -41,6 +41,7 @@ var _regroup: Label
 var _shop_panel: Control
 var _shop_cards: HBoxContainer
 var _shop_banana_lbl: Label
+var _heal_btn: Button = null
 
 var _pause_panel: Control
 var _pause_actor_lbl: Label
@@ -60,6 +61,7 @@ var _victory_stats: Label
 var _lore_toast: PanelContainer
 var _lore_toast_title: Label
 var _lore_toast_body: Label
+var _lore_tween: Tween = null
 
 
 func _ready() -> void:
@@ -388,6 +390,8 @@ func _build_shop_overlay() -> void:
 	vb.add_child(btn_row)
 
 	var heal_btn := _make_button("PATCH WHEELCHAIR (+40 HP · 3 BANANAS)")
+	heal_btn.name = "ShopHealBtn"
+	_heal_btn = heal_btn
 	heal_btn.pressed.connect(func() -> void:
 		var needs_heal := (GameData.health < GameData.max_health) or (GameData.coop_mode and GameData.p2_health < GameData.max_health)
 		if GameData.bananas >= 3 and needs_heal:
@@ -658,7 +662,11 @@ func open_shop() -> void:
 	else:
 		_shop_banana_lbl.text = "GOLDEN BANANAS: %d   |   HP: %d/%d" % [GameData.bananas, GameData.health, GameData.max_health]
 	for child in _shop_cards.get_children():
+		_shop_cards.remove_child(child)
 		child.queue_free()
+	if _heal_btn != null:
+		var needs_heal := (GameData.health < GameData.max_health) or (GameData.coop_mode and GameData.p2_health < GameData.max_health)
+		_heal_btn.disabled = GameData.bananas < 3 or not needs_heal
 
 	var pool: Array[Dictionary] = []
 	for u in GameData.UPGRADES:
@@ -787,14 +795,17 @@ func _build_lore_toast() -> void:
 
 
 func show_lore_toast(title: String, text: String) -> void:
+	if _lore_tween != null and is_instance_valid(_lore_tween):
+		_lore_tween.kill()
+		_lore_tween = null
 	_lore_toast_title.text = "DECODED: %s (+250)" % title
 	_lore_toast_body.text = text
 	_lore_toast.visible = true
 	_lore_toast.modulate.a = 1.0
-	var tw := create_tween()
-	tw.tween_interval(4.5)
-	tw.tween_property(_lore_toast, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(func() -> void: _lore_toast.visible = false)
+	_lore_tween = create_tween()
+	_lore_tween.tween_interval(4.5)
+	_lore_tween.tween_property(_lore_toast, "modulate:a", 0.0, 0.6)
+	_lore_tween.tween_callback(func() -> void: _lore_toast.visible = false)
 
 
 func update_named_boss_bar(boss_name: String, hp: float, max_hp: float) -> void:

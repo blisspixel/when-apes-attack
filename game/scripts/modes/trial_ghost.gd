@@ -25,6 +25,10 @@ func read_best(file: String) -> PackedVector3Array:
 	var empty := PackedVector3Array()
 	if file.is_empty() or not FileAccess.file_exists(file):
 		return empty
+	var parent := file.get_base_dir()
+	var dir := DirAccess.open("." if parent.is_empty() else parent)
+	if dir == null or dir.is_link(file.get_file()):
+		return empty
 	var f := FileAccess.open(file, FileAccess.READ)
 	if not f or f.get_length() < HEADER:
 		return empty
@@ -92,3 +96,11 @@ func sample() -> Vector3:
 	if not visible or tick < 0 or frames.is_empty():
 		return Vector3.ZERO
 	return frames[mini(tick, frames.size() - 1)]
+
+
+func split_time(metres: float) -> float:
+	var tick_rate := float(Engine.physics_ticks_per_second)
+	for i in frames.size():
+		if frames[i].x >= metres:
+			return float(i + 1) / tick_rate
+	return 0.0

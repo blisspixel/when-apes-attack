@@ -137,12 +137,15 @@ def generate_cue(api_key: str, cue: dict, out_path: Path) -> None:
             raise ValueError("Expected audio/mpeg")
         audio = resp.read(MAX_AUDIO_BYTES + 1)
         declared = resp.headers.get("Content-Length")
-        if declared and int(declared) != len(audio):
-            raise ValueError("Truncated response")
+        if declared is not None:
+            if not declared.strip().isdigit() or int(declared.strip()) != len(audio):
+                raise ValueError("Invalid or mismatched Content-Length")
         if not 4 <= len(audio) <= MAX_AUDIO_BYTES or not (
             audio.startswith(b"ID3") or (audio[0] == 255 and audio[1] & 224 == 224)
         ):
             raise ValueError("Invalid MP3 header or size")
+    if out_path.is_symlink():
+        raise ValueError("Refusing to overwrite symlink destination")
 
     with tempfile.NamedTemporaryFile(dir=out_path.parent, delete=False) as pending:
         temp = Path(pending.name)

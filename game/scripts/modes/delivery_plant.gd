@@ -46,10 +46,20 @@ func _draw() -> void:
 	_dock(872, _direction == 1)
 	_belt(0, game.DECK, 300, GOLD)
 	_belt(660, game.DECK, 300, GOLD)
+	if game.trial in [game.Trial.TOY, game.Trial.HANDOFF]:
+		_shelf()
 	_belt(0, game.FLOOR_Y, 422, STEEL)
 	_belt(538, game.FLOOR_Y, 422, STEEL)
 	_spill()
 	_machine()
+
+
+func _shelf() -> void:
+	var r: Rect2 = game.SHELF
+	draw_rect(r, INK)
+	draw_rect(Rect2(r.position + Vector2(3, 0), Vector2(r.size.x - 6, 5)), GOLD)
+	draw_rect(Rect2(r.position + Vector2(3, 5), Vector2(r.size.x - 6, r.size.y - 8)), STEEL)
+	_label(r.get_center().x, r.end.y + 17, "PASS SHELF", 13, GOLD)
 
 
 func _factory() -> void:
@@ -153,14 +163,23 @@ func _machine() -> void:
 	if not game.shutter_closed():
 		if not game.powered:
 			return
-		_belt(300, game.DECK, 360, MINT, true)
+		if game.trial == game.Trial.HANDOFF and not game._belt_active():
+			draw_dashed_line(Vector2(304, game.DECK + 6), Vector2(656, game.DECK + 6), CORAL, 4, 10)
+			draw_rect(Rect2(415, 143, 130, 25), INK)
+			_label(480, 161, "BELT OPEN", 15, CORAL)
+			return
+		var warn: bool = game._belt_warning()
+		var line_col := CORAL if warn else MINT
+		_belt(300, game.DECK, 360, line_col, true)
 		draw_rect(Rect2(415, 143, 130, 25), INK)
-		var status := "BELT ONLINE"
-		if game.coop_mode and game.powered_by >= 0:
+		var status := "BELT WAIT" if warn else "BELT ONLINE"
+		if game.trial == game.Trial.TOY:
+			status = "OPEN DECK"
+		elif game.coop_mode and game.powered_by >= 0:
 			status = "P%d POWER" % (game.powered_by + 1)
-		_label(480, 161, status, 15, MINT)
+		_label(480, 161, status, 15, line_col)
 		for x in range(352, 650, 50):
-			_arrow(x, 232, MINT)
+			_arrow(x, 232, line_col)
 		return
 	draw_rect(Rect2(448, 149, 64, 139), INK)
 	for y in range(154, 280, 13):
@@ -205,6 +224,17 @@ func _arrow(x: float, y: float, color: Color) -> void:
 
 
 func _spill() -> void:
+	if game.trial in [game.Trial.TOY, game.Trial.HANDOFF]:
+		_belt(422, game.FLOOR_Y, 116, GOLD if game.trial == game.Trial.TOY else MINT)
+		draw_rect(Rect2(352, 378, 256, 28), INK)
+		_label(
+			480,
+			397,
+			"SAFE BAY   /   PASS WITH BRAKE" if game.trial == game.Trial.TOY else "HANDOFF LANE",
+			14,
+			MINT
+		)
+		return
 	draw_rect(Rect2(422, 445, 116, 47), CORAL)
 	for x in range(430, 538, 15):
 		draw_circle(Vector2(x, 445 + sin(_phase * 5 + x) * 3), 9, CORAL)
@@ -226,13 +256,31 @@ func _spill() -> void:
 func _draw_overlay() -> void:
 	var p: Vector2 = game.parcel
 	if not game.carrier:
-		p.y += sin(_phase * 4) * 4
-		_hud.draw_rect(Rect2(p.x - 39, 147, 78, 25), INK)
-		_label(p.x, 165, "PICK UP", 14, GOLD, _hud)
-	_hud.draw_rect(Rect2(p.x - 21, p.y - 17, 42, 34), INK)
-	_hud.draw_rect(Rect2(p.x - 18, p.y - 14, 36, 28), GOLD)
-	_hud.draw_rect(Rect2(p.x - 4, p.y - 14, 8, 28), Color("e58a32"))
-	_hud.draw_rect(Rect2(p.x - 15, p.y + 1, 11, 8), MILK)
+		if not game._parcel_airborne:
+			p.y += sin(_phase * 4) * 4
+		_hud.draw_rect(Rect2(p.x - 39, maxf(72, p.y - 45), 78, 25), INK)
+		_label(p.x, maxf(90, p.y - 27), "PICK UP", 14, GOLD, _hud)
+	if game.carrier and game.trial in [game.Trial.TOY, game.Trial.HANDOFF]:
+		var facing_dir: float = float(game.carrier.facing)
+		var origin: Vector2 = game.carrier.position + Vector2(facing_dir * 24.0, -24.0)
+		var v0 := Vector2(facing_dir * 315.0, -295.0)
+		for i in range(1, 7):
+			var t := i * 0.075
+			var pt: Vector2 = origin + v0 * t + Vector2(0, 410.0 * t * t)
+			if pt.x > 24.0 and pt.x < 936.0 and pt.y < float(game.FLOOR_Y):
+				_hud.draw_circle(pt, 3.0, Color(GOLD, 0.72 - i * 0.08))
+	if game._land_flash > 0.0:
+		var prog: float = 1.0 - float(game._land_flash) / 0.45
+		_hud.draw_arc(game._land_pos, 18.0 + prog * 44.0, 0.0, TAU, 24, Color(MINT, 1.0 - prog), 3.0)
+	var squash: float = float(game._parcel_squash)
+	var sx := 1.0 + squash * 1.4
+	var sy := 1.0 - squash * 0.9
+	_hud.draw_set_transform(p, 0.0, Vector2(sx, sy))
+	_hud.draw_rect(Rect2(-21, -17, 42, 34), INK)
+	_hud.draw_rect(Rect2(-18, -14, 36, 28), GOLD)
+	_hud.draw_rect(Rect2(-4, -14, 8, 28), Color("e58a32"))
+	_hud.draw_rect(Rect2(-15, 1, 11, 8), MILK)
+	_hud.draw_set_transform(Vector2.ZERO, 0.0)
 	for rider in game.riders:
 		if rider.jet_fuel < 99:
 			var bar: Vector2 = rider.position + Vector2(-23, 37)
@@ -245,10 +293,19 @@ func _draw_overlay() -> void:
 			_hud.draw_rect(Rect2(meter, Vector2(46 * recharge, 4)), GOLD)
 	_hud.draw_rect(Rect2(0, 0, 960, 58), INK)
 	_hud.draw_rect(Rect2(0, 55, 960, 3), GOLD)
+	var title := "SPECIAL DELIVERY"
+	if game.trial == game.Trial.TOY:
+		title = "LOADING BAY"
+	elif game.trial == game.Trial.HANDOFF:
+		title = "HANDOFF LINE"
 	_label(112, 24, "BANANA PLANT", 14, GOLD, _hud)
-	_label(112, 45, "SPECIAL DELIVERY", 18, MILK, _hud)
+	_label(112, 45, title, 18, MILK, _hud)
 	var tip := "Shoot a banana toward the crown"
-	if game.carrier and game.carrier.position.y > 300:
+	if game.trial == game.Trial.TOY:
+		tip = "Toss with Brake or pass across the room" if game.carrier else "Pick up the box and land it at Dispatch"
+	elif game.trial == game.Trial.HANDOFF:
+		tip = "Fast belt cycles above, or pass cleanly below"
+	elif game.carrier and game.carrier.position.y > 300:
 		var seat: int = game.carrier.player_id
 		var scheme := GameData.controls
 		var key := scheme.pad(2) if SeatInput.is_seat_using_gamepad(seat) else scheme.key(2, seat)
@@ -256,12 +313,20 @@ func _draw_overlay() -> void:
 		tip = "%s %s to hover to the dock" % [verb, key]
 	elif game.powered:
 		tip = "Ride the belt to dispatch" if game.carrier else "Pick up the parcel"
-	if game.trial != game.Trial.NORMAL:
+	if game.trial in [game.Trial.SWITCH, game.Trial.OPEN]:
 		tip = "Reach the lit dock" if game.carrier else "Pick up the parcel"
-	_label(486, 35, tip, 20, MINT if game.powered else MILK, _hud)
-	_label(748, 34, "%d / 3" % game.delivered, 23, GOLD, _hud)
-	_label(874, 35, "%05.2f s" % game.elapsed, 22, MILK, _hud)
+	_label(486, 35, tip, 19 if game.trial in [game.Trial.TOY, game.Trial.HANDOFF] else 20, MINT if game.powered else MILK, _hud)
+	if game.trial == game.Trial.TOY:
+		_label(748, 34, "LAND %d" % game.landings, 20, GOLD, _hud)
+		_label(874, 35, "PASS %d" % game.passes, 20, MINT, _hud)
+	else:
+		_label(748, 34, "%d / 3" % game.delivered, 23, GOLD, _hud)
+		_label(874, 35, "%05.2f s" % game.elapsed, 22, MILK, _hud)
 	var controls := GameData.controls.hints(game.coop_mode, GameData.using_gamepad)
+	if game.trial in [game.Trial.TOY, game.Trial.HANDOFF]:
+		var scheme := GameData.controls
+		var toss := scheme.pad(4) if GameData.using_gamepad else scheme.pair_key(4, game.coop_mode)
+		controls = "Toss   %s     |     %s" % [toss, controls]
 	_label(480, 523, controls, 16, MILK, _hud)
 	if game.state != game.State.RUNNING:
 		_results()
@@ -303,15 +368,19 @@ func _results() -> void:
 		_label(480, 293, "Press A on a new pad or Enter for keyboard.", 18, MILK, _hud)
 		return
 	var done: bool = game.state == game.State.DELIVERED
-	var title := "ALL THREE DELIVERED" if done else "DELIVERY PAUSED"
+	var title := "ALL THREE DELIVERED" if done else ("LOADING BAY PAUSED" if game.trial == game.Trial.TOY else "DELIVERY PAUSED")
 	_label(480, 201 - extra, title, 27, GOLD, _hud)
 	var status := (
-		"%05.2f s     /     %d charges     /     %d spills"
+		"%d landings     /     %d passes" % [game.landings, game.passes]
+		if game.trial == game.Trial.TOY
+		else "%05.2f s     /     %d charges     /     %d spills"
 		% [game.elapsed, game.charges, game.spills]
 	)
 	_label(480, 238 - extra, status, 19, MILK, _hud)
 	var info := "Roll into the parcel, then reach the lit dock."
-	if done:
+	if game.trial == game.Trial.TOY:
+		info = "No clock here. Toss with Brake or pass across the shelf."
+	elif done:
 		info = "%d POINTS      /      BEST  %d" % [game.score(), game.best_score]
 		if game.trial != game.Trial.NORMAL:
 			info = "Dispatch received all three parcels."

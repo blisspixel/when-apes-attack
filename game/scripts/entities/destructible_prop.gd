@@ -15,10 +15,13 @@ var hp: float = 40.0
 var label_text: String = ""
 var _flash: float = 0.0
 var _pulse: float = 0.0
+var _destroyed: bool = false
+var _rng: RandomNumberGenerator
 var _pickup_script := preload("res://scripts/entities/pickup.gd")
 
 
 func _ready() -> void:
+	_rng = GameData.make_entity_rng(2005)
 	add_to_group("damageable_props")
 	collision_layer = 64 # props
 	collision_mask = 2 if prop_kind == "terminal" else 0
@@ -56,20 +59,21 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var flash_col := Color.WHITE if _flash > 0.0 else Color(0, 0, 0, 0)
+	var flashing := GameData.hit_flash and _flash > 0.0
+	var flash_col := Color.WHITE if flashing else Color(0, 0, 0, 0)
 	match prop_kind:
 		"core":
 			var glow := 0.5 + 0.5 * sin(_pulse)
 			draw_circle(Vector2.ZERO, 34.0 + glow * 8.0, Color(0.0, 0.95, 1.0, 0.25))
 			draw_rect(Rect2(-20, -26, 40, 52), Color(0.18, 0.2, 0.3))
-			draw_rect(Rect2(-14, -20, 28, 40), Color(0.0, 0.95, 1.0) if _flash <= 0.0 else Color.WHITE)
+			draw_rect(Rect2(-14, -20, 28, 40), Color.WHITE if flashing else Color(0.0, 0.95, 1.0))
 			draw_rect(Rect2(-20, -26, 40, 52), Color.BLACK, false, 3.0)
 			# HP bar
 			var r := clampf(hp / max_hp, 0.0, 1.0)
 			draw_rect(Rect2(-22, -38, 44, 6), Color.BLACK)
 			draw_rect(Rect2(-21, -37, 42 * r, 4), Color(1.0, 0.85, 0.1))
 		"barrel":
-			var c := Color(1.0, 0.28, 0.1) if _flash <= 0.0 else flash_col
+			var c := flash_col if flashing else Color(1.0, 0.28, 0.1)
 			draw_rect(Rect2(-15, -20, 30, 40), c)
 			draw_rect(Rect2(-15, -6, 30, 12), Color(1.0, 0.92, 0.15))
 			draw_rect(Rect2(-15, -20, 30, 40), Color.BLACK, false, 2.5)
@@ -77,7 +81,7 @@ func _draw() -> void:
 			# Slanted wooden "DOG POOP MAKES ME CRY" sign from Bannaplant OutsideBOSS.bmp!
 			draw_line(Vector2(0, 10), Vector2(18, 46), Color(0.75, 0.4, 0.18), 10.0)
 			draw_set_transform(Vector2(-6, -6), -0.35, Vector2.ONE)
-			draw_rect(Rect2(-42, -24, 84, 48), Color.WHITE if _flash <= 0.0 else Color(1.0, 0.95, 0.5))
+			draw_rect(Rect2(-42, -24, 84, 48), Color(1.0, 0.95, 0.5) if flashing else Color.WHITE)
 			draw_rect(Rect2(-42, -24, 84, 48), Color.BLACK, false, 3.0)
 			# Tiny poop icon on sign
 			draw_circle(Vector2(24, 6), 8.0, Color(0.48, 0.28, 0.1))
@@ -94,14 +98,19 @@ func _draw() -> void:
 
 
 func take_damage(amount: float, _knock: Vector2 = Vector2.ZERO, _weapon_id: String = "") -> void:
+	if _destroyed or hp <= 0.0:
+		return
 	hp -= amount
-	_flash = 0.1
+	_flash = 0.1 if GameData.hit_flash else 0.0
 	Juice.spawn_burst(get_parent(), global_position, Color(1.0, 0.9, 0.2), 6, 160.0, 220.0, 4.0)
 	if hp <= 0.0:
 		_destroy()
 
 
 func _destroy() -> void:
+	if _destroyed:
+		return
+	_destroyed = true
 	var p := get_parent()
 	AudioEngine.play_synth("explosion", 0.85, 1.1, -3.0)
 	Juice.add_shake(0.55 if prop_kind != "sign" else 0.3)
@@ -124,7 +133,7 @@ func _destroy() -> void:
 				b.set_script(_pickup_script)
 				b.global_position = global_position
 				b.set("kind", "banana")
-				b.set("velocity", Vector2(randf_range(-160, 160), randf_range(-280, -180)))
+				b.set("velocity", Vector2(_rng.randf_range(-160, 160), _rng.randf_range(-280, -180)))
 				p.call_deferred("add_child", b)
 		"sign":
 			Juice.spawn_burst(p, global_position, Color(0.75, 0.45, 0.2), 20, 260.0, 420.0, 6.0)
@@ -135,7 +144,7 @@ func _destroy() -> void:
 				b.set_script(_pickup_script)
 				b.global_position = global_position
 				b.set("kind", "health" if i == 0 else "banana")
-				b.set("velocity", Vector2(randf_range(-130, 130), -260.0))
+				b.set("velocity", Vector2(_rng.randf_range(-130, 130), -260.0))
 				p.call_deferred("add_child", b)
 
 		"terminal":

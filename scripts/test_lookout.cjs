@@ -113,6 +113,19 @@ test("deny and cancel never leave video running",async () => {
   assert.equal(run("mode"),"idle");
 });
 
+test("stream without video tracks fails closed", async () => {
+  const stopped = [];
+  const {run,elements,media} = game();
+  media.getUserMedia = async () => ({
+    getTracks: () => [{stop(){stopped.push(true)}}],
+    getVideoTracks: () => []
+  });
+  await elements.camera.onclick();
+  assert.equal(stopped.length, 1);
+  assert.equal(run("mode"), "idle");
+  assert.equal(run("feed"), null);
+});
+
 test("visit six sites with keys, collect four models and reload the album",()=>{
   const storage = new Map();
   const {run,elements,events,media}=game("world",storage);

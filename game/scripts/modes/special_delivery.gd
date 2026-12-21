@@ -5,7 +5,7 @@ extends Node2D
 signal return_to_menu
 
 enum State { RUNNING, PAUSED, DELIVERED }
-enum Trial { NORMAL, SWITCH, OPEN }
+enum Trial { NORMAL, SWITCH, OPEN, TOY, HANDOFF }
 
 const Actions := preload("res://scripts/ui/arcade_actions.gd")
 const Rider = preload("res://scripts/entities/player.gd")
@@ -15,10 +15,13 @@ const LOADS := 3
 const DECK := 260.0
 const FLOOR_Y := 460.0
 const GAP := Rect2(300, DECK, 360, 25)
+const SHELF := Rect2(416, 336, 128, 18)
 const SHUTTER := Rect2(448, 0, 64, 288)
 const SPILL := Rect2(422, 427, 116, 38)
 const WEST := Vector2(88, DECK - 33)
 const EAST := Vector2(872, DECK - 33)
+const HANDOFF_CYCLE := 2.6
+const HANDOFF_ON := 1.8
 
 var coop_mode := false
 var riders: Array[Rider] = []
@@ -26,12 +29,16 @@ var carrier: Rider
 var battery: Battery
 var dispatch := EAST
 var parcel := Vector2(223, DECK - 28)
+var parcel_vel := Vector2.ZERO
 var powered := false
 var powered_by := -1
 var credits: Array[Dictionary] = []
 var delivered := 0
 var charges := 0
 var spills := 0
+var passes := 0
+var landings := 0
+var last_thrower := -1
 var elapsed := 0.0
 var clock := 0.0
 
@@ -43,7 +50,15 @@ var _actions: Actions
 var _world: Node2D
 var _gate: StaticBody2D
 var _belt: StaticBody2D
+var _shelf: StaticBody2D
 var _next_toss := 0.0
+var _throw_lock := 0.0
+var _brake_prev: Array[bool] = [false, false]
+var _parcel_airborne := false
+var _land_flash := 0.0
+var _land_pos := Vector2.ZERO
+var _parcel_squash := 0.0
+var _belt_phase := 0.0
 var _previous_coop: bool
 var _previous_weapon: String
 var _previous_upgrades: Dictionary
@@ -74,6 +89,12 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if SeatInput.seat_pause_pressed.is_connected(_toggle_pause):
+		SeatInput.seat_pause_pressed.disconnect(_toggle_pause)
+	if SeatInput.seat_controller_disconnected.is_connected(_disconnect_pad):
+		SeatInput.seat_controller_disconnected.disconnect(_disconnect_pad)
+	if SeatInput.seat_controller_reassigned.is_connected(_reconnected):
+		SeatInput.seat_controller_reassigned.disconnect(_reconnected)
 	SeatInput.unregister_gameplay_owner(self)
 	GameData.coop_mode = _previous_coop
 	GameData.active_weapon = _previous_weapon
@@ -89,11 +110,22 @@ func _restart() -> void:
 	credits.clear()
 	charges = 0
 	spills = 0
+	passes = 0
+	landings = 0
+	last_thrower = -1
+	_throw_lock = 0.0
+	_brake_prev = [false, false]
+	_parcel_airborne = false
+	_land_flash = 0.0
+	_parcel_squash = 0.0
+	_belt_phase = 0.0
 	elapsed = 0
 	clock = 0
 	dispatch = EAST
 	carrier = null
 	parcel = Vector2(223, DECK - 28)
+	parcel_vel = Vector2.ZERO
+	_land_pos = parcel
 	_world = Node2D.new()
 	add_child(_world)
 	_platform(Rect2(0, 0, 960, 90))
@@ -102,6 +134,7 @@ func _restart() -> void:
 	_platform(Rect2(0, FLOOR_Y, 960, 80))
 	_gate = _platform(SHUTTER)
 	_belt = _platform(GAP, true)
+	_shelf = _platform(SHELF, true) if trial in [Trial.TOY, Trial.HANDOFF] else null
 	for seat in range(2 if coop_mode else 1):
 		var rider := Rider.new()
 		rider.player_id = seat
@@ -128,14 +161,30 @@ func _platform(bounds: Rect2, one_way := false) -> StaticBody2D:
 
 
 func _reset_machine() -> void:
-	powered = trial == Trial.OPEN
+	powered = trial in [Trial.OPEN, Trial.TOY, Trial.HANDOFF]
 	powered_by = -1
-	_belt.collision_layer = int(powered)
+	_belt_phase = 0.0
+	_belt.collision_layer = int(_belt_active())
 	if powered:
 		_gate.collision_layer = 0
 	_next_toss = clock + 0.25
 	if is_instance_valid(battery):
 		battery.queue_free()
+
+
+func _belt_active() -> bool:
+	if not powered:
+		return false
+	if trial == Trial.HANDOFF:
+		return fmod(_belt_phase, HANDOFF_CYCLE) < HANDOFF_ON
+	return true
+
+
+func _belt_warning() -> bool:
+	if trial != Trial.HANDOFF:
+		return false
+	var t := fmod(_belt_phase, HANDOFF_CYCLE)
+	return t >= HANDOFF_ON - 0.45 and t < HANDOFF_ON
 
 
 func shutter_closed() -> bool:
@@ -171,28 +220,115 @@ func _update_machine() -> void:
 		AudioEngine.play_synth("punch", 1.35, 1.44, -13)
 
 
+func _is_brake_held(seat: int) -> bool:
+	if seat == 0:
+		return Input.is_action_pressed("brake") or SeatInput.is_seat_brake_held(0)
+	return Input.is_key_pressed(GameData.controls.keys[11]) or SeatInput.is_seat_brake_held(1)
+
+
+func _toss_parcel(rider: Rider) -> void:
+	carrier = null
+	last_thrower = rider.player_id
+	_throw_lock = 0.24
+	_parcel_airborne = true
+	parcel = rider.position + Vector2(rider.facing * 24.0, -24.0)
+	parcel.x = clampf(parcel.x, 24.0, 936.0)
+	parcel_vel = Vector2(rider.facing * 315.0, -295.0)
+	AudioEngine.play_synth("dash", 1.3, 1.45, -10.0)
+	Juice.spawn_burst(_world, parcel, Plant.GOLD, 8, 150.0, 260.0, 4.0)
+
+
+func _step_parcel(delta: float) -> void:
+	if not _parcel_airborne:
+		if trial == Trial.HANDOFF and absf(parcel.y - (DECK - 16.0)) < 2.0:
+			if parcel.x > GAP.position.x and parcel.x < GAP.end.x:
+				if _belt_active():
+					parcel.x = clampf(parcel.x + signf(dispatch.x - 480.0) * 180.0 * delta, 24.0, 936.0)
+				else:
+					_parcel_airborne = true
+		return
+	var prev_y := parcel.y
+	parcel_vel.y += 820.0 * delta
+	parcel += parcel_vel * delta
+	if parcel.x < 24.0:
+		parcel.x = 24.0
+		parcel_vel.x = absf(parcel_vel.x) * 0.6
+	elif parcel.x > 936.0:
+		parcel.x = 936.0
+		parcel_vel.x = -absf(parcel_vel.x) * 0.6
+	if parcel.y < 108.0:
+		parcel.y = 108.0
+		parcel_vel.y = absf(parcel_vel.y) * 0.4
+	if parcel_vel.y > 0.0:
+		var surfaces: Array[float] = []
+		if parcel.x <= GAP.position.x or parcel.x >= GAP.end.x or _belt_active():
+			surfaces.append(DECK - 16.0)
+		if trial in [Trial.TOY, Trial.HANDOFF] and parcel.x >= SHELF.position.x and parcel.x <= SHELF.end.x:
+			surfaces.append(SHELF.position.y - 16.0)
+		surfaces.append(FLOOR_Y - 16.0)
+		for surf_y in surfaces:
+			if prev_y <= surf_y + 2.0 and parcel.y >= surf_y:
+				parcel.y = surf_y
+				_parcel_squash = 0.24
+				_land_flash = 0.35
+				_land_pos = parcel
+				Juice.spawn_burst(_world, parcel + Vector2(0, 14), Plant.GOLD, 8, 120.0, 260.0, 3.5)
+				AudioEngine.play_synth("punch", 0.78, 0.9, -11.0)
+				parcel_vel.y = -parcel_vel.y * 0.36
+				parcel_vel.x *= 0.68
+				if absf(parcel_vel.y) < 55.0:
+					parcel_vel = Vector2.ZERO
+					_parcel_airborne = false
+				break
+
+
 func _physics_process(delta: float) -> void:
 	if state != State.RUNNING:
 		return
 	clock += delta
-	if elapsed > 0 or carrier or (powered and trial != Trial.OPEN):
+	_throw_lock = maxf(0.0, _throw_lock - delta)
+	_land_flash = maxf(0.0, _land_flash - delta)
+	_parcel_squash = maxf(0.0, _parcel_squash - delta)
+	if trial == Trial.HANDOFF:
+		_belt_phase += delta
+		_belt.collision_layer = int(_belt_active())
+	if trial != Trial.TOY and (elapsed > 0 or carrier or (powered and trial not in [Trial.OPEN, Trial.HANDOFF])):
 		elapsed += delta
 	_update_machine()
 	for rider in riders:
-		if elapsed == 0 and rider.velocity.length() > 5:
+		if trial != Trial.TOY and elapsed == 0 and rider.velocity.length() > 5:
 			elapsed = delta
-		if powered and rider.is_on_floor() and GAP.has_point(rider.position + Vector2(0, 38)):
+		if _belt_active() and rider.is_on_floor() and GAP.has_point(rider.position + Vector2(0, 38)):
 			rider.conveyor_push = signf(dispatch.x - 480) * 360
-		if SPILL.has_point(rider.position + Vector2(0, 14)) and not rider.is_dashing:
+		if trial not in [Trial.TOY, Trial.HANDOFF] and SPILL.has_point(rider.position + Vector2(0, 14)) and not rider.is_dashing:
 			_rescue(rider)
-		if not carrier and rider.position.distance_to(parcel) < 48:
-			carrier = rider
-			AudioEngine.play_synth("banana")
-			Juice.spawn_burst(_world, parcel, Plant.GOLD, 8)
+		var brk := _is_brake_held(rider.player_id)
+		var brk_just: bool = brk and not _brake_prev[rider.player_id]
+		_brake_prev[rider.player_id] = brk
+		if carrier == rider and brk_just and trial in [Trial.TOY, Trial.HANDOFF]:
+			_toss_parcel(rider)
+		elif not carrier and rider.position.distance_to(parcel) < 48:
+			if not (rider.player_id == last_thrower and _throw_lock > 0.0):
+				carrier = rider
+				_parcel_airborne = false
+				parcel_vel = Vector2.ZERO
+				if last_thrower >= 0 and rider.player_id != last_thrower:
+					passes += 1
+					AudioEngine.play_synth("banana_parry", 1.2, 1.32, -5.0)
+					Juice.spawn_shockwave(_world, parcel, 78.0, Plant.MINT)
+					Juice.spawn_floating_text(_world, parcel + Vector2(0, -36), "NICE PASS!", Plant.MINT, 17)
+				else:
+					AudioEngine.play_synth("banana")
+					Juice.spawn_burst(_world, parcel, Plant.GOLD, 8)
+				last_thrower = -1
 	if carrier:
 		parcel = carrier.position + Vector2(-carrier.facing * 46, -18)
 		parcel.x = clampf(parcel.x, 22, 938)
 		if carrier.position.distance_to(dispatch) <= 51:
+			_deliver()
+	else:
+		_step_parcel(delta)
+		if (last_thrower >= 0 or _parcel_airborne) and parcel.distance_to(dispatch) <= 56.0:
 			_deliver()
 
 
@@ -209,12 +345,22 @@ func _rescue(rider: Rider) -> void:
 
 func _deliver() -> void:
 	# A pickup or a spill is still in transit. Only dispatch commits the pair.
-	credits.append({"power": powered_by, "delivery": carrier.player_id})
+	var deliverer := carrier.player_id if carrier else last_thrower
+	credits.append({"power": powered_by, "delivery": deliverer})
 	delivered += 1
+	landings += 1
+	_land_flash = 0.45
+	_land_pos = dispatch
+	_parcel_squash = 0.28
+	_parcel_airborne = false
+	parcel_vel = Vector2.ZERO
+	last_thrower = -1
 	Juice.spawn_burst(_world, dispatch, Plant.GOLD, 24)
+	Juice.spawn_shockwave(_world, dispatch, 110.0, Plant.MINT)
+	Juice.spawn_floating_text(_world, dispatch + Vector2(0, -52), "LANDED!", Plant.MINT, 20)
 	Juice.rumble_all(0.22, 0.35, 0.16)
 	AudioEngine.play_synth("stamp", 1.0, 1.0)
-	if delivered == LOADS:
+	if trial != Trial.TOY and delivered == LOADS:
 		if trial == Trial.NORMAL:
 			best_score = maxi(best_score, score())
 		_set_state(State.DELIVERED)

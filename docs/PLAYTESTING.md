@@ -19,9 +19,11 @@ The runner imports a temporary project, redirects the user profile, gives each t
 | Smoke | Separate | Starts all six acts and exercises the boss, local co-op, secret and camp scene. No later-act completion claim. |
 | Original | 35 | Titles, inputs, early level progression, death, restart, isolation and the three camp sound selections at original pitch. A controlled double hit after the replay checks the wave threshold and contact delay. |
 | Silverback | 8 | A controlled encounter with a real return and second rider's wheelie. Also tests timeout and normal damage. |
-| Menu | 106 on Windows, 108 on Linux | Keyboard and pointer navigation, practice retry and return, confirmation, settings, backup recovery, driver select, item counters, benchmark route and timing math. Fixtures trigger practice clear and the forest shop. Continue reopens on the road and a complete race reaches Act 3. |
+| Boss counters | 14 | Distinct counter windows and multipliers for Acts 2–5 mid-bosses, conveyor halt on Bananalator Overseer jam, King Bananalator `hit_flash` respect, crown-counter +25/recoil interrupt and 2P beam checks. |
+| Menu | 108 on Windows, 109 on Linux | Keyboard and pointer navigation, practice retry and return, confirmation, settings, backup recovery, driver select, item counters, benchmark route, path/symlink/device save guards and timing math. Fixtures trigger practice clear and the forest shop. Continue reopens on the road and a complete race reaches Act 3. |
 | Controls and saves | 40 | Real menu inputs, keyboard swaps, synthetic pad events, both hover modes, legacy progress and future format protection. All six landmarks and intro rectangles fit the 960 by 540 canvas. A separate fixture drives apart, interrupts and completes a revive and buys one shared upgrade. |
 | Last Post | 45 | Launch both seat counts, disconnect and resume by keyboard, finish all eight stops, retry and exit. Solo takes the stairs. The pair shares a spring, misses and redirects parcels, rescues a rider and recovers on the lift. Both runs miss a clutch, then recover all three boards. |
+| Loading Bay & Handoff line | 18 | Clockless, spill-free sandbox with pass shelf, Brake tossing, partner pass credit, dispatch landing and Handoff line's 2.6 s cycling express belt with three point-free deliveries and unchanged campaign saves. |
 | Chapter | 19 | A failed gate attempt, actual Act 1 progression, shop, save, Original visit and return from Act 1 practice with the same save bytes. Captures the input sequence. |
 | Reopen | 9 | A separate process checks the save, Continue focus, solo and paired movement, independent fuel, unlocked stages and Original isolation. |
 | Co-op | 38 | Both controller seats, an unrelated pad, pause, replacement, one-pad choice and keyboard. |
@@ -29,14 +31,14 @@ The runner imports a temporary project, redirects the user profile, gives each t
 | Last Tree Cup | 34 | A full solo win with a lob, drive and hover. Two-pad rally and controlled landings for scoring, rebound and rematch. |
 | Canopy Rally | 37 | Two complete time trials followed by a two-player race with a simulated controller and keyboard, a parcel, independent inputs, pause, rematch and unchanged save. |
 | Depot save and resume | 4 + 12 | Two processes share a copy of the chapter save. Play to the boss, return later, retry solo, switch to co-op, wait for both riders and free Dot. Compare the campaign file hashes. |
-| Ghost | 14 | Read back a complete personal run. Reject older rules, invalid samples, partial records and a missing finish. Replaying an identical tick count preserves the record. |
+| Ghost | 17 | Read back a complete personal run. Check ordered 600 m / 1,200 m split times, `G` and gamepad `Y` toggles, older-rule rejection, invalid samples, partial records and missing finish. Replaying an identical tick count preserves the record. |
 | Truck chase | 25 | Finish solo on the low road and together on the belt. Test a spill, a missed ring, normal damage, a wheelie steal, a late partner, the orange warning, two knocks, a fresh answer and retry. |
 | Solo campaign | 15 | Start fresh. Reach each shop, finish the kart race, destroy all three cores, clear the bosses and return to the title from victory. |
 | Paired campaign | 16 | Play the same campaign with two simulated pads and require a finish for both drivers. |
 
-The source runner checks **507 assertions on Windows** plus smoke. Linux adds two symbolic-link checks (509 total). The menu suite runs a [120-case grid of wall jumps](ROUTE_STUDY.md) and checks all ten mailbox locations. Campaign completion requires each checkpoint, objective, road finish and victory in order, even if a log contains a success banner. Native packages exercise smoke, chapter, reopen, co-op, relay, Cup and rally for **187 assertions**, plus missing-data and archive checks. The campaign scripts read scene positions to drive simulated sticks. They never change health, spawn enemies or force objectives. The shop check takes the default next-act choice. The shorter chapter and reopen tests cover a purchase and a cross-process restart.
+The source runner checks **544 assertions on Windows** plus smoke. Linux runs 2 symbolic-link checks in place of 1 Windows reserved-device check (**545 total**). The menu suite runs a [120-case grid of wall jumps](ROUTE_STUDY.md) and checks all ten mailbox locations. Campaign completion requires each checkpoint, objective, road finish and victory in order, even if a log contains a success banner. Native packages exercise smoke, chapter, reopen, co-op, relay, Cup and rally for **187 assertions**, plus missing-data and archive checks. The campaign scripts read scene positions to drive simulated sticks. They never change health, spawn enemies or force objectives. The shop check takes the default next-act choice. The shorter chapter and reopen tests cover a purchase and a cross-process restart.
 
-The separate [loopback relay](../scripts/relay_lab/README.md) runs 22 additional checks in CI. Its project has no campaign autoloads and is excluded from desktop packages.
+The separate [loopback relay](../scripts/relay_lab/README.md) runs **24 additional checks** in CI. Its project has no campaign autoloads and is excluded from desktop packages. Python `unittest` (`scripts/test_*.py`) verifies playthrough receipts, ElevenLabs audio generator fail-closed guards, Markdown link/anchor integrity, version alignment and zip-traversal safety.
 
 ### Controls and saves
 
@@ -46,7 +48,7 @@ For the device pass, reassign P1 right and P2 left, swap Jump and Wheelie on the
 
 ### Lookout 3D
 
-The 18 Node tests run offline. They exercise the globe, projected objects, face occlusion, unlocks, keyboard and pointer input, blocked storage, narrow screens and mocked video streams. The synthetic shift test uses a generated pixel pattern. No test needs a real camera.
+The 19 Node tests run offline. They exercise the globe, projected objects, face occlusion, unlocks, keyboard and pointer input, blocked storage, narrow screens, empty-track cleanup and mocked video streams. The synthetic shift test uses a generated pixel pattern. No test needs a real camera.
 
 1. Start with a new browser profile and leave the camera off. Turn the globe, inspect all six postcards and earn each stamp. Check the ring at two, stamp at four and bench at six. Revisit a stop. It should still have just one stamp.
 2. Rotate the battery. At the bench, check that the back supports stay behind both planks from the front. Rotate to see them from behind. Try narrow portrait view and reduced motion.

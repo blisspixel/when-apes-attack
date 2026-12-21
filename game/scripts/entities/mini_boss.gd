@@ -81,6 +81,8 @@ var max_hp: float = 260.0
 var hp: float = 260.0
 var ring_time_left := 0.0
 var ring_stolen := false
+var counter_window := 0.0
+var counter_hits := 0
 var _cfg: Dictionary = {}
 var _facing_right: bool = false
 var _anim_frame: int = 0
@@ -125,7 +127,7 @@ func _ready() -> void:
 	_sprite.region_enabled = true
 	_sprite.region_rect = Rect2(0, 0, 81, 92)
 	_sprite.scale = Vector2(sc, sc)
-	_sprite.show_behind_parent = boss_id == "palm_gorilla"
+	_sprite.show_behind_parent = true
 	_shader_mat = ShaderMaterial.new()
 	_shader_mat.shader = load("res://assets/shaders/hit_flash.gdshader")
 	_shader_mat.set_shader_parameter("tint_color", _cfg["tint"])
@@ -168,6 +170,14 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.y = maxf(0.0, velocity.y) + 1100.0 * gravity_scale * delta
 		move_and_slide()
+		queue_redraw()
+		return
+	if counter_window > 0.0:
+		counter_window = maxf(0.0, counter_window - delta)
+		velocity.x = lerpf(velocity.x, 0.0, delta * 8.0)
+		velocity.y = maxf(0.0, velocity.y) + 1100.0 * gravity_scale * delta
+		move_and_slide()
+		global_position.x = clampf(global_position.x, 70.0, stage_width - 70.0)
 		queue_redraw()
 		return
 
@@ -230,15 +240,125 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if boss_id == "palm_gorilla":
-		_draw_mailbag()
-	# Cyber Hover-Tank levitation thruster platform beneath feet!
+	match boss_id:
+		"palm_gorilla":
+			_draw_mailbag()
+		"vine_mech":
+			_draw_vine_mech()
+		"cyber_tank":
+			_draw_cyber_tank()
+		"bananalator_overseer":
+			_draw_overseer()
+		"elevator_warden":
+			_draw_warden()
+	# Cyber Hover-Tank / Warden levitation thruster platform beneath feet!
 	if bool(_cfg.get("hover", false)):
 		var col: Color = _cfg["glow"]
 		draw_rect(Rect2(-46, 54, 92, 14), Color(0.12, 0.15, 0.24))
 		draw_rect(Rect2(-46, 54, 92, 14), col, false, 3.0)
 		draw_circle(Vector2(-24, 72), 9.0 + sin(_hover_bob * 3.0) * 3.0, Color(col.r, col.g, col.b, 0.7))
 		draw_circle(Vector2(24, 72), 9.0 + sin(_hover_bob * 3.0) * 3.0, Color(col.r, col.g, col.b, 0.7))
+
+
+func _draw_counter_banner(label: String, max_win: float) -> void:
+	var ink := Color("171124")
+	var glow: Color = _cfg.get("glow", Color("ffdb4d"))
+	var x := clampf(global_position.x, 96.0, stage_width - 96.0) - global_position.x
+	var frame := Rect2(x - 87.0, -113.0, 174.0, 32.0)
+	draw_rect(frame, ink)
+	draw_rect(frame, glow, false, 2.0)
+	draw_string(ThemeDB.fallback_font, Vector2(frame.position.x, -93.0), label,
+		HORIZONTAL_ALIGNMENT_CENTER, frame.size.x, 15, Color.WHITE)
+	draw_rect(Rect2(x - 82.0, -89.0, 164.0 * clampf(counter_window / max_win, 0.0, 1.0), 5.0), glow)
+
+
+func _draw_vine_mech() -> void:
+	var ink := Color("171124")
+	var vine := Color("7cf22e")
+	var dir := 1.0 if _facing_right else -1.0
+	for side in [-1.0, 1.0]:
+		var root := Vector2(side * 24.0, -52.0)
+		var elbow := Vector2(side * 58.0, -86.0)
+		var tip := Vector2(side * 28.0, -104.0)
+		draw_polyline(PackedVector2Array([root, elbow, tip]), ink, 11.0)
+		draw_polyline(PackedVector2Array([root, elbow, tip]), vine, 6.0)
+		draw_circle(tip, 7.0, ink)
+		draw_circle(tip, 4.0, Color("ffdb4d"))
+	var basket := Vector2(dir * 48.0, 8.0)
+	draw_line(Vector2(dir * 26.0, -24.0), basket + Vector2(0, -16.0), ink, 4.0)
+	draw_rect(Rect2(basket - Vector2(18, 14), Vector2(36, 28)), ink)
+	draw_rect(Rect2(basket - Vector2(15, 11), Vector2(30, 22)), Color("a85332"))
+	draw_rect(Rect2(basket - Vector2(15, 3), Vector2(30, 6)), Color("ffdb4d"))
+	if counter_window > 0.0:
+		draw_arc(Vector2.ZERO, 52.0, 0.2, PI - 0.2, 16, vine, 5.0)
+		draw_arc(Vector2.ZERO, 52.0, PI + 0.2, TAU - 0.2, 16, vine, 5.0)
+		_draw_counter_banner("VINE TANGLED! 2X", 1.6)
+
+
+func _draw_cyber_tank() -> void:
+	var ink := Color("171124")
+	var cyan := Color("00f5ff")
+	var amber := Color("ffbf26")
+	var dir := 1.0 if _facing_right else -1.0
+	var visor := Rect2(10.0 if _facing_right else -44.0, -44.0, 34.0, 14.0)
+	draw_rect(visor, ink)
+	draw_rect(Rect2(visor.position + Vector2(3, 3), visor.size - Vector2(6, 6)), cyan)
+	# Curved frontal energy shield on the facing side
+	var shield_ang := 0.0 if _facing_right else PI
+	draw_arc(Vector2(dir * 18.0, -4.0), 50.0, shield_ang - 0.95, shield_ang + 0.95, 18, ink, 11.0)
+	draw_arc(Vector2(dir * 18.0, -4.0), 50.0, shield_ang - 0.95, shield_ang + 0.95, 18, cyan, 6.0)
+	# Exposed amber routing plug on the rear flank
+	var plug := Vector2(-dir * 45.0, 6.0)
+	draw_rect(Rect2(plug - Vector2(11, 13), Vector2(22, 26)), ink)
+	draw_rect(Rect2(plug - Vector2(8, 10), Vector2(16, 20)), amber)
+	for dy in [-5.0, 5.0]:
+		draw_line(plug + Vector2(0, dy), plug + Vector2(-dir * 18.0, dy), Color("fff7dc"), 4.0)
+	if counter_window > 0.0:
+		_draw_counter_banner("PLUG EXPOSED! 2X", 1.4)
+
+
+func _draw_overseer() -> void:
+	var ink := Color("171124")
+	var paper := Color("fff7dc")
+	var brass := Color("ffd633")
+	var dir := 1.0 if _facing_right else -1.0
+	# Fan of royal shipping forms behind shoulder
+	for i in range(3):
+		var ang := (-dir * 0.45) + (float(i) - 1.0) * 0.28
+		draw_set_transform(Vector2(-dir * 34.0, -28.0), ang)
+		draw_rect(Rect2(-12, -26, 24, 30), ink)
+		draw_rect(Rect2(-10, -24, 20, 26), paper)
+		draw_line(Vector2(-6, -16), Vector2(6, -16), Color("e8453c"), 3.0)
+		draw_line(Vector2(-6, -8), Vector2(4, -8), ink, 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0)
+	# Oversized brass stamp arm with red ink pad
+	var arm := Vector2(dir * 52.0, 4.0)
+	draw_line(Vector2(dir * 22.0, -14.0), arm, ink, 12.0)
+	draw_line(Vector2(dir * 22.0, -14.0), arm, brass, 6.0)
+	draw_rect(Rect2(arm - Vector2(15, 16), Vector2(30, 34)), ink)
+	draw_rect(Rect2(arm - Vector2(12, 13), Vector2(24, 22)), brass)
+	draw_rect(Rect2(arm + Vector2(-12, 9), Vector2(24, 6)), Color("ff2d3c"))
+	if counter_window > 0.0:
+		_draw_counter_banner("PRESS JAMMED! 2X", 1.8)
+
+
+func _draw_warden() -> void:
+	var ink := Color("171124")
+	var purple := Color("bf4dff")
+	var gold := Color("ffdb4d")
+	# Overhead crane hook & pulley
+	draw_line(Vector2(0, -56), Vector2(0, -86), ink, 7.0)
+	draw_circle(Vector2(0, -88), 14.0, ink)
+	draw_circle(Vector2(0, -88), 9.0, gold)
+	draw_arc(Vector2(0, -68), 12.0, -0.3, PI * 1.4, 12, ink, 5.0)
+	# Orbital harness & numbered "05" bolt badge
+	draw_rect(Rect2(-38, -14, 76, 16), ink)
+	draw_rect(Rect2(-34, -10, 68, 8), purple)
+	draw_rect(Rect2(-18, -18, 36, 24), ink)
+	draw_rect(Rect2(-15, -15, 30, 18), gold)
+	draw_string(ThemeDB.fallback_font, Vector2(-15, -1), "05", HORIZONTAL_ALIGNMENT_CENTER, 30, 13, ink)
+	if counter_window > 0.0:
+		_draw_counter_banner("WINCH TRIPPED! 2X", 1.6)
 
 
 func _draw_mailbag() -> void:
@@ -310,6 +430,48 @@ func take_damage(amount: float, knock: Vector2 = Vector2.ZERO, weapon_id: String
 		elif weapon_id == "dash" and ring_time_left > 0.0:
 			ring_stolen = true
 			amount = hp
+	elif boss_id == "vine_mech":
+		if counter_window > 0.0:
+			amount *= 2.0
+		elif weapon_id == "banana_parry" and hp > amount:
+			counter_window = 1.6
+			counter_hits += 1
+			AudioEngine.play_synth("unlock")
+			Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -82), "VINE TANGLED!", Color(0.5, 1.0, 0.2), 19)
+			queue_redraw()
+	elif boss_id == "cyber_tank":
+		var facing_dir := 1.0 if _facing_right else -1.0
+		var is_rear_flank := absf(knock.x) > 1.0 and signf(knock.x) == facing_dir
+		if counter_window > 0.0:
+			amount *= 2.0
+		elif weapon_id == "banana_parry" or is_rear_flank:
+			amount *= 1.75
+			counter_window = 1.4
+			counter_hits += 1
+			AudioEngine.play_synth("unlock")
+			Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -82), "PLUG HIT!", Color(1.0, 0.85, 0.15), 19)
+			queue_redraw()
+		else:
+			amount *= 0.75
+			Juice.spawn_burst(get_parent(), global_position + Vector2(facing_dir * 38.0, 0.0), Color(0.0, 0.96, 1.0), 6, 150.0, 140.0, 3.5)
+	elif boss_id == "bananalator_overseer":
+		if counter_window > 0.0:
+			amount *= 2.0
+		elif weapon_id == "banana_parry" and hp > amount:
+			counter_window = 1.8
+			counter_hits += 1
+			AudioEngine.play_synth("unlock")
+			Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -82), "PRESS JAMMED!", Color(1.0, 0.85, 0.15), 19)
+			queue_redraw()
+	elif boss_id == "elevator_warden":
+		if counter_window > 0.0:
+			amount *= 2.0
+		elif weapon_id == "banana_parry" and hp > amount:
+			counter_window = 1.6
+			counter_hits += 1
+			AudioEngine.play_synth("unlock")
+			Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -82), "WINCH TRIPPED!", Color(0.8, 0.45, 1.0), 19)
+			queue_redraw()
 	hp = maxf(0.0, hp - amount)
 	_flash_timer = 0.09
 	velocity += knock * 0.22

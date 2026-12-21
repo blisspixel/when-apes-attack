@@ -2,6 +2,11 @@ extends RefCounted
 ## Player data and verifier output must never share a directory.
 
 const LIMIT := 256 * 1024
+const WINDOWS_RESERVED := [
+	"CON", "PRN", "AUX", "NUL",
+	"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+	"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+]
 
 
 static func _absolute(path: String) -> String:
@@ -20,6 +25,9 @@ static func canonical(path: String) -> String:
 static func direct_path(path: String) -> bool:
 	if path.is_empty() or path != path.strip_edges():
 		return false
+	for i in path.length():
+		if path.unicode_at(i) < 32:
+			return false
 	if ".." in path.replace("\\", "/").split("/"):
 		return false
 	var target := _absolute(path)
@@ -31,6 +39,8 @@ static func direct_path(path: String) -> bool:
 		var parent := target.get_base_dir()
 		if parent == target or name.ends_with(".") or name.ends_with(" "):
 			return false
+		if OS.get_name() == "Windows" and name.get_slice(".", 0).to_upper() in WINDOWS_RESERVED:
+			return false
 		if DirAccess.dir_exists_absolute(parent):
 			var dir := DirAccess.open(parent)
 			if not dir or dir.is_link(name):
@@ -40,7 +50,7 @@ static func direct_path(path: String) -> bool:
 
 
 static func writable_save(path: String) -> bool:
-	for suffix in ["", ".bak", ".tmp", ".ghost", ".ghost.tmp"]:
+	for suffix in ["", ".bak", ".tmp", ".ghost", ".ghost.tmp", ".depot", ".depot.tmp"]:
 		if not direct_path(path + suffix):
 			return false
 	return true

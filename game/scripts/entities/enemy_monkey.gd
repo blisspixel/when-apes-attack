@@ -189,6 +189,8 @@ func set_last_attacker(pid: int) -> void:
 
 
 func take_damage(amount: float, knock: Vector2 = Vector2.ZERO, weapon_id: String = "") -> void:
+	if hp <= 0.0:
+		return
 	hp -= amount
 	_flash_timer = 0.11
 	_stun_timer = 0.12

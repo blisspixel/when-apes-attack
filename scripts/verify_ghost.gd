@@ -38,10 +38,35 @@ func _run() -> void:
 		if ghost.sample().y < -0.4:
 			steered = true
 	_check(ghost.sample().x > 0 and steered, "Recorded steering on fresh run")
+	var s1: float = ghost.split_time(600.0)
+	var s2: float = ghost.split_time(1200.0)
+	_check(
+		s1 > 8.0 and s2 > s1 and s2 < race.best_time and ghost.split_time(9999.0) == 0.0,
+		"Ghost split times recorded in order"
+	)
 	race._unhandled_input(input)
 	_check(ghost.sample() == Vector3.ZERO, "Hide ghost")
 	race._unhandled_input(input)
 	_check(ghost.sample().x > 0 and not ghost.promote(), "Incomplete run ignored")
+	var seats := root.get_node("SeatInput")
+	seats.assign_seat_device(0, 7, true)
+	for pressed in [true, false]:
+		var pad_y := InputEventJoypadButton.new()
+		pad_y.device = 7
+		pad_y.button_index = JOY_BUTTON_Y
+		pad_y.pressed = pressed
+		Input.parse_input_event(pad_y)
+		Input.flush_buffered_events()
+	_check(ghost.sample() == Vector3.ZERO, "Gamepad Y toggles ghost off")
+	for pressed in [true, false]:
+		var pad_y := InputEventJoypadButton.new()
+		pad_y.device = 7
+		pad_y.button_index = JOY_BUTTON_Y
+		pad_y.pressed = pressed
+		Input.parse_input_event(pad_y)
+		Input.flush_buffered_events()
+	_check(ghost.sample().x > 0, "Gamepad Y toggles ghost back on")
+	seats.unassign_seat(0)
 	_check(FileAccess.get_sha256(ghost.path) == digest, "Best survives")
 	ghost.attempt = ghost.frames.duplicate()
 	race.clock = race.best_time - 1e-10

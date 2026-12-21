@@ -488,6 +488,12 @@ func _guard() -> void:
 		_check(
 			not guard.safe_outputs(["--receipt-out", _path + suffix], _path), "Protect " + suffix
 		)
+	_check(not guard.direct_path("save\ncfg"), "Reject control chars in path")
+	if OS.get_name() == "Windows":
+		_check(
+			not guard.direct_path("C:/tmp/CON.cfg") and not guard.direct_path("C:/tmp/nul"),
+			"Reject reserved Windows device paths"
+		)
 	var folder := _path.get_base_dir()
 	_check(
 		not guard.safe_outputs(["--receipt-dir", folder], folder.path_join("chapter_replay.json")),

@@ -86,6 +86,12 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if SeatInput.seat_pause_pressed.is_connected(_pause):
+		SeatInput.seat_pause_pressed.disconnect(_pause)
+	if SeatInput.seat_controller_disconnected.is_connected(_lost):
+		SeatInput.seat_controller_disconnected.disconnect(_lost)
+	if SeatInput.seat_controller_reassigned.is_connected(_back):
+		SeatInput.seat_controller_reassigned.disconnect(_back)
 	SeatInput.unregister_gameplay_owner(self)
 	GameData.coop_mode = _old_pair
 

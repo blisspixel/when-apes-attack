@@ -8,6 +8,7 @@ from pathlib import Path
 import platform
 import plistlib
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -76,13 +77,30 @@ def download(cache, suffix):
     return path
 
 
+def _safe_extract_zip(archive, dest):
+    root = Path(dest).resolve()
+    with zipfile.ZipFile(archive) as z:
+        for info in z.infolist():
+            name = info.filename
+            if name.startswith(("/", "\\")) or ".." in Path(name).parts:
+                raise RuntimeError(f"Unsafe archive path {name}")
+            if os.name == "nt" and ":" in name:
+                raise RuntimeError(f"Unsafe archive drive path {name}")
+            mode = info.external_attr >> 16
+            if stat.S_ISLNK(mode):
+                raise RuntimeError(f"Symlink archive member {name}")
+            target = (root / name).resolve()
+            if target != root and root not in target.parents:
+                raise RuntimeError(f"Archive member escapes target: {name}")
+        z.extractall(root)
+
+
 def unpack(archive, dest):
     if MAC:
         # Preserve app and launcher executable bits.
         subprocess.run(["ditto", "-x", "-k", archive, dest], check=True)
     else:
-        with zipfile.ZipFile(archive) as z:
-            z.extractall(dest)
+        _safe_extract_zip(archive, dest)
 
 
 def install(work, cache, home):

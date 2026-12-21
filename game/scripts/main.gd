@@ -367,7 +367,7 @@ func _show_menu() -> void:
 		_active_scene = null
 	GameData.end_practice()
 	_andrew_badge.visible = GameData.andrew_mode
-	Engine.time_scale = 1.0
+	Juice.reset()
 	get_tree().paused = false
 	_menu_layer.show()
 	_crt_rect.hide()
@@ -485,6 +485,7 @@ func _start_scene(scene: Node2D) -> void:
 	_typed_secret = ""
 	_andrew_badge.visible = GameData.andrew_mode and scene.get_script() == Deluxe
 	_andrew_overlay.hide()
+	Juice.reset()
 	if is_instance_valid(_active_scene):
 		_active_scene.queue_free()
 	_menu_layer.hide()

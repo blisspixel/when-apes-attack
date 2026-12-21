@@ -37,4 +37,4 @@ The implementation uses [Godot's UDP packet API](https://docs.godotengine.org/en
 godot --headless --path scripts/relay_lab --fixed-fps 60 --script res://verify.gd
 ```
 
-The 22 checks exercise real loopback sockets in one process, dropped updates, stale packets, a concurrent claim, a blocked gate, a reconnect on a new socket, convergence on a 2-to-1 split and host departure. A separate two-process input run on Windows reached the same score. Cross-machine play, network latency outside loopback, remote authentication and cross-platform pairs remain untested.
+The 24 checks exercise real loopback sockets in one process, dropped updates, stale packets, a concurrent claim, a blocked gate, a reconnect on a new socket, convergence on a 2-to-1 split, flood-drain recovery past 24 bad packets and clean host/guest socket teardown. A separate two-process input run on Windows reached the same score. Cross-machine play, network latency outside loopback, remote authentication and cross-platform pairs remain untested.

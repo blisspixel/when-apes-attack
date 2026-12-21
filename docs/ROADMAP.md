@@ -2,11 +2,20 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.8.0** builds on [v0.7.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.7.0). Resume a chase, compare both stamp settings and watch the boards come off the factory line.
+Version **0.9.0** builds on [v0.8.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.8.0). Test parcel tossing and passing before timing pressure in the Loading Bay, exploit distinct counters across Acts 2–6 and race your live splits on Royal Freight Road.
 
 [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.9.0
+
+| Wave | Available to play or verify | Next evidence needed |
+| --- | --- | --- |
+| 1 | **Arcade / Field trials / Loading bay** adds a clockless, spill-free **Loading bay** parcel-tossing sandbox with Brake tossing, trajectory arc preview, central pass shelf, partner catch (`NICE PASS!`) and direct dock landing (`LANDED!`), plus a point-free **Handoff line** with a cycling 2.6 s upper belt (`verify_bay.gd`). | Run uncoached pairs through Loading bay and Handoff line per [#10](https://github.com/blisspixel/when-apes-attack/issues/10) to test whether passing and tossing feel satisfying before obstacles return. |
+| 2 | Acts 2–5 mid-bosses get distinct authored silhouettes and parry/flank counters (tangle Vine-Stalker, flank Hover-Tank's rear plug, jam Bananalator Overseer to halt conveyors, trip Warden's crane winch). King Bananalator honors `hit_flash`, threatens all living co-op riders with leap/beam attacks and takes +25 crown-counter damage + recoil (`verify_bosses.gd`). | Review boss readability, audio cues and full-room rebuilds for Acts 2–6 with human players ([#13](https://github.com/blisspixel/when-apes-attack/issues/13)). |
+| 3 | Duplicate-hit guards across enemies, props, pickups and projectiles; `Juice.reset()`, co-op King end-of-fight invulnerability, clean HUD/signal teardowns; stricter `save_guard.gd` path checks, `trial_ghost.gd` leaf symlink refusal, Lookout empty-track cleanup, `relay_lab` constant-time invite match, zip-slip guard in desktop packaging and ElevenLabs header validation. | Keep device, controller and physical playtest checks open on Windows, macOS and Linux ([#11](https://github.com/blisspixel/when-apes-attack/issues/11), [#20](https://github.com/blisspixel/when-apes-attack/issues/20), [#21](https://github.com/blisspixel/when-apes-attack/issues/21)). |
+| 4 | **Time trial** records live sector splits at 600 m and 1,200 m with ahead/behind deltas against personal best (`split_time()`), and supports toggling the ghost with gamepad `Y` as well as `G` (`verify_ghost.gd`). Documentation reorganized with automated link, version and zip-safety checks (`test_docs.py`). | Compare Time trial voluntary retries against couch Cup rematches ([#14](https://github.com/blisspixel/when-apes-attack/issues/14)). |
 
 ## Changes in 0.8.0
 

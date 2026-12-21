@@ -39,6 +39,13 @@ var _stage_rng: RandomNumberGenerator
 var locked_gate_blocks: int = 0
 var _locked_gate_feedback_cd: float = 0.0
 var _was_touching_locked_gate: bool = false
+var _forest_parcel_pos: Vector2 = Vector2.ZERO
+var _forest_parcel_active: bool = false
+var _forest_parcel_cd: float = 4.0
+var _tram_x: float = -180.0
+var _tram_dropped: bool = false
+var _elevator_floor: int = 1
+var _boss_ref: Node = null
 
 var _player_script := preload("res://scripts/entities/player.gd")
 var _enemy_script := preload("res://scripts/entities/enemy_monkey.gd")
@@ -248,6 +255,13 @@ func _load_stage(idx: int) -> void:
 	_mid_boss_alive = false
 	_mid_boss = null
 	_boss_spawned = false
+	_boss_ref = null
+	_forest_parcel_active = false
+	_forest_parcel_cd = 2.0
+	_forest_parcel_pos = Vector2(clampf(_stage_rng.randf_range(420.0, 2400.0), 420.0, float(_stage["width"]) - 420.0), 68.0)
+	_tram_x = -180.0
+	_tram_dropped = false
+	_elevator_floor = 1
 	_cores_remaining = 0
 	locked_gate_blocks = 0
 	_locked_gate_feedback_cd = 0.0
@@ -445,6 +459,7 @@ func _process(delta: float) -> void:
 		return
 
 	_conveyor_anim += delta
+	_step_stage_setpieces(delta)
 	_world_draw.queue_redraw()
 	queue_redraw() # Updates neon aim crosshair
 
@@ -543,6 +558,8 @@ func _draw_world() -> void:
 				tx += bw
 		else:
 			_world_draw.draw_texture_rect(_bg_tex, Rect2(0, 0, stage_w, 480.0), false)
+
+	_draw_stage_setpieces(int(_stage.get("index", 0)), stage_w)
 
 	# Draw crisp MS-Paint-Punk platforms with neon under-glow
 	for p in _platforms:
@@ -651,11 +668,116 @@ func _spawn_enemy(forced_pos: Vector2 = Vector2.ZERO) -> void:
 	add_child(e)
 
 
+func _catch_forest_parcel(collector: CharacterBody2D = null) -> void:
+	_forest_parcel_active = false
+	_forest_parcel_cd = 16.0
+	GameData.add_score(250)
+	GameData.bananas += 3
+	GameData.stats_changed.emit()
+	AudioEngine.play_synth("unlock", 1.05, 1.15, -4.0)
+	var pos: Vector2 = collector.global_position if collector != null else _forest_parcel_pos
+	Juice.spawn_burst(self, pos, Color(1.0, 0.85, 0.2), 14, 210.0, 260.0, 4.5)
+	Juice.spawn_floating_text(self, pos + Vector2(0, -54), "CARGO SAVED! +250", Color(1.0, 0.88, 0.2), 18)
+
+
+func _step_stage_setpieces(delta: float) -> void:
+	var idx: int = int(_stage.get("index", 0))
+	var stage_w: float = float(_stage["width"])
+	var gy: float = float(_stage["ground_y"])
+	if idx == 1 and not GameData.endless_mode:
+		if _forest_parcel_active:
+			_forest_parcel_pos.y += 48.0 * delta
+			_forest_parcel_pos.x = clampf(_forest_parcel_pos.x + sin(_conveyor_anim * 2.1) * 28.0 * delta, 120.0, stage_w - 220.0)
+			for n in get_tree().get_nodes_in_group("player"):
+				if n is CharacterBody2D and is_instance_valid(n) and not bool(n.get("is_downed")):
+					if (n as CharacterBody2D).global_position.distance_to(_forest_parcel_pos) <= 58.0:
+						_catch_forest_parcel(n as CharacterBody2D)
+						break
+			if _forest_parcel_active and _forest_parcel_pos.y >= gy - 18.0:
+				_forest_parcel_active = false
+				_forest_parcel_cd = 12.0
+		else:
+			_forest_parcel_cd -= delta
+			if _forest_parcel_cd <= 0.0 and _player != null and is_instance_valid(_player):
+				_forest_parcel_active = true
+				var drop_x := _player.global_position.x + _stage_rng.randf_range(120.0, 380.0)
+				_forest_parcel_pos = Vector2(clampf(drop_x, 280.0, stage_w - 320.0), 68.0)
+	elif idx == 2 and not GameData.endless_mode:
+		_tram_x += 165.0 * delta
+		if _tram_x > stage_w + 260.0:
+			_tram_x = -220.0
+			_tram_dropped = false
+		if not _tram_dropped:
+			for n in get_tree().get_nodes_in_group("player"):
+				if n is CharacterBody2D and is_instance_valid(n) and not bool(n.get("is_downed")):
+					var pb := n as CharacterBody2D
+					if absf(pb.global_position.x - _tram_x) < 90.0 and pb.global_position.y < 195.0:
+						_tram_dropped = true
+						var bonus := Area2D.new()
+						bonus.set_script(_pickup_script)
+						bonus.global_position = Vector2(_tram_x, 96.0)
+						bonus.set("kind", "banana")
+						bonus.set("velocity", Vector2(signf(pb.global_position.x - _tram_x) * 60.0, 90.0))
+						bonus.set("ground_y", gy)
+						call_deferred("add_child", bonus)
+						AudioEngine.play_synth("banana_parry", 1.15, 1.25, -5.0)
+						Juice.spawn_floating_text(self, Vector2(_tram_x, 120.0), "TRAM DROP!", Color(0.0, 0.96, 1.0), 16)
+						break
+	elif idx == 4:
+		_elevator_floor = clampi(1 + int(_conveyor_anim * 0.35), 1, 12)
+
+
+func _draw_stage_setpieces(idx: int, stage_w: float) -> void:
+	var fnt := ThemeDB.fallback_font
+	if idx == 1:
+		for i in range(10):
+			var mx := fposmod(float(i) * 317.0 + _conveyor_anim * 16.0, stage_w)
+			var my := 115.0 + 38.0 * sin(_conveyor_anim * 1.4 + float(i))
+			_world_draw.draw_circle(Vector2(mx, my), 3.0, Color(0.75, 1.0, 0.35, 0.38))
+		if _forest_parcel_active:
+			var p := _forest_parcel_pos
+			var canopy := p + Vector2(0, -34)
+			_world_draw.draw_arc(canopy, 22.0, PI, TAU, 16, Color(1.0, 0.5, 0.12), 8.0)
+			_world_draw.draw_line(canopy + Vector2(-18, 0), p + Vector2(-10, -8), Color(0.95, 0.9, 0.7), 2.0)
+			_world_draw.draw_line(canopy + Vector2(18, 0), p + Vector2(10, -8), Color(0.95, 0.9, 0.7), 2.0)
+			_world_draw.draw_rect(Rect2(p - Vector2(13, 11), Vector2(26, 22)), Color("171124"))
+			_world_draw.draw_rect(Rect2(p - Vector2(10, 8), Vector2(20, 16)), Color(1.0, 0.85, 0.2))
+			_world_draw.draw_rect(Rect2(p - Vector2(3, 8), Vector2(6, 16)), Color(1.0, 0.45, 0.12))
+	elif idx == 2:
+		_world_draw.draw_line(Vector2(0, 72), Vector2(stage_w, 72), Color(0.08, 0.12, 0.22), 7.0)
+		_world_draw.draw_line(Vector2(0, 72), Vector2(stage_w, 72), Color(0.0, 0.95, 1.0, 0.55), 2.0)
+		if _tram_x >= -140.0 and _tram_x <= stage_w + 140.0:
+			var car := Rect2(_tram_x - 44.0, 50.0, 88.0, 32.0)
+			_world_draw.draw_rect(car, Color("171124"))
+			_world_draw.draw_rect(Rect2(car.position + Vector2(3, 3), car.size - Vector2(6, 6)), Color(0.18, 0.3, 0.52))
+			_world_draw.draw_rect(Rect2(_tram_x - 32.0, 57.0, 64.0, 11.0), Color(0.0, 0.96, 1.0))
+			_world_draw.draw_colored_polygon(
+				PackedVector2Array([Vector2(_tram_x + 44, 60), Vector2(_tram_x + 128, 42), Vector2(_tram_x + 128, 92)]),
+				Color(0.55, 0.98, 1.0, 0.14)
+			)
+	elif idx == 4:
+		var sx := 240.0
+		while sx < stage_w:
+			_world_draw.draw_rect(Rect2(sx - 10.0, 0.0, 20.0, 420.0), Color(0.12, 0.1, 0.24, 0.52))
+			var streak := fposmod(_conveyor_anim * 190.0, 420.0)
+			_world_draw.draw_line(Vector2(sx, streak), Vector2(sx, streak + 28.0), Color(0.68, 0.45, 1.0, 0.65), 3.0)
+			_world_draw.draw_rect(Rect2(sx - 30.0, 88.0, 60.0, 22.0), Color("171124"))
+			_world_draw.draw_rect(Rect2(sx - 30.0, 88.0, 60.0, 22.0), Color(0.68, 0.45, 1.0), false, 2.0)
+			_world_draw.draw_string(fnt, Vector2(sx - 30.0, 104.0), "FL %02d" % _elevator_floor, HORIZONTAL_ALIGNMENT_CENTER, 60.0, 12, Color(0.85, 0.72, 1.0))
+			sx += 480.0
+	elif idx == 5:
+		if is_instance_valid(_boss_ref) and int(_boss_ref.get("counter_hits")) > 0:
+			_world_draw.draw_rect(Rect2(198.0, 250.0, 84.0, 24.0), Color("171124"))
+			_world_draw.draw_rect(Rect2(198.0, 250.0, 84.0, 24.0), Color(0.0, 0.96, 1.0), false, 2.0)
+			_world_draw.draw_string(fnt, Vector2(198.0, 267.0), "YEAH!", HORIZONTAL_ALIGNMENT_CENTER, 84.0, 14, Color(1.0, 0.92, 0.25))
+
+
 func _spawn_boss() -> void:
 	if _boss_spawned:
 		return
 	_boss_spawned = true
 	var boss := CharacterBody2D.new()
+	_boss_ref = boss
 	boss.set_script(_boss_script)
 	boss.global_position = Vector2(960.0, 260.0)
 	boss.set("arena_width", float(_stage["width"]))

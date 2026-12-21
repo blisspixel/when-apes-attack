@@ -125,17 +125,27 @@ static func bay_menu(main: Node) -> void:
 	var box: VBoxContainer = main._page("Loading bay", 610)
 	main._back_action = trials.bind(main)
 	Menu.label(box, "Pick up, pass with Brake and land parcels without pressure.", 17, Menu.GOLD)
-	Menu.label(box, "Compare the open sandbox against the split-route handoff line.", 16)
+	Menu.label(box, "Compare the sandbox, split handoff line and power-stealing lift.", 16)
 	var choices := []
-	for trial in [Relay.Trial.TOY, Relay.Trial.HANDOFF]:
-		var title := "Loading bay" if trial == Relay.Trial.TOY else "Handoff line"
+	for trial in [Relay.Trial.TOY, Relay.Trial.HANDOFF, Relay.Trial.STEAL]:
+		var title := "Loading bay"
+		var tag := "Toy"
+		var detail_suffix := " · No clock"
+		if trial == Relay.Trial.HANDOFF:
+			title = "Handoff line"
+			tag = "Handoff"
+			detail_suffix = " · 3 parcels"
+		elif trial == Relay.Trial.STEAL:
+			title = "Power steal"
+			tag = "Steal"
+			detail_suffix = " · 3 parcels"
 		for pair in [false, true]:
 			var start: Callable = main._start_special_delivery.bind(pair, trial)
 			if pair:
 				start = main._choose_coop_seat.bind(start)
-			var id := "Bay%s%s" % ["Toy" if trial == Relay.Trial.TOY else "Handoff", "Pair" if pair else "Solo"]
+			var id := "Bay%s%s" % [tag, "Pair" if pair else "Solo"]
 			var option := Menu.option(box, id, title, start)
-			Menu.detail(option, ("Co-op" if pair else "Solo") + (" · No clock" if trial == Relay.Trial.TOY else " · 3 parcels"))
+			Menu.detail(option, ("Co-op" if pair else "Solo") + detail_suffix)
 			choices.append(option)
 	choices.append(Menu.option(box, "BackBtn", "Back", main._close_sub_panel))
 	Menu.column(choices)

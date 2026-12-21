@@ -100,6 +100,7 @@ var _speaker_lbl: Label
 var _text_lbl: Label
 var _frame_style: StyleBoxFlat
 var _stamp: Label
+var _hint_lbl: Label
 var _delivery := Node2D.new()
 
 
@@ -209,12 +210,12 @@ func _build_ui() -> void:
 	_text_lbl.add_theme_color_override("font_color", Color.WHITE)
 	dvb.add_child(_text_lbl)
 
-	var hint := Label.new()
-	hint.text = "[SPACE / A / CLICK] NEXT PANEL    ·    [ESC / B] SKIP"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color(0.65, 0.72, 0.9))
-	vb.add_child(hint)
+	_hint_lbl = Label.new()
+	_hint_lbl.text = "[SPACE / ENTER / CLICK] NEXT PANEL    ·    [ESC] SKIP"
+	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_lbl.add_theme_font_size_override("font_size", 12)
+	_hint_lbl.add_theme_color_override("font_color", Color(0.65, 0.72, 0.9))
+	vb.add_child(_hint_lbl)
 
 
 func _rest_stop() -> void:
@@ -269,6 +270,7 @@ func _show_panel() -> void:
 	_img_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED \
 		if p.bg.ends_with("credits.png") or p.bg.ends_with("pause.png") \
 		else TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_hint_lbl.text = "[A] NEXT PANEL    ·    [B] SKIP" if GameData.using_gamepad else "[SPACE / ENTER / CLICK] NEXT PANEL    ·    [ESC] SKIP"
 	AudioEngine.play_synth("banana", 1.1, 1.25, -10.0)
 
 
@@ -285,6 +287,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		advance = true
 	elif event is InputEventJoypadButton and event.pressed:
+		if SeatInput.gameplay_active and not SeatInput.is_device_active_for_current_mode(event.device):
+			return
 		if event.button_index == JOY_BUTTON_B:
 			skip = true
 		elif event.button_index == JOY_BUTTON_A:

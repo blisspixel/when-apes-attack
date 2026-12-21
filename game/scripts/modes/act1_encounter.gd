@@ -113,13 +113,16 @@ func _compute_physics_previews() -> void:
 	var base_spd: float = float(PLAYER_SCRIPT.BASE_SPEED)
 	var dash_spd: float = float(PLAYER_SCRIPT.DASH_SPEED)
 	var dash_dur: float = float(PLAYER_SCRIPT.DASH_DURATION)
+	var apex_band: float = float(PLAYER_SCRIPT.APEX_VEL_BAND)
+	var apex_grav: float = float(PLAYER_SCRIPT.APEX_GRAV_MULT)
+	var apex_accel: float = float(PLAYER_SCRIPT.APEX_ACCEL_MULT)
 
 	# 1) Exact Wheelie Preview Lane derived from player.gd DASH_SPEED * DASH_DURATION
 	preview_dash_dx = dash_spd * dash_dur
 	preview_dash_start_x = BARRIER_X - preview_dash_dx * 0.5
 	preview_dash_end_x = BARRIER_X + preview_dash_dx * 0.5
 
-	# 2) Exact Hover Preview Arc integrated using player.gd's discrete 60Hz jump+jetpack physics
+	# 2) Exact Hover Preview Arc integrated using player.gd's discrete 60Hz jump+jetpack+apex physics
 	preview_hover_points.clear()
 	var pos := Vector2(HOVER_TAKEOFF_X, resting_y)
 	var vel := Vector2(base_spd * 0.85, 0.0)
@@ -132,19 +135,22 @@ func _compute_physics_previews() -> void:
 	for tick in range(240):
 		var holding := tick < hold_ticks
 		if tick == 0:
-			# Initial jump impulse on ground frame
 			vel.x = move_toward(vel.x, base_spd, 2200.0 * SIM_DT)
 			vel.y = jump_v * sqrt(gravity_scale)
+			vel.y += base_g * gravity_scale * SIM_DT
 		else:
+			var jetting := holding and vel.y > -260.0 and fuel > 1.0
+			var in_apex := not jetting and absf(vel.y) < apex_band
+			var air_accel := 1350.0 * (apex_accel if in_apex else 1.0)
 			if holding:
-				vel.x = move_toward(vel.x, base_spd, 1350.0 * SIM_DT)
-				if vel.y > -260.0 and fuel > 1.0:
+				vel.x = move_toward(vel.x, base_spd, air_accel * SIM_DT)
+				if jetting:
 					fuel = maxf(0.0, fuel - 68.0 * SIM_DT)
 					vel.y -= jet_thrust * SIM_DT
 					vel.y = maxf(vel.y, -330.0)
 			else:
 				vel.x = move_toward(vel.x, 0.0, 420.0 * SIM_DT)
-		vel.y += base_g * gravity_scale * SIM_DT
+			vel.y += base_g * gravity_scale * (apex_grav if in_apex else 1.0) * SIM_DT
 		vel.y = minf(vel.y, 820.0)
 		pos += vel * SIM_DT
 

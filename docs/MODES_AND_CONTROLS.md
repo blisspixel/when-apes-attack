@@ -1,6 +1,6 @@
 # Modes, controls and gallery
 
-Full manual for **When Apes Attack (0.10.0)**. See the [roadmap](ROADMAP.md) for active milestones, [game direction](GAME_DESIGN_2026.md) for campaign plans and [playtesting](PLAYTESTING.md) for automated verification.
+Full manual for **When Apes Attack (0.11.0)**. See the [roadmap](ROADMAP.md) for active milestones, [game direction](GAME_DESIGN_2026.md) for campaign plans and [playtesting](PLAYTESTING.md) for automated verification.
 
 ## Profile, Continue and Stage Practice
 
@@ -21,7 +21,7 @@ Move through menus with the arrows, D-pad or mouse. Choose with Enter, A or a cl
 | 5 | Orbital Elevator Warden | Return a banana. | **WINCH TRIPPED!** 1.6 s stagger dropping the Warden from hover to deck height for 2× follow-up damage. |
 | 6 | King Bananalator | Return a banana. | **CROWN CRACKED!** Adds +25 bonus damage and interrupts `beam_windup` or `stalk` into a recoil opening. Leap shockwaves and beams threaten every living co-op rider. |
 
-Ordinary weapons still damage every mid-boss if you prefer not to parry (including the **999-Volt Rail**, which now deflects thrown bananas mid-air just like projectiles). Between campaign acts, the **Bananalator Scrap Shop** holds its three upgrade offers steady across a visit, includes **one free `+40 HP` repair** (additional repairs cost 3 bananas), and provides an **Undo last buy** button so you can compare upgrades before moving on. In Campaign, close the gap when you see **Stay together**. If someone goes down, roll close and stay there for 1.4 seconds to bring them back without losing a shared life. Comics advance with Space, A or click; Esc or B skips them.
+Ordinary weapons still damage every mid-boss if you prefer not to parry (including the **999-Volt Rail**, which now deflects thrown bananas mid-air just like projectiles). Releasing Jump early produces a crisp low hop while holding engages hover jets with extra hang time near peak height, Wheelie Dash buffers up to 100 ms before cooldown clears, and skimming past an unparried banana mid-air or mid-wheelie triggers a **Close Call** (`+35` score and `+15` jetpack fuel). In regular campaign waves, Bomber Apes plant their feet and raise a glowing banana during a short windup before lobbing, Cyber Apes expose an amber rear routing plug (`1.35×` damage from behind), Act 2 drops optional parachute cargo overhead, Act 3's Skyway Mail Tram drops bonus pickups and Act 5 plays dedicated orbital elevator hold music as floor numbers climb. Between campaign acts, the **Bananalator Scrap Shop** holds its three upgrade offers steady across a visit, includes **one free `+40 HP` repair** (additional repairs cost 3 bananas), and provides an **Undo last buy** button so you can compare upgrades before moving on. In Campaign, close the gap when you see **Stay together**. If someone goes down, roll close and stay there for 1.4 seconds to bring them back without losing a shared life. Comics advance with Space, Enter, A or click (Esc or B skips them), showing active controller or keyboard prompts with seat-isolated joypad input.
 
 ## Lookout 3D and Field trials
 
@@ -43,12 +43,13 @@ The page saves only the collection flags in local browser storage when available
 | --- | --- |
 | ![A raised postal route on the globe and Dot's first postcard](screenshots/18-globe.png) | ![The 3D banana battery in Lost and Found](screenshots/19-battery.png) |
 
-### Loading Bay and Handoff line
+### Loading Bay, Handoff line and Power steal
 
-Open **Arcade / Field trials / Loading bay** to compare two point-free variations from [#10](https://github.com/blisspixel/when-apes-attack/issues/10):
+Open **Arcade / Field trials / Loading bay** to compare three variations from [#10](https://github.com/blisspixel/when-apes-attack/issues/10):
 
 - **Loading bay (No clock, Solo or Co-op):** A spill-free room with no countdown or quota where you can roll, carry, jump onto a central pass shelf and press **Brake** (`S` for P1, `K` for P2, `B` on gamepad) to arc-toss the parcel with a dotted trajectory preview. Catch a partner's toss for a **NICE PASS!** credit or land a box directly onto **Dispatch** (`LANDED!`), flipping the target dock each time without ending the sandbox.
 - **Handoff line (3 parcels, Solo or Co-op):** Delivers three point-free boxes with no spill hazard. The overhead express belt cycles on a 2.6 s cadence (1.8 s running with a 0.45 s warning flash before opening into a 0.8 s gap) and grants a brief **120 ms belt-carry grace** with a tire streak on launch, inviting pairs to compare riding the timed upper belt against tossing across the lower floor and central pass shelf.
+- **Power steal (3 parcels, Solo or Co-op):** Combines the open belt, parcel tossing and 120 ms carry grace with a dispatch **lift**. Shooting a tossed crowned battery into the overhead socket toggles power between the express belt and the rising lift (`LIFT POWERED! BELT CUT!` / `BELT POWERED!`), so riding the lift steals power from a rider crossing above unless they leap cleanly.
 
 ### Tree Cup comparison
 

@@ -115,7 +115,7 @@ the choice and why. If the players return on another day, note what they
 pick first before showing them anything new. Keep the relay thresholds
 specific to the relay.
 
-**Implemented comparisons (`0.10.0`).** Both **Arcade / Field trials / Tree Cup** (`Spring saplings` vs `Decorative trees`, with visible pre-contact bending on rebounding saplings) and **Handoff line**'s 120 ms belt-carry launch grace + tire streak are now playable from Field trials with `game` rules isolated from campaign saves.
+**Implemented comparisons (`0.10.0`–`0.11.0`).** **Arcade / Field trials / Tree Cup** (`Spring saplings` vs `Decorative trees`, with visible pre-contact bending on rebounding saplings), **Handoff line**'s 120 ms belt-carry launch grace + tire streak, and **Power steal**'s belt-or-lift power toggle are now playable from Field trials with game rules isolated from campaign saves.
 
 ## C. The Pause Union
 

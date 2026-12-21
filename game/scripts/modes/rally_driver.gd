@@ -217,7 +217,7 @@ func drive(
 		_cross(course.gates[_next], pack)
 		_next += 1
 	if distance >= Course.LENGTH:
-		finish_time = clock - (distance - Course.LENGTH) / speed
+		finish_time = clock - (distance - Course.LENGTH) / maxf(speed, 1.0)
 		distance = Course.LENGTH
 		_tell("Delivered!", "unlock")
 

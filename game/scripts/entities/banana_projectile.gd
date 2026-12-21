@@ -7,6 +7,8 @@ var velocity: Vector2 = Vector2(-260, -180)
 var fall_gravity: float = 420.0
 var damage: int = 12
 var parried: bool = false
+var grazed: bool = false
+var allow_graze: bool = true
 var _spin: float = 0.0
 var _life: float = 3.5
 
@@ -34,6 +36,20 @@ func _physics_process(delta: float) -> void:
 	velocity.y += fall_gravity * delta
 	global_position += velocity * delta
 	_spin += delta * (18.0 if parried else 11.0)
+	if allow_graze and damage > 0 and not parried and not grazed:
+		for n in get_tree().get_nodes_in_group("player"):
+			if n is CharacterBody2D and is_instance_valid(n) and not bool(n.get("is_downed")):
+				var player_body := n as CharacterBody2D
+				var d := global_position.distance_to(player_body.global_position)
+				if d >= 24.0 and d <= 56.0 and (bool(player_body.get("is_dashing")) or not player_body.is_on_floor()):
+					grazed = true
+					GameData.add_score(35)
+					if player_body.get("max_jet_fuel") != null and player_body.get("jet_fuel") != null:
+						player_body.set("jet_fuel", minf(float(player_body.get("max_jet_fuel")), float(player_body.get("jet_fuel")) + 15.0))
+					AudioEngine.play_synth("near_miss", 0.96, 1.06, -5.0)
+					Juice.spawn_burst(get_parent(), global_position, Color(0.0, 0.96, 1.0), 6, 140.0, 120.0, 3.5)
+					Juice.spawn_floating_text(get_parent(), player_body.global_position + Vector2(0, -56), "CLOSE CALL! +35", Color(0.0, 0.96, 1.0), 15)
+					break
 	queue_redraw()
 
 

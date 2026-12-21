@@ -48,10 +48,29 @@ func _draw() -> void:
 	_belt(660, game.DECK, 300, GOLD)
 	if game.trial in [game.Trial.TOY, game.Trial.HANDOFF]:
 		_shelf()
+	elif game.trial == game.Trial.STEAL:
+		_steal_lift()
 	_belt(0, game.FLOOR_Y, 422, STEEL)
 	_belt(538, game.FLOOR_Y, 422, STEEL)
 	_spill()
 	_machine()
+
+
+func _steal_lift() -> void:
+	var lx: float = float(game._lift_x())
+	var ly: float = float(game.lift_y)
+	var active: bool = bool(game.lift_powered)
+	var accent: Color = GOLD if active else STEEL
+	for sx in [lx - 42.0, lx + 42.0]:
+		draw_line(Vector2(sx, game.DECK + 10.0), Vector2(sx, game.FLOOR_Y), INK, 6.0)
+		draw_line(Vector2(sx, game.DECK + 10.0), Vector2(sx, game.FLOOR_Y), PIPE, 2.5)
+	draw_line(Vector2(480.0, 132.0), Vector2(lx, game.DECK + 4.0), INK, 6.0)
+	draw_line(Vector2(480.0, 132.0), Vector2(lx, game.DECK + 4.0), accent, 2.5)
+	var r := Rect2(lx - 46.0, ly, 92.0, 16.0)
+	draw_rect(r, INK)
+	draw_rect(Rect2(r.position + Vector2(3, 0), Vector2(r.size.x - 6, 5)), accent)
+	draw_rect(Rect2(r.position + Vector2(3, 5), Vector2(r.size.x - 6, r.size.y - 8)), PIPE if not active else STEEL)
+	_label(lx, ly + 31.0, "LIFT" if active else "LIFT (OFF)", 12, accent)
 
 
 func _shelf() -> void:
@@ -161,12 +180,14 @@ func _machine() -> void:
 	var frame := int(_phase * 5) % 4
 	draw_texture_rect_region(APE, Rect2(hub.x - 32, 69, 64, 73), Rect2(0, frame * 92, 81, 92))
 	if not game.shutter_closed():
+		if game.trial == game.Trial.STEAL:
+			_crown_socket(GOLD if bool(game.lift_powered) else MINT)
 		if not game.powered:
 			return
-		if game.trial == game.Trial.HANDOFF and not game._belt_active():
+		if (game.trial == game.Trial.HANDOFF or game.trial == game.Trial.STEAL) and not game._belt_active():
 			draw_dashed_line(Vector2(304, game.DECK + 6), Vector2(656, game.DECK + 6), CORAL, 4, 10)
 			draw_rect(Rect2(415, 143, 130, 25), INK)
-			_label(480, 161, "BELT OPEN", 15, CORAL)
+			_label(480, 161, "LIFT ON" if game.trial == game.Trial.STEAL else "BELT OPEN", 15, GOLD if game.trial == game.Trial.STEAL else CORAL)
 			return
 		var warn: bool = game._belt_warning()
 		var line_col := CORAL if warn else MINT
@@ -185,6 +206,12 @@ func _machine() -> void:
 	for y in range(154, 280, 13):
 		draw_rect(Rect2(453, y, 54, 10), STEEL)
 		draw_rect(Rect2(453, y + 6, 54, 4), PIPE)
+	_crown_socket(color)
+	for x in [330, 630]:
+		draw_dashed_line(Vector2(x, 268), Vector2(x, 334), STEEL, 3, 7)
+
+
+func _crown_socket(color: Color) -> void:
 	var socket := Vector2(480 - 65 * _direction, game.DECK - 45)
 	draw_line(socket, Vector2(480, socket.y), INK, 44)
 	draw_circle(socket, 29, INK)
@@ -205,8 +232,6 @@ func _machine() -> void:
 		),
 		color
 	)
-	for x in [330, 630]:
-		draw_dashed_line(Vector2(x, 268), Vector2(x, 334), STEEL, 3, 7)
 
 
 func _arrow(x: float, y: float, color: Color) -> void:
@@ -224,16 +249,15 @@ func _arrow(x: float, y: float, color: Color) -> void:
 
 
 func _spill() -> void:
-	if game.trial in [game.Trial.TOY, game.Trial.HANDOFF]:
-		_belt(422, game.FLOOR_Y, 116, GOLD if game.trial == game.Trial.TOY else MINT)
+	if game.trial in [game.Trial.TOY, game.Trial.HANDOFF, game.Trial.STEAL]:
+		_belt(422, game.FLOOR_Y, 116, GOLD if game.trial in [game.Trial.TOY, game.Trial.STEAL] else MINT)
 		draw_rect(Rect2(352, 378, 256, 28), INK)
-		_label(
-			480,
-			397,
-			"SAFE BAY   /   PASS WITH BRAKE" if game.trial == game.Trial.TOY else "HANDOFF LANE",
-			14,
-			MINT
-		)
+		var note := "HANDOFF LANE"
+		if game.trial == game.Trial.TOY:
+			note = "SAFE BAY   /   PASS WITH BRAKE"
+		elif game.trial == game.Trial.STEAL:
+			note = "STEAL POWER   /   BELT OR LIFT"
+		_label(480, 397, note, 14, MINT)
 		return
 	draw_rect(Rect2(422, 445, 116, 47), CORAL)
 	for x in range(430, 538, 15):
@@ -260,7 +284,7 @@ func _draw_overlay() -> void:
 			p.y += sin(_phase * 4) * 4
 		_hud.draw_rect(Rect2(p.x - 39, maxf(72, p.y - 45), 78, 25), INK)
 		_label(p.x, maxf(90, p.y - 27), "PICK UP", 14, GOLD, _hud)
-	if game.carrier and game.trial in [game.Trial.TOY, game.Trial.HANDOFF]:
+	if game.carrier and game.trial in [game.Trial.TOY, game.Trial.HANDOFF, game.Trial.STEAL]:
 		var facing_dir: float = float(game.carrier.facing)
 		var origin: Vector2 = game.carrier.position + Vector2(facing_dir * 24.0, -24.0)
 		var v0 := Vector2(facing_dir * 315.0, -295.0)
@@ -281,7 +305,7 @@ func _draw_overlay() -> void:
 	_hud.draw_rect(Rect2(-4, -14, 8, 28), Color("e58a32"))
 	_hud.draw_rect(Rect2(-15, 1, 11, 8), MILK)
 	_hud.draw_set_transform(Vector2.ZERO, 0.0)
-	if game.trial == game.Trial.HANDOFF:
+	if game.trial in [game.Trial.HANDOFF, game.Trial.STEAL]:
 		for rider in game.riders:
 			var g_left: float = float(game._belt_grace[rider.player_id])
 			if g_left > 0.0 and (not rider.is_on_floor() or not game._belt_active()):
@@ -308,6 +332,8 @@ func _draw_overlay() -> void:
 		title = "LOADING BAY"
 	elif game.trial == game.Trial.HANDOFF:
 		title = "HANDOFF LINE"
+	elif game.trial == game.Trial.STEAL:
+		title = "POWER STEAL"
 	_label(112, 24, "BANANA PLANT", 14, GOLD, _hud)
 	_label(112, 45, title, 18, MILK, _hud)
 	var tip := "Shoot a banana toward the crown"
@@ -315,6 +341,8 @@ func _draw_overlay() -> void:
 		tip = "Toss with Brake or pass across the room" if game.carrier else "Pick up the box and land it at Dispatch"
 	elif game.trial == game.Trial.HANDOFF:
 		tip = "Fast belt cycles above, or pass cleanly below"
+	elif game.trial == game.Trial.STEAL:
+		tip = "Shoot a banana to steal power between belt and lift"
 	elif game.carrier and game.carrier.position.y > 300:
 		var seat: int = game.carrier.player_id
 		var scheme := GameData.controls
@@ -333,7 +361,7 @@ func _draw_overlay() -> void:
 		_label(748, 34, "%d / 3" % game.delivered, 23, GOLD, _hud)
 		_label(874, 35, "%05.2f s" % game.elapsed, 22, MILK, _hud)
 	var controls := GameData.controls.hints(game.coop_mode, GameData.using_gamepad)
-	if game.trial in [game.Trial.TOY, game.Trial.HANDOFF]:
+	if game.trial in [game.Trial.TOY, game.Trial.HANDOFF, game.Trial.STEAL]:
 		var scheme := GameData.controls
 		var toss := scheme.pad(4) if GameData.using_gamepad else scheme.pair_key(4, game.coop_mode)
 		controls = "Toss   %s     |     %s" % [toss, controls]

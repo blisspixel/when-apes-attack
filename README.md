@@ -11,7 +11,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week: a gr
 
 ## Play
 
-**[Download the latest release (`v0.10.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds a **Tree Cup comparison** in Field trials (spring vs decorative saplings with bending rebound anticipation), a 120 ms belt-carry launch grace with tire streak in **Handoff line**, one free repair and upgrade undo per Bananalator Scrap Shop visit, and 999-Volt Rail mid-air banana parry fixes on top of the 0.9.0 Loading Bay and mid-boss counters.
+**[Download the latest release (`v0.11.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds **Power steal** (`Trial.STEAL`) in **Field trials / Loading bay**, Bomber telegraphs & Cyber flank bonuses, variable jump + apex hang-time + 100 ms dash buffer, close-call banana grazes, phase-continuous audio DSP with Act 5 elevator hold music, living Act 2/3/5/6 setpieces, cutscene isolation & rally slipstream feedback.
 
 Windows builds are unsigned and macOS builds use an ad hoc signature without notarization; read the [release verification and launch guide](docs/RELEASE_REHEARSAL.md) before opening a download.
 
@@ -35,7 +35,7 @@ Linux source builds require glibc 2.34 or later. On Windows, set `GODOT_BIN` to 
 | **Time trial** | 1 | 1,800 m express run under 42 s with a persistent local ghost and live 600 m / 1,200 m split deltas. |
 | **Endless Horde** | 1 or 2 local | Survive waves on the Banana Plant floor solo or together. |
 | **Lookout 3D** | 1 | Offline 3D planetary globe, collectible souvenirs and Freight Watch minigame (keys, pointer or optional camera). |
-| **Field trials** | 1 or 2 local | Loading Bay & Handoff line, Tree Cup (spring vs plain court), Last Post, Truck chase + depot bookmark, Switch/Open belt and Sound check. |
+| **Field trials** | 1 or 2 local | Loading Bay, Handoff line & Power steal, Tree Cup (spring vs plain court), Last Post, Truck chase + depot bookmark, Switch/Open belt and Sound check. |
 | **Benchmark** | Automatic | Automated 1,800 m pass reporting average FPS, 99th-percentile frame time and missed 60 Hz frames. |
 | **Stage Practice** | 1 | Jump into any act without overwriting campaign saves or Continue checkpoints. |
 
@@ -76,7 +76,7 @@ node --test scripts/test_lookout.cjs
 godot --headless --fixed-fps 60 --path scripts/relay_lab --quit-after 2400 --script res://verify.gd
 ```
 
-Automated runs import a disposable copy, test all six acts, Campaign solo/co-op, Original isolation, checkpoints, Arcade modes, Field trials, Lookout 3D and doc integrity. Human playtesting and physical hardware checks remain tracked separately in the [playtest guide](docs/PLAYTESTING.md) and [roadmap](docs/ROADMAP.md).
+Automated runs import a disposable copy, test all six acts, Campaign solo/co-op, Original isolation, checkpoints, Arcade modes, Field trials, Lookout 3D, doc integrity, static asset/reachability invariants and precision kinematics. Human playtesting and physical hardware checks remain tracked separately in the [playtest guide](docs/PLAYTESTING.md) and [roadmap](docs/ROADMAP.md).
 
 ## Documentation
 

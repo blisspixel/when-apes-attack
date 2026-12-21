@@ -299,7 +299,7 @@ const STAGES: Array[Dictionary] = [
 		"spawn_rate": 1.15,
 		"enemies": ["cyber", "bomber", "cyber", "runner"],
 		"unlock_weapon": "lasergun",
-		"music": "factory",
+		"music": "elevator",
 		"accent": Color(0.55, 0.35, 1.0),
 		"has_sign": false,
 		"has_bananalator": false,

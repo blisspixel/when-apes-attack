@@ -17,6 +17,11 @@ const BASE_GRAVITY := 1180.0
 const JETPACK_THRUST := 1560.0
 const DASH_SPEED := 740.0
 const DASH_DURATION := 0.21
+const DASH_BUFFER_TIME := 0.10
+const JUMP_CUT_MULT := 0.56
+const APEX_VEL_BAND := 75.0
+const APEX_GRAV_MULT := 0.62
+const APEX_ACCEL_MULT := 1.22
 
 var player_id: int = 0 # 0 = P1 (Frodo), 1 = P2 (Turbo-Chair P2)
 var gravity_scale: float = 1.0
@@ -39,6 +44,8 @@ var _p2_dash_prev: bool = false
 
 var _coyote_timer: float = 0.0
 var _jump_buffer: float = 0.0
+var _jump_cut_applied: bool = false
+var _dash_buffer: float = 0.0
 var _dash_timer: float = 0.0
 var _dash_cooldown: float = 0.0
 var _fire_cooldown: float = 0.0
@@ -295,8 +302,13 @@ func _physics_process(delta: float) -> void:
 	var speed_mult := 1.25 if GameData.has_upgrade("turbo_tires") else 1.0
 	var max_spd := BASE_SPEED * speed_mult
 
-	# Wheelie Dash trigger
-	if bool(inp["dash_just"]) and _dash_cooldown <= 0.0 and not is_dashing:
+	# Wheelie Dash with 100 ms buffer
+	if bool(inp["dash_just"]):
+		_dash_buffer = DASH_BUFFER_TIME
+	else:
+		_dash_buffer = maxf(0.0, _dash_buffer - delta)
+	if _dash_buffer > 0.0 and _dash_cooldown <= 0.0 and not is_dashing:
+		_dash_buffer = 0.0
 		_start_dash(move_x)
 
 	if is_dashing:
@@ -308,9 +320,10 @@ func _physics_process(delta: float) -> void:
 		if _dash_timer <= 0.0:
 			is_dashing = false
 	else:
-		# Smooth momentum wheelchair physics
+		# Smooth momentum wheelchair physics with apex hang-time control
+		var in_apex := not on_floor and not is_jetpacking and not is_slamming and absf(velocity.y) < APEX_VEL_BAND
 		var braking := bool(inp["brake_held"]) and on_floor
-		var accel := 2200.0 if on_floor else 1350.0
+		var accel := 2200.0 if on_floor else (1350.0 * (APEX_ACCEL_MULT if in_apex else 1.0))
 		var decel := 2800.0 if braking else (1650.0 if on_floor else 420.0)
 		if absf(move_x) > 0.05:
 			velocity.x = move_toward(velocity.x, move_x * max_spd + conveyor_push, accel * delta)
@@ -324,6 +337,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = JUMP_VELOCITY * sqrt(gravity_scale)
 			_coyote_timer = 0.0
 			_jump_buffer = 0.0
+			_jump_cut_applied = false
 			_visual.scale = Vector2(0.84, 1.2)
 			AudioEngine.play_synth("dash", 1.15, 1.35, -10.0)
 			Juice.spawn_burst(get_parent(), global_position + Vector2(0, 28), Color(0.9, 0.9, 0.8), 7, 130.0, 220.0, 4.0)
@@ -332,10 +346,16 @@ func _physics_process(delta: float) -> void:
 		is_jetpacking = false
 		if bool(inp["jump_held"]) and not on_floor and velocity.y > -260.0 and jet_fuel > 1.0:
 			is_jetpacking = true
+			_jump_cut_applied = true
 			var burn := 52.0 if GameData.has_upgrade("twin_jet") else 68.0
 			jet_fuel = maxf(0.0, jet_fuel - burn * delta)
 			velocity.y -= JETPACK_THRUST * delta
 			velocity.y = maxf(velocity.y, -330.0)
+
+		# Variable jump height on early button release (Hold hover mode only)
+		if not on_floor and not is_jetpacking and not _jump_cut_applied and velocity.y < -150.0 and not bool(inp["jump_held"]) and not GameData.controls.toggle[player_id]:
+			velocity.y *= JUMP_CUT_MULT
+			_jump_cut_applied = true
 
 		# Fast-fall / Orbital Wheel-Slam (Hold S / B in mid-air)
 		if bool(inp["brake_held"]) and not on_floor and not is_jetpacking:
@@ -343,8 +363,10 @@ func _physics_process(delta: float) -> void:
 			if GameData.has_upgrade("air_slam") and velocity.y > 420.0:
 				is_slamming = true
 
-		# Apply gravity
-		velocity.y += BASE_GRAVITY * gravity_scale * delta
+		# Apply gravity with gentle apex hang time for mid-air control
+		var apex_now := not on_floor and not is_jetpacking and not is_slamming and absf(velocity.y) < APEX_VEL_BAND
+		var grav_mult := APEX_GRAV_MULT if apex_now else 1.0
+		velocity.y += BASE_GRAVITY * gravity_scale * grav_mult * delta
 		velocity.y = minf(velocity.y, 820.0)
 
 	# Aim & Shooting

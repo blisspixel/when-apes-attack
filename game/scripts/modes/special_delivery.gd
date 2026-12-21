@@ -5,7 +5,7 @@ extends Node2D
 signal return_to_menu
 
 enum State { RUNNING, PAUSED, DELIVERED }
-enum Trial { NORMAL, SWITCH, OPEN, TOY, HANDOFF }
+enum Trial { NORMAL, SWITCH, OPEN, TOY, HANDOFF, STEAL }
 
 const Actions := preload("res://scripts/ui/arcade_actions.gd")
 const Rider = preload("res://scripts/entities/player.gd")
@@ -22,6 +22,10 @@ const WEST := Vector2(88, DECK - 33)
 const EAST := Vector2(872, DECK - 33)
 const HANDOFF_CYCLE := 2.6
 const HANDOFF_ON := 1.8
+const LIFT_WIDTH := 92.0
+const LIFT_HEIGHT := 16.0
+const LIFT_LOW_Y := 446.0
+const LIFT_HIGH_Y := DECK
 
 var coop_mode := false
 var riders: Array[Rider] = []
@@ -45,12 +49,16 @@ var clock := 0.0
 var trial := Trial.NORMAL
 var best_score := 0
 var state := State.RUNNING
+var lift_powered := false
+var lift_y := LIFT_LOW_Y
+var steals := 0
 var _actions: Actions
 
 var _world: Node2D
 var _gate: StaticBody2D
 var _belt: StaticBody2D
 var _shelf: StaticBody2D
+var _lift: StaticBody2D
 var _next_toss := 0.0
 var _throw_lock := 0.0
 var _brake_prev: Array[bool] = [false, false]
@@ -123,6 +131,9 @@ func _restart() -> void:
 	_belt_phase = 0.0
 	_belt_grace = [0.0, 0.0]
 	_belt_grace_dir = [0.0, 0.0]
+	lift_powered = false
+	lift_y = LIFT_LOW_Y
+	steals = 0
 	elapsed = 0
 	clock = 0
 	dispatch = EAST
@@ -139,6 +150,11 @@ func _restart() -> void:
 	_gate = _platform(SHUTTER)
 	_belt = _platform(GAP, true)
 	_shelf = _platform(SHELF, true) if trial in [Trial.TOY, Trial.HANDOFF] else null
+	_lift = (
+		_platform(Rect2(_lift_x() - LIFT_WIDTH * 0.5, LIFT_LOW_Y, LIFT_WIDTH, LIFT_HEIGHT), true)
+		if trial == Trial.STEAL
+		else null
+	)
 	for seat in range(2 if coop_mode else 1):
 		var rider := Rider.new()
 		rider.player_id = seat
@@ -164,11 +180,19 @@ func _platform(bounds: Rect2, one_way := false) -> StaticBody2D:
 	return body
 
 
+func _lift_x() -> float:
+	return 694.0 if dispatch == EAST else 266.0
+
+
 func _reset_machine() -> void:
-	powered = trial in [Trial.OPEN, Trial.TOY, Trial.HANDOFF]
+	powered = trial in [Trial.OPEN, Trial.TOY, Trial.HANDOFF, Trial.STEAL]
 	powered_by = -1
+	lift_powered = false
+	lift_y = LIFT_LOW_Y
 	_belt_phase = 0.0
 	_belt.collision_layer = int(_belt_active())
+	if _lift != null:
+		_lift.position = Vector2(_lift_x(), lift_y + LIFT_HEIGHT * 0.5)
 	if powered:
 		_gate.collision_layer = 0
 	_next_toss = clock + 0.25
@@ -179,6 +203,8 @@ func _reset_machine() -> void:
 func _belt_active() -> bool:
 	if not powered:
 		return false
+	if trial == Trial.STEAL:
+		return not lift_powered
 	if trial == Trial.HANDOFF:
 		return fmod(_belt_phase, HANDOFF_CYCLE) < HANDOFF_ON
 	return true
@@ -196,6 +222,25 @@ func shutter_closed() -> bool:
 
 
 func _power_belt(player_id: int) -> void:
+	if trial == Trial.STEAL:
+		lift_powered = not lift_powered
+		powered_by = player_id
+		charges += 1
+		steals += 1
+		_belt.collision_layer = int(_belt_active())
+		AudioEngine.play_synth("unlock")
+		var sock: Vector2 = battery.socket if is_instance_valid(battery) else Vector2(480.0, DECK - 45.0)
+		var col: Color = Plant.GOLD if lift_powered else Plant.MINT
+		Juice.spawn_shockwave(_world, sock, 100, col)
+		Juice.spawn_floating_text(
+			_world,
+			Vector2(480.0, 170.0),
+			"LIFT POWERED! BELT CUT!" if lift_powered else "BELT POWERED!",
+			col,
+			18
+		)
+		Juice.rumble_all(0.18, 0.24, 0.15)
+		return
 	powered = true
 	powered_by = player_id
 	charges += 1
@@ -207,14 +252,15 @@ func _power_belt(player_id: int) -> void:
 
 
 func _update_machine() -> void:
-	if powered:
+	if powered and trial != Trial.STEAL:
 		return
 	# Keep a descending shutter from trapping a partner on the previous belt.
 	if not shutter_closed():
 		for rider in riders:
 			if SHUTTER.grow(33).has_point(rider.position):
 				return
-		_gate.collision_layer = 1
+		if not powered:
+			_gate.collision_layer = 1
 	if clock >= _next_toss and not is_instance_valid(battery):
 		battery = Battery.new()
 		battery.socket = Vector2(415 if dispatch == EAST else 545, DECK - 45)
@@ -244,7 +290,7 @@ func _toss_parcel(rider: Rider) -> void:
 
 func _step_parcel(delta: float) -> void:
 	if not _parcel_airborne:
-		if trial == Trial.HANDOFF and absf(parcel.y - (DECK - 16.0)) < 2.0:
+		if trial in [Trial.HANDOFF, Trial.STEAL] and absf(parcel.y - (DECK - 16.0)) < 2.0:
 			if parcel.x > GAP.position.x and parcel.x < GAP.end.x:
 				if _belt_active():
 					parcel.x = clampf(parcel.x + signf(dispatch.x - 480.0) * 180.0 * delta, 24.0, 936.0)
@@ -269,6 +315,8 @@ func _step_parcel(delta: float) -> void:
 			surfaces.append(DECK - 16.0)
 		if trial in [Trial.TOY, Trial.HANDOFF] and parcel.x >= SHELF.position.x and parcel.x <= SHELF.end.x:
 			surfaces.append(SHELF.position.y - 16.0)
+		if trial == Trial.STEAL and absf(parcel.x - _lift_x()) <= LIFT_WIDTH * 0.5:
+			surfaces.append(lift_y - 16.0)
 		surfaces.append(FLOOR_Y - 16.0)
 		for surf_y in surfaces:
 			if prev_y <= surf_y + 2.0 and parcel.y >= surf_y:
@@ -296,7 +344,17 @@ func _physics_process(delta: float) -> void:
 	if trial == Trial.HANDOFF:
 		_belt_phase += delta
 		_belt.collision_layer = int(_belt_active())
-	if trial != Trial.TOY and (elapsed > 0 or carrier or (powered and trial not in [Trial.OPEN, Trial.HANDOFF])):
+	elif trial == Trial.STEAL and _lift != null:
+		var prev_lift_y := lift_y
+		var target_y := LIFT_HIGH_Y if lift_powered else LIFT_LOW_Y
+		lift_y = move_toward(lift_y, target_y, (240.0 if lift_powered else 170.0) * delta)
+		var dy: float = lift_y - prev_lift_y
+		_lift.position = Vector2(_lift_x(), lift_y + LIFT_HEIGHT * 0.5)
+		if dy < 0.0:
+			for rider in riders:
+				if absf(rider.position.x - _lift_x()) <= LIFT_WIDTH * 0.5 + 16.0 and absf((rider.position.y + 33.0) - prev_lift_y) <= 14.0:
+					rider.position.y += dy
+	if trial != Trial.TOY and (elapsed > 0 or carrier or (powered and trial not in [Trial.OPEN, Trial.HANDOFF, Trial.STEAL])):
 		elapsed += delta
 	_update_machine()
 	for rider in riders:
@@ -305,18 +363,18 @@ func _physics_process(delta: float) -> void:
 		if _belt_active() and rider.is_on_floor() and GAP.has_point(rider.position + Vector2(0, 38)):
 			var belt_dir: float = signf(dispatch.x - 480.0)
 			rider.conveyor_push = belt_dir * 360.0
-			if trial == Trial.HANDOFF:
+			if trial in [Trial.HANDOFF, Trial.STEAL]:
 				_belt_grace[rider.player_id] = 0.12
 				_belt_grace_dir[rider.player_id] = belt_dir
-		elif trial == Trial.HANDOFF and _belt_grace[rider.player_id] > 0.0:
+		elif trial in [Trial.HANDOFF, Trial.STEAL] and _belt_grace[rider.player_id] > 0.0:
 			_belt_grace[rider.player_id] = maxf(0.0, _belt_grace[rider.player_id] - delta)
 			rider.conveyor_push = _belt_grace_dir[rider.player_id] * 360.0
-		if trial not in [Trial.TOY, Trial.HANDOFF] and SPILL.has_point(rider.position + Vector2(0, 14)) and not rider.is_dashing:
+		if trial not in [Trial.TOY, Trial.HANDOFF, Trial.STEAL] and SPILL.has_point(rider.position + Vector2(0, 14)) and not rider.is_dashing:
 			_rescue(rider)
 		var brk := _is_brake_held(rider.player_id)
 		var brk_just: bool = brk and not _brake_prev[rider.player_id]
 		_brake_prev[rider.player_id] = brk
-		if carrier == rider and brk_just and trial in [Trial.TOY, Trial.HANDOFF]:
+		if carrier == rider and brk_just and trial in [Trial.TOY, Trial.HANDOFF, Trial.STEAL]:
 			_toss_parcel(rider)
 		elif not carrier and rider.position.distance_to(parcel) < 48:
 			if not (rider.player_id == last_thrower and _throw_lock > 0.0):

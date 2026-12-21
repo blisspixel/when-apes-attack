@@ -29,6 +29,8 @@ SCRIPTS = {
     "access": "ACCESS",
     "post": "POST",
     "bay": "BAY-VERIFY",
+    "steal": "STEAL",
+    "kinematics": "KINEMATICS",
     "polish": "POLISH",
     "ghost": "GHOST",
     "chase": "CHASE",

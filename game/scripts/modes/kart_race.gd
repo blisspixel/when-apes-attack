@@ -248,6 +248,8 @@ func _overlay() -> void:
 				feedback = "Release drift!"
 			elif racer.notice_time > 0:
 				feedback = racer.notice
+			elif racer.draft > 0.25:
+				feedback = "Drafting..."
 			elif racer.shield:
 				feedback = "Insured  %.1f" % racer.shield
 			else:

@@ -8,6 +8,8 @@ extends CharacterBody2D
 
 signal enemy_killed(pos: Vector2, kind: String)
 
+const BOMBER_WINDUP := 0.42
+
 var kind: String = "runner"
 var stage_width: float = 2240.0
 var gravity_scale: float = 1.0
@@ -26,6 +28,8 @@ var _jump_timer: float = 1.4
 var _attack_timer: float = 1.8
 var _flash_timer: float = 0.0
 var _stun_timer: float = 0.0
+var _windup_timer: float = 0.0
+var _windup_target: Vector2 = Vector2.ZERO
 var _last_attacker_id: int = -1
 var _rng: RandomNumberGenerator
 
@@ -118,18 +122,25 @@ func _physics_process(delta: float) -> void:
 		facing_right = dx >= 0.0
 
 		if kind == "bomber":
-			# Bomber keeps mid-range and lobs exploding bananas!
-			if dist > 320.0:
-				velocity.x = lerpf(velocity.x, signf(dx) * move_speed, delta * 6.0)
-			elif dist < 170.0:
-				velocity.x = lerpf(velocity.x, -signf(dx) * move_speed * 0.85, delta * 6.0)
+			if _windup_timer > 0.0:
+				velocity.x = lerpf(velocity.x, 0.0, delta * 12.0)
+				_windup_timer = maxf(0.0, _windup_timer - delta)
+				if _windup_timer <= 0.0:
+					_throw_banana(_windup_target)
+					_attack_timer = _rng.randf_range(1.9, 2.9)
 			else:
-				velocity.x = lerpf(velocity.x, 0.0, delta * 6.0)
+				# Bomber keeps mid-range and telegraphs before lobbing exploding bananas!
+				if dist > 320.0:
+					velocity.x = lerpf(velocity.x, signf(dx) * move_speed, delta * 6.0)
+				elif dist < 170.0:
+					velocity.x = lerpf(velocity.x, -signf(dx) * move_speed * 0.85, delta * 6.0)
+				else:
+					velocity.x = lerpf(velocity.x, 0.0, delta * 6.0)
 
-			_attack_timer -= delta
-			if _attack_timer <= 0.0 and dist < 560.0:
-				_throw_banana(player.global_position)
-				_attack_timer = _rng.randf_range(1.9, 2.9)
+				_attack_timer -= delta
+				if _attack_timer <= 0.0 and dist < 560.0:
+					_windup_timer = BOMBER_WINDUP
+					_windup_target = player.global_position
 		else:
 			velocity.x = lerpf(velocity.x, signf(dx) * move_speed, delta * 7.5)
 
@@ -165,6 +176,20 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if kind == "cyber":
+		var dir := 1.0 if facing_right else -1.0
+		var visor := Rect2(8.0 if facing_right else -26.0, -28.0, 18.0, 8.0)
+		draw_rect(visor, Color("171124"))
+		draw_rect(Rect2(visor.position + Vector2(2, 2), visor.size - Vector2(4, 4)), Color("00f5ff"))
+		var plug := Vector2(-dir * 22.0, 2.0)
+		draw_rect(Rect2(plug - Vector2(6, 7), Vector2(12, 14)), Color("171124"))
+		draw_rect(Rect2(plug - Vector2(4, 5), Vector2(8, 10)), Color("ffbf26"))
+	elif kind == "bomber" and _windup_timer > 0.0:
+		var dir := 1.0 if facing_right else -1.0
+		var hand := Vector2(dir * 14.0, -56.0)
+		draw_circle(hand, 12.0, Color(1.0, 0.88, 0.15, 0.35))
+		draw_arc(hand, 12.0, 0.0, TAU, 16, Color(1.0, 0.85, 0.1), 2.5)
+		draw_arc(hand, 7.0, -0.5, PI * 0.85, 10, Color(1.0, 0.94, 0.2), 3.5)
 	# Clean mini health bar once damaged
 	if hp < max_hp:
 		var bw := 42.0
@@ -191,6 +216,11 @@ func set_last_attacker(pid: int) -> void:
 func take_damage(amount: float, knock: Vector2 = Vector2.ZERO, weapon_id: String = "") -> void:
 	if hp <= 0.0:
 		return
+	if kind == "cyber":
+		var facing_dir := 1.0 if facing_right else -1.0
+		if absf(knock.x) > 1.0 and signf(knock.x) == facing_dir:
+			amount *= 1.35
+			Juice.spawn_burst(get_parent(), global_position + Vector2(-facing_dir * 22.0, 0.0), Color(1.0, 0.85, 0.15), 6, 150.0, 120.0, 3.5)
 	hp -= amount
 	_flash_timer = 0.11
 	_stun_timer = 0.12

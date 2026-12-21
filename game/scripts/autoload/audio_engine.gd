@@ -24,6 +24,7 @@ var _music_sample_rate: float = 22050.0
 var _phase_lead: float = 0.0
 var _phase_bass: float = 0.0
 var _phase_arp: float = 0.0
+var _music_beat_pos: float = 0.0
 var _sample_counter: int = 0
 var _rng := RandomNumberGenerator.new()
 
@@ -45,6 +46,12 @@ const TRACKS: Dictionary = {
 		"bass": [38, 38, 38, 41, 38, 45, 43, 41, 36, 36, 36, 38, 41, 43, 45, 43],
 		"lead": [62, 65, 69, 65, 70, 69, 65, 62, 60, 62, 65, 69, 74, 72, 69, 65],
 		"arp":  [50, 53, 57, 62],
+	},
+	"elevator": {
+		"bpm": 96.0,
+		"bass": [41, 0, 41, 45, 48, 0, 45, 48, 43, 0, 43, 47, 50, 0, 48, 43],
+		"lead": [65, 69, 72, 76, 72, 69, 65, 0, 67, 71, 74, 77, 74, 71, 67, 0],
+		"arp":  [53, 57, 60, 64],
 	},
 	"boss": {
 		"bpm": 166.0,
@@ -160,7 +167,7 @@ func _process(_delta: float) -> void:
 		return
 	if _is_dummy_driver:
 		return
-	if not music_enabled or _current_track == "none" or not TRACKS.has(_current_track):
+	if not music_enabled or GameData.music_volume <= 0.01 or _current_track == "none" or not TRACKS.has(_current_track):
 		if _music_player.playing:
 			_music_player.stop()
 			_music_playback = null
@@ -176,6 +183,7 @@ func play_music(track_name: String) -> void:
 	if track_name == _current_track:
 		return
 	_current_track = track_name
+	_music_beat_pos = 0.0
 	if track_name == "none" and _music_player != null and is_instance_valid(_music_player) and _music_player.playing:
 		_music_player.stop()
 		_music_playback = null
@@ -377,6 +385,12 @@ func _midi_to_hz(note: int) -> float:
 	return 440.0 * pow(2.0, (float(note) - 69.0) / 12.0)
 
 
+func _advance_music_beat(bpm: float) -> void:
+	_music_beat_pos += (bpm / 60.0 * 4.0) / _music_sample_rate
+	if _music_beat_pos >= 16.0:
+		_music_beat_pos -= 16.0
+
+
 func _fill_music_buffer() -> void:
 	var frames := _music_playback.get_frames_available()
 	if frames <= 0:
@@ -386,14 +400,13 @@ func _fill_music_buffer() -> void:
 	# Boost tempo slightly when player combo is on fire!
 	if GameData.combo >= 10:
 		bpm *= 1.06
-	var step_samples := int(_music_sample_rate * (60.0 / bpm / 4.0))
 	var bass_seq: Array = tr["bass"]
 	var lead_seq: Array = tr["lead"]
 	var arp_seq: Array = tr["arp"]
 
 	for _i in range(frames):
-		var step_idx := (_sample_counter / step_samples) % 16
-		var sub_pos := float(_sample_counter % step_samples) / float(step_samples)
+		var step_idx := int(floor(_music_beat_pos)) % 16
+		var sub_pos := fposmod(_music_beat_pos, 1.0)
 		var env := pow(1.0 - sub_pos, 1.25)
 
 		# Driving synth bass (sawtooth)
@@ -411,7 +424,7 @@ func _fill_music_buffer() -> void:
 			lead_s = (1.0 if _phase_lead < 0.35 else -1.0) * 0.16 * env
 
 		# Fast 32nd-note shimmer arpeggio
-		var arp_idx: int = (_sample_counter / maxi(1, step_samples / 2)) % arp_seq.size()
+		var arp_idx: int = int(floor(_music_beat_pos * 2.0)) % arp_seq.size()
 		var arp_hz := _midi_to_hz(int(arp_seq[arp_idx]))
 		_phase_arp = fmod(_phase_arp + arp_hz / _music_sample_rate, 1.0)
 		var arp_s := (1.0 if _phase_arp < 0.5 else -1.0) * 0.06 * (0.4 + 0.6 * env)
@@ -428,4 +441,5 @@ func _fill_music_buffer() -> void:
 
 		var mix := clampf(bass_s + lead_s + arp_s + drum_s, -0.95, 0.95)
 		_music_playback.push_frame(Vector2(mix, mix))
+		_advance_music_beat(bpm)
 		_sample_counter += 1

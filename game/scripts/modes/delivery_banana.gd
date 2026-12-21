@@ -14,6 +14,8 @@ var _deflector := -1
 
 func _ready() -> void:
 	super()
+	allow_graze = false
+	damage = 0
 	collision_mask = 0
 	position = socket
 	scale = Vector2.ONE * 1.65

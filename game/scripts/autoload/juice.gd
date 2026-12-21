@@ -84,13 +84,13 @@ func rumble_all(weak: float = 0.25, strong: float = 0.4, duration: float = 0.12)
 
 
 func spawn_burst(parent: Node, pos: Vector2, color: Color, count: int = 12, speed: float = 240.0, gravity: float = 420.0, size: float = 5.0) -> void:
-	if parent == null:
+	if parent == null or not is_instance_valid(parent) or not parent.is_inside_tree():
 		return
 	var p := CPUParticles2D.new()
 	p.position = pos
 	p.one_shot = true
 	p.explosiveness = 0.92
-	p.amount = count
+	p.amount = maxi(2, int(round(count * 0.35))) if GameData.controls.reduced else count
 	p.lifetime = 0.45
 	p.direction = Vector2(0, -1)
 	p.spread = 180.0
@@ -112,7 +112,7 @@ func spawn_brain_splatter(parent: Node, pos: Vector2, dir_x: float = 1.0) -> voi
 
 
 func spawn_shell_casing(parent: Node, pos: Vector2, facing: float) -> void:
-	if parent == null:
+	if parent == null or not is_instance_valid(parent) or not parent.is_inside_tree():
 		return
 	var p := CPUParticles2D.new()
 	p.position = pos
@@ -134,7 +134,7 @@ func spawn_shell_casing(parent: Node, pos: Vector2, facing: float) -> void:
 
 
 func spawn_floating_text(parent: Node, pos: Vector2, text: String, color: Color = Color.YELLOW, font_size: int = 16) -> void:
-	if parent == null:
+	if parent == null or not is_instance_valid(parent) or not parent.is_inside_tree():
 		return
 	var lbl := Label.new()
 	lbl.text = text
@@ -146,7 +146,7 @@ func spawn_floating_text(parent: Node, pos: Vector2, text: String, color: Color 
 	lbl.add_theme_constant_override("outline_size", 4)
 	parent.add_child(lbl)
 
-	var tw := parent.create_tween()
+	var tw := lbl.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(lbl, "position:y", lbl.position.y - 44.0, 0.72).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	tw.tween_property(lbl, "modulate:a", 0.0, 0.72).set_delay(0.22)
@@ -154,7 +154,7 @@ func spawn_floating_text(parent: Node, pos: Vector2, text: String, color: Color 
 
 
 func spawn_shockwave(parent: Node, pos: Vector2, max_radius: float = 95.0, color: Color = Color(0.0, 0.95, 1.0)) -> void:
-	if parent == null:
+	if parent == null or not is_instance_valid(parent) or not parent.is_inside_tree():
 		return
 	var ring := Node2D.new()
 	ring.position = pos

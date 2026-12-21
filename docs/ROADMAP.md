@@ -2,11 +2,18 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.10.0** builds on [v0.9.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.9.0). Compare spring vs plain courts in Field trials, test 120 ms belt-launch carry grace in Handoff line, parry bananas with the 999-Volt Rail and preview campaign shop buys with free repair + undo.
+Version **0.11.0** builds on [v0.10.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.10.0). Steal power between belt and lift in Field trials, read Bomber banana telegraphs and Cyber Ape rear plugs in combat and race with slipstream feedback.
 
 [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.11.0
+
+| Wave | Available to play or verify | Next evidence needed |
+| --- | --- | --- |
+| 1 | **Arcade / Field trials / Loading bay / Power steal** (`Trial.STEAL`) adds the second-room delivery prototype: powering the dispatch lift cuts the overhead express belt (`LIFT POWERED! BELT CUT!`) while keeping 120 ms carry grace and Brake parcel tossing (`verify_steal.gd`). | Run pairs through Loading bay, Handoff line and Power steal per [#10](https://github.com/blisspixel/when-apes-attack/issues/10) to compare voluntary stints and cooperation when stealing power cuts the upper belt. |
+| 2 & 3 | **Kinematics, live acts & audio DSP**: variable jump cut, apex hang time (synchronized within 0.08 px of `act1_encounter.gd` preview), 100 ms Wheelie Dash buffer and close-call banana grazes (`+35` + fuel); Bomber windups, Cyber rear flank bonus and living Act 2 parachute cargo / Act 3 overhead tram / Act 5 elevator track & floor counter / Act 6 pyramid reaction (`verify_kinematics.gd`); floating-point beat accumulator `_music_beat_pos` avoiding combo tempo clicks; and static asset/reachability/security invariants (`test_invariants.py`). | Playtest variable jumps, banana grazes, enemy readability, elevator hold music and cutscene prompts on desktop hardware ([#13](https://github.com/blisspixel/when-apes-attack/issues/13), [#1](https://github.com/blisspixel/when-apes-attack/issues/1), [#11](https://github.com/blisspixel/when-apes-attack/issues/11)). |
 
 ## Changes in 0.10.0
 

@@ -1,0 +1,148 @@
+"""Repository-wide structural, asset, kinematic reachability, and security invariants."""
+
+import math
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+GAME_DIR = ROOT / "game"
+
+RES_LITERAL_RE = re.compile(r'"(res://[^"]+)"')
+CONST_FLOAT_RE = re.compile(r"const\s+([A-Z0-9_]+)\s*:=\s*(-?[0-9]+(?:\.[0-9]+)?)")
+RECT2_RE = re.compile(
+    r"Rect2\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*\)"
+)
+
+
+def _max_unupgraded_rise_px(jump_v: float, grav: float, thrust: float, grav_scale: float) -> float:
+    """Upper bound on vertical rise at 60 Hz using base jump + un-upgraded jetpack."""
+    dt = 1.0 / 60.0
+    y = 0.0
+    vy = jump_v * math.sqrt(grav_scale)
+    fuel = 100.0
+    min_y = 0.0
+    for _ in range(240):
+        if vy > -260.0 and fuel > 1.0:
+            fuel = max(0.0, fuel - 68.0 * dt)
+            vy -= thrust * dt
+            vy = max(vy, -330.0)
+        vy += grav * grav_scale * dt
+        vy = min(vy, 820.0)
+        y += vy * dt
+        min_y = min(min_y, y)
+        if y >= 0.0 and vy > 0.0:
+            break
+    return -min_y
+
+
+class RepoInvariantTests(unittest.TestCase):
+    def test_all_res_asset_paths_exist(self):
+        files = [*sorted(GAME_DIR.rglob("*.gd")), *sorted(GAME_DIR.rglob("*.tscn"))]
+        for file_path in files:
+            text = file_path.read_text(encoding="utf-8")
+            for literal in RES_LITERAL_RE.findall(text):
+                if "%" in literal or literal.startswith("res://../"):
+                    continue
+                target = GAME_DIR / literal.removeprefix("res://")
+                with self.subTest(source=file_path.relative_to(ROOT).as_posix(), res=literal):
+                    self.assertTrue(
+                        target.exists(),
+                        f"Missing res:// target {literal} referenced in {file_path}",
+                    )
+
+    def test_no_forbidden_binaries_or_archive_in_game(self):
+        forbidden_suffixes = {".exe", ".dll", ".so", ".dylib", ".cpp", ".h"}
+        for path in GAME_DIR.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(
+                    path.suffix.lower(),
+                    forbidden_suffixes,
+                    f"Prohibited binary/source file under game/: {path}",
+                )
+        presets = (GAME_DIR / "export_presets.cfg").read_text(encoding="utf-8")
+        self.assertNotIn("frodo.exe", presets.lower())
+        includes = re.findall(r'^include_filter="([^"]*)"', presets, re.MULTILINE)
+        excludes = re.findall(r'^exclude_filter="([^"]*)"', presets, re.MULTILINE)
+        self.assertEqual(len(includes), 3)
+        self.assertEqual(len(excludes), 3)
+        for inc, exc in zip(includes, excludes):
+            self.assertNotIn("archive-2000", inc)
+            self.assertIn("archive-2000/*", exc)
+
+    def test_analytical_platform_reachability(self):
+        player_src = (GAME_DIR / "scripts/entities/player.gd").read_text(encoding="utf-8")
+        consts = {m.group(1): float(m.group(2)) for m in CONST_FLOAT_RE.finditer(player_src)}
+        jump_v = consts["JUMP_VELOCITY"]
+        base_g = consts["BASE_GRAVITY"]
+        thrust = consts["JETPACK_THRUST"]
+
+        gd_src = (GAME_DIR / "scripts/autoload/game_data.gd").read_text(encoding="utf-8")
+        stages_block = gd_src.split("const STAGES: Array[Dictionary] = [", 1)[1].split("const LORE_LOGS", 1)[0]
+        chunks = re.split(r'\n\t\{\n\t\t"index":\s*\d+,', stages_block)[1:]
+        self.assertEqual(len(chunks), 6)
+
+        for idx, chunk in enumerate(chunks):
+            name = re.search(r'"name":\s*"([^"]+)"', chunk).group(1)
+            gy = float(re.search(r'"ground_y":\s*([0-9.]+)', chunk).group(1))
+            gs = float(re.search(r'"gravity_scale":\s*([0-9.]+)', chunk).group(1))
+            plat_section = chunk.split('"platforms":', 1)[1].split('"conveyors":', 1)[0]
+            plats = [
+                (float(x), float(y), float(w), float(h))
+                for x, y, w, h in RECT2_RE.findall(plat_section)
+            ]
+            max_rise = _max_unupgraded_rise_px(jump_v, base_g, thrust, gs)
+            # Every platform top must be below viewport ceiling (40 px) and reachable either from
+            # ground directly or via stepping up from another platform within un-upgraded rise.
+            reachable_floors = {gy}
+            remaining = list(plats)
+            progressed = True
+            while progressed and remaining:
+                progressed = False
+                next_rem = []
+                for x, y, w, h in remaining:
+                    self.assertGreater(y, 40.0, f"{name} platform too high: y={y}")
+                    self.assertLess(y, gy, f"{name} platform below ground: y={y}")
+                    if any(support_y - y <= max_rise for support_y in reachable_floors):
+                        reachable_floors.add(y)
+                        progressed = True
+                    else:
+                        next_rem.append((x, y, w, h))
+                remaining = next_rem
+            self.assertFalse(
+                remaining,
+                f"{name} has unreachable platform(s) {remaining} (max_rise={max_rise:.1f} px)",
+            )
+
+    def test_gdscript_lifecycle_and_offline_security(self):
+        disallowed_apis = ("OS.execute", "OS.create_process", "HTTPRequest", "JavaScriptBridge")
+        for gd in sorted((GAME_DIR / "scripts").rglob("*.gd")):
+            text = gd.read_text(encoding="utf-8")
+            rel = gd.relative_to(ROOT).as_posix()
+            with self.subTest(script=rel):
+                for api in disallowed_apis:
+                    self.assertNotIn(api, text, f"Unexpected external/network call {api} in {rel}")
+                if "SeatInput.register_gameplay_owner(self)" in text:
+                    self.assertIn("SeatInput.unregister_gameplay_owner(self)", text)
+                if "/autoload/" not in rel and "SeatInput.seat_" in text and ".connect(" in text:
+                    self.assertIn(".disconnect(", text)
+
+    def test_shell_scripts_lf_only_and_no_secrets(self):
+        for sh in sorted((ROOT / "scripts").glob("*.sh")):
+            self.assertNotIn(b"\r\n", sh.read_bytes(), f"CRLF found in {sh.name}")
+        secret_res = [
+            re.compile(r"\bsk_[A-Za-z0-9]{16,}"),
+            re.compile(r"\bghp_[A-Za-z0-9]{20,}"),
+            re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
+            re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+        ]
+        for folder in (GAME_DIR, ROOT / "scripts"):
+            for src in folder.rglob("*"):
+                if src.is_file() and src.suffix in {".gd", ".py", ".sh", ".bat", ".cjs", ".html"}:
+                    text = src.read_text(encoding="utf-8", errors="ignore")
+                    for pat in secret_res:
+                        self.assertIsNone(pat.search(text), f"Secret-like token matched in {src}")
+
+
+if __name__ == "__main__":
+    unittest.main()

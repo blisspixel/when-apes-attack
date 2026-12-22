@@ -58,6 +58,11 @@ func _boost(seconds: float, copy: String) -> void:
 	_tell(copy)
 
 
+func apply_perfect_start() -> void:
+	_boost(1.05, "Perfect start!")
+	speed = maxf(speed, 48.0)
+
+
 func hit() -> void:
 	if shield > 0:
 		shield = 0

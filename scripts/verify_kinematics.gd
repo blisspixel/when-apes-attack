@@ -113,7 +113,7 @@ func _test_dash_buffer_and_graze() -> void:
 	p.jet_fuel = 40.0
 	var b := Area2D.new()
 	b.set_script(load("res://scripts/entities/banana_projectile.gd"))
-	b.global_position = p.global_position + Vector2(44, -2)
+	b.global_position = p.global_position + Vector2(18, -44)
 	b.set("velocity", Vector2.ZERO)
 	b.set("fall_gravity", 0.0)
 	_world.add_child(b)

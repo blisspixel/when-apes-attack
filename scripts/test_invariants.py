@@ -147,6 +147,17 @@ class RepoInvariantTests(unittest.TestCase):
             text = (ROOT / rel).read_text(encoding="utf-8")
             self.assertIsNone(raw_sign_re.search(text), f"Raw signf() in take_damage in {rel}")
 
+    def test_downed_player_consumes_seat_inputs(self):
+        player_src = (GAME_DIR / "scripts/entities/player.gd").read_text(encoding="utf-8")
+        downed_block = player_src.split("if is_downed:", 1)[1].split("var inp := _read_inputs()", 1)[0]
+        self.assertIn("SeatInput.consume_seat_controls(player_id)", downed_block)
+
+    def test_playtest_note_guards_all_save_suffixes(self):
+        note_src = (GAME_DIR / "scripts/autoload/playtest_note.gd").read_text(encoding="utf-8")
+        self.assertIn("Guard.direct_path(", note_src)
+        for suffix in (".bak", ".tmp", ".ghost", ".ghost.tmp", ".depot", ".depot.tmp"):
+            self.assertIn(suffix, note_src)
+
     def test_shell_scripts_lf_only_and_no_secrets(self):
         for sh in sorted((ROOT / "scripts").glob("*.sh")):
             self.assertNotIn(b"\r\n", sh.read_bytes(), f"CRLF found in {sh.name}")

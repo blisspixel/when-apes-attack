@@ -262,6 +262,15 @@ func _physics_process(delta: float) -> void:
 
 	# Co-Op Downed & Proximity Team Revive state!
 	if is_downed:
+		SeatInput.consume_seat_controls(player_id)
+		_jump_buffer = 0.0
+		_dash_buffer = 0.0
+		_p2_jump_prev = false
+		_p2_dash_prev = false
+		is_jetpacking = false
+		is_dashing = false
+		is_slamming = false
+		_jet_particles.emitting = false
 		velocity.x = lerpf(velocity.x, 0.0, delta * 8.0)
 		velocity.y += BASE_GRAVITY * gravity_scale * delta
 		_move_on_stage()
@@ -434,6 +443,29 @@ func _start_dash(move_x: float) -> void:
 	Juice.spawn_burst(get_parent(), global_position + Vector2(-dir * 26.0, 14.0), Color(0.0, 0.95, 1.0), 12, 220.0, 80.0, 5.0)
 
 
+func _pick_wheelie_parry_dir(origin: Vector2) -> Vector2:
+	var fallback := Vector2(facing, -0.18).normalized()
+	var cone_ref := Vector2(facing, -0.22).normalized()
+	var min_dot := cos(deg_to_rad(40.0))
+	var best_dir := fallback
+	var best_score := -INF
+	for sock in get_tree().get_nodes_in_group("power_sockets"):
+		if not (sock is Node2D) or not is_instance_valid(sock):
+			continue
+		if sock.has_method("is_socket_powered") and bool(sock.call("is_socket_powered")):
+			continue
+		var rel: Vector2 = (sock as Node2D).global_position - origin
+		var dist := rel.length()
+		if dist < 24.0 or dist > 440.0:
+			continue
+		var ndir := rel / dist
+		var d := cone_ref.dot(ndir)
+		if d >= min_dot and d > best_score:
+			best_score = d
+			best_dir = ndir
+	return best_dir
+
+
 func _check_dash_ram() -> void:
 	for body in _dash_area.get_overlapping_bodies():
 		if body.has_method("take_damage") and not _rammed_ids.has(body.get_instance_id()):
@@ -447,6 +479,24 @@ func _check_dash_ram() -> void:
 			Juice.spawn_floating_text(get_parent(), body.global_position + Vector2(0, -35), "WHEELIE RAM!", Color(0.0, 0.95, 1.0), 15)
 			if GameData.has_upgrade("vampiric_spokes"):
 				heal(10)
+	for banana in get_tree().get_nodes_in_group("enemy_bananas"):
+		if not (banana is Node2D) or not is_instance_valid(banana):
+			continue
+		if bool(banana.get("parried")) or not bool(banana.get("allow_graze")) or not banana.has_method("deflect_by_player"):
+			continue
+		var b_pos := (banana as Node2D).global_position
+		if b_pos.distance_to(global_position) <= 34.0:
+			if banana.has_method("set_last_attacker"):
+				banana.set_last_attacker(player_id)
+			var parry_dir := _pick_wheelie_parry_dir(b_pos)
+			if banana.has_method("deflect_with_reward"):
+				banana.deflect_with_reward(parry_dir, "WHEELIE PARRY! +100", 100)
+			else:
+				banana.deflect_by_player(parry_dir)
+			jet_fuel = minf(max_jet_fuel, jet_fuel + 20.0)
+			_dash_cooldown = maxf(0.0, _dash_cooldown - 0.35)
+			_rumble_seat(0.4, 0.55, 0.14)
+			Juice.spawn_burst(get_parent(), b_pos, Color(0.0, 0.96, 1.0), 10, 210.0, 110.0, 4.5)
 
 
 func _on_landed() -> void:
@@ -543,19 +593,53 @@ func _update_aim_and_fire(inp: Dictionary) -> void:
 func _apply_aim_assist(raw_dir: Vector2) -> Vector2:
 	var origin := global_position + Vector2(0, -10)
 	var best_dir := raw_dir
-	var best_dot := cos(deg_to_rad(12.0))
-	for target in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("damageable_props"):
-		if not is_instance_valid(target):
+	var best_score := cos(deg_to_rad(12.0))
+	var banana_min_dot := cos(deg_to_rad(15.0))
+	for banana in get_tree().get_nodes_in_group("enemy_bananas"):
+		if not (banana is Node2D) or not is_instance_valid(banana):
 			continue
-		var rel: Vector2 = target.global_position - origin
+		if bool(banana.get("parried")) or not bool(banana.get("allow_graze")):
+			continue
+		var rel_b: Vector2 = (banana as Node2D).global_position - origin
+		var dist_b := rel_b.length()
+		if dist_b < 24.0 or dist_b > 460.0:
+			continue
+		var ndir_b := rel_b / dist_b
+		var d_b := raw_dir.dot(ndir_b)
+		if d_b >= banana_min_dot and d_b + 0.015 > best_score:
+			best_score = d_b + 0.015
+			best_dir = ndir_b
+	for target in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("damageable_props"):
+		if not (target is Node2D) or not is_instance_valid(target):
+			continue
+		if target.is_in_group("damageable_props"):
+			var pk := str(target.get("prop_kind"))
+			if pk == "sign" or pk == "terminal":
+				continue
+		var rel: Vector2 = (target as Node2D).global_position - origin
 		var dist := rel.length()
 		if dist < 24.0 or dist > 620.0:
 			continue
 		var ndir := rel / dist
 		var d := raw_dir.dot(ndir)
-		if d > best_dot:
-			best_dot = d
+		if d > best_score:
+			best_score = d
 			best_dir = ndir
+	if GameData.active_weapon == "lasergun":
+		for sock in get_tree().get_nodes_in_group("power_sockets"):
+			if not (sock is Node2D) or not is_instance_valid(sock):
+				continue
+			if sock.has_method("is_socket_powered") and bool(sock.call("is_socket_powered")):
+				continue
+			var rel_s: Vector2 = (sock as Node2D).global_position - origin
+			var dist_s := rel_s.length()
+			if dist_s < 24.0 or dist_s > 720.0:
+				continue
+			var ndir_s := rel_s / dist_s
+			var d_s := raw_dir.dot(ndir_s)
+			if d_s > best_score:
+				best_score = d_s
+				best_dir = ndir_s
 	return best_dir
 
 
@@ -731,6 +815,9 @@ func take_damage(amount: int, knock: Vector2 = Vector2.ZERO) -> void:
 					p.set("is_downed", false)
 					p.set("_revive_progress", 0.0)
 					p.set("_invuln_timer", 1.6)
+					p.set("jet_fuel", float(p.get("max_jet_fuel")))
+					p.set("is_slamming", false)
+					p.set("is_dashing", false)
 			GameData.health = GameData.max_health
 			GameData.p2_health = GameData.max_health
 			Juice.spawn_shockwave(get_parent(), global_position, 150.0, Color(1.0, 0.85, 0.1))

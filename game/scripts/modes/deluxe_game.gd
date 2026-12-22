@@ -47,6 +47,7 @@ var _tram_x: float = -180.0
 var _tram_dropped: bool = false
 var _elevator_floor: int = 1
 var _boss_ref: Node = null
+var _cam_look_x: float = 95.0
 
 var _player_script := preload("res://scripts/entities/player.gd")
 var _enemy_script := preload("res://scripts/entities/enemy_monkey.gd")
@@ -266,6 +267,7 @@ func _load_stage(idx: int) -> void:
 	_tram_dropped = false
 	_elevator_floor = 1
 	_cores_remaining = 0
+	_cam_look_x = 95.0
 	locked_gate_blocks = 0
 	_locked_gate_feedback_cd = 0.0
 	_was_touching_locked_gate = false
@@ -488,8 +490,8 @@ func _process(delta: float) -> void:
 		_camera.global_position = Vector2(mid_x, 270.0) + Juice.get_shake_offset()
 	else:
 		_camera.zoom = Vector2.ONE
-		var look_ahead := Vector2(_player.facing * 95.0, 0.0)
-		var target_cam := Vector2(_player.global_position.x, 270.0) + look_ahead
+		_cam_look_x = lerpf(_cam_look_x, _player.facing * 95.0, minf(1.0, delta * 7.5))
+		var target_cam := Vector2(_player.global_position.x, 270.0) + Vector2(_cam_look_x, 0.0)
 		_camera.global_position = target_cam + Juice.get_shake_offset()
 
 	# Update HUD jetpack fuel gauge
@@ -556,6 +558,43 @@ func _draw() -> void:
 		draw_line(mp + Vector2(0, -16), mp + Vector2(0, -6), wcol, 2.0)
 		draw_line(mp + Vector2(0, 6), mp + Vector2(0, 16), wcol, 2.0)
 		draw_circle(mp, 2.2, Color.WHITE)
+	if (
+		GameData.coop_mode
+		and not _paused
+		and not _game_over
+		and not SeatInput.reassign_mode
+		and is_instance_valid(_player)
+		and is_instance_valid(_player2)
+		and _player.is_downed != _player2.is_downed
+	):
+		var rescuer: CharacterBody2D = _player2 if _player.is_downed else _player
+		var downed: CharacterBody2D = _player if _player.is_downed else _player2
+		var to_downed := downed.global_position - rescuer.global_position
+		var dist := to_downed.length()
+		if dist >= 90.0:
+			var dir_n := to_downed / dist
+			var pulse := 0.5 + 0.5 * sin(_conveyor_anim * 8.0)
+			if dist >= 120.0:
+				var seg := 22.0
+				var gap := 14.0
+				var t := 52.0
+				while t < dist - 48.0:
+					var p0 := rescuer.global_position + dir_n * t
+					var p1 := rescuer.global_position + dir_n * minf(t + seg, dist - 48.0)
+					var lcol := Color(0.0, 0.96, 1.0, 0.42 + 0.25 * pulse) if int(t / (seg + gap)) % 2 == 0 else Color(1.0, 0.35, 0.35, 0.52 + 0.25 * pulse)
+					draw_line(p0, p1, lcol, 2.5)
+					t += seg + gap
+			var down_tag := "P1" if downed == _player else "P2"
+			var call_txt := "REVIVE %s >>>" % down_tag if dir_n.x >= 0.0 else "<<< REVIVE %s" % down_tag
+			var stage_w := float(_stage["width"])
+			var anchor := rescuer.global_position + dir_n * 68.0 + Vector2(0.0, -44.0)
+			anchor.x = clampf(anchor.x, 76.0, stage_w - 76.0)
+			anchor.y = clampf(anchor.y, 70.0, 440.0)
+			var box := Rect2(anchor - Vector2(62.0, 14.0), Vector2(124.0, 22.0))
+			var accent := Color(0.25, 1.0, 0.4) if pulse > 0.5 else Color(1.0, 0.33, 0.33)
+			draw_rect(box, Color("#10142be8"))
+			draw_rect(box, accent, false, 2.0)
+			draw_string(ThemeDB.fallback_font, box.position + Vector2(0.0, 16.0), call_txt, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 12, Color("#fff7dc"))
 
 
 func _draw_world() -> void:

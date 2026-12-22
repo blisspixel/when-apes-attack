@@ -9,6 +9,7 @@ var damage: int = 12
 var parried: bool = false
 var grazed: bool = false
 var allow_graze: bool = true
+var owner_player_id: int = -1
 var _spin: float = 0.0
 var _life: float = 3.5
 
@@ -73,7 +74,15 @@ func _draw() -> void:
 	draw_polyline(pts + PackedVector2Array([pts[0]]), Color.BLACK, 2.2)
 
 
+func set_last_attacker(pid: int) -> void:
+	owner_player_id = pid
+
+
 func deflect_by_player(shot_dir: Vector2) -> void:
+	deflect_with_reward(shot_dir, "BANANA PARRY! +75", 75)
+
+
+func deflect_with_reward(shot_dir: Vector2, label: String = "BANANA PARRY! +75", bonus_score: int = 75) -> void:
 	if parried:
 		return
 	parried = true
@@ -87,13 +96,15 @@ func deflect_by_player(shot_dir: Vector2) -> void:
 	AudioEngine.play_synth("banana_parry", 1.15, 1.35, -4.0)
 	Juice.hitstop(0.03, 0.1)
 	Juice.add_shake(0.18)
-	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -18), "BANANA PARRY! +75", Color(0.0, 0.96, 1.0), 15)
-	GameData.add_score(75)
+	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -18), label, Color(0.0, 0.96, 1.0), 15)
+	GameData.add_score(bonus_score)
 
 
 func _on_body_entered(body: Node) -> void:
 	if parried:
 		if body.has_method("take_damage") and body.is_in_group("enemies"):
+			if owner_player_id >= 0 and body.has_method("set_last_attacker"):
+				body.set_last_attacker(owner_player_id)
 			body.take_damage(45.0, velocity.normalized() * 350.0, "banana_parry")
 			_explode(Color(0.0, 0.96, 1.0))
 			return

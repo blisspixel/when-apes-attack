@@ -2,11 +2,18 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.14.0** builds on [v0.13.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.13.0). Calibrate seats and stick dead zones live inside Controls ([#23](https://github.com/blisspixel/when-apes-attack/issues/23)), export offline Markdown playtest notes without touching campaign saves ([#22](https://github.com/blisspixel/when-apes-attack/issues/22)), and verify `960x540` HUD/menu non-overlap layout invariants ([#24](https://github.com/blisspixel/when-apes-attack/issues/24)).
+Version **0.15.0** builds on [v0.14.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.14.0). Expressive **Wheelie Parry** lets riders dash through thrown bananas to spike them back (or bank them into Crown Power Sockets), smart priority **Aim Assist** targets live threats without sticking on background lore signs, Co-Op projects a world-space **Revive Beacon**, and **Canopy Rally** rewards timed **Perfect Boost-Starts**.
 
 [10x Design vision](TEN_X_VISION.md) · [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.15.0
+
+| Wave | Available to play or verify | Next evidence needed |
+| --- | --- | --- |
+| 1 & 2 | **Wheelie Parry & Smart Courier Aim Assist**: Wheelie Dashing into an un-parried enemy banana triggers **WHEELIE PARRY! +100**, records `act_parries`, refunds `+20` jet fuel, trims `-0.35 s` dash cooldown, propagates `owner_player_id` for airborne kill refuels, and auto-banks into overhead **Crown Power Sockets**; `_apply_aim_assist()` prioritizes incoming deflectable bananas ahead of Bombers behind them, skips lore signs/terminals, and guides the `999-Volt Rail` onto unpowered sockets (`verify_flow.gd`). | Playtest whether aggressive Wheelie Parries feel intuitive and rewarding under combat pressure in solo and couch co-op ([#13](https://github.com/blisspixel/when-apes-attack/issues/13), [#11](https://github.com/blisspixel/when-apes-attack/issues/11)). |
+| 3 & 4 | **Co-Op Downed Beacons, Camera Smoothness & Canopy Rally Boost-Starts**: Downed riders clear particle exhaust and buffered inputs, extra lives restore full jetpack fuel and slam/dash state, solo camera look-ahead smoothly interpolates across facing flips, separated co-op riders display a pulsing world-space `REVIVE P1/P2` rescue beacon & lifeline, and **Canopy Rally** awards timed countdown **Perfect Boost-Starts** (with wider Quick-Start timing) plus pause/restart input resets (`verify_flow.gd`). | Verify Co-Op downed rescue legibility and Canopy Rally countdown boost-start feedback with human pairs on desktop hardware ([#11](https://github.com/blisspixel/when-apes-attack/issues/11), [#14](https://github.com/blisspixel/when-apes-attack/issues/14)). |
 
 ## Changes in 0.14.0
 

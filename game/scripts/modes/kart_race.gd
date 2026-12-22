@@ -11,6 +11,8 @@ const Art := preload("res://scripts/modes/kart_art.gd")
 const Course := preload("res://scripts/modes/rally_course.gd")
 const Driver := preload("res://scripts/modes/rally_driver.gd")
 const View := preload("res://scripts/modes/reentry_view.gd")
+const START_BOOST_WINDOW := 0.35
+const QUICK_START_WINDOW := 0.45
 
 var drivers: Array = [0]
 var campaign := false
@@ -28,6 +30,7 @@ var _font := Menu.lettering()
 var _was_coop: bool
 var _jump_down := false
 var _item_down := false
+var _launch_ready: Array[bool] = [false, false]
 
 
 func _ready() -> void:
@@ -71,6 +74,9 @@ func _exit_tree() -> void:
 func _restart() -> void:
 	clock = 0
 	reward = 0
+	_jump_down = false
+	_item_down = false
+	_launch_ready = [false, false]
 	racers.clear()
 	var order := drivers.duplicate()
 	for id in Art.NAMES.size():
@@ -90,6 +96,8 @@ func _leave() -> void:
 
 func _set_state(next: State) -> void:
 	state = next
+	_jump_down = false
+	_item_down = false
 	SeatInput.pause_overlay_active = state in [State.PAUSED, State.FINISHED]
 	SeatInput.clear_all_states()
 	_actions.update_choices(SeatInput.pause_overlay_active, state == State.FINISHED)
@@ -167,12 +175,23 @@ func _physics_process(delta: float) -> void:
 	if state == State.READY:
 		return
 	if state == State.COUNTDOWN:
+		for i in drivers.size():
+			var win := QUICK_START_WINDOW if racers[i].id % 3 == 0 else START_BOOST_WINDOW
+			if inputs[i].jump_just and not _launch_ready[i] and clock >= -win:
+				_launch_ready[i] = true
+				racers[i].notice = "Boost locked!"
+				racers[i].notice_time = 0.6
+				AudioEngine.play_synth("banana", 1.25, 1.35, -6.0)
 		if ceili(-clock) != ceili(-clock - delta):
 			AudioEngine.play_synth("banana")
 		clock += delta
 		if clock >= 0:
 			clock = 0
 			_set_state(State.RACING)
+			for i in drivers.size():
+				if _launch_ready[i]:
+					racers[i].apply_perfect_start()
+					_launch_ready[i] = false
 			AudioEngine.play_synth("unlock")
 		return
 	clock += delta
@@ -266,6 +285,9 @@ func _overlay() -> void:
 			if state == State.COUNTDOWN or clock < 0.7:
 				var count := str(ceili(-clock)) if state == State.COUNTDOWN else "GO!"
 				_hud.draw_circle(Vector2(480, y + 96), 38, Menu.INK)
+				if state == State.COUNTDOWN and clock >= -QUICK_START_WINDOW:
+					_hud.draw_arc(Vector2(480, y + 96), 44, 0, TAU, 28, Menu.GOLD, 3.0)
+					_line("BOOST LOCKED!" if _launch_ready[i] else "HOP NOW FOR BOOST!", y + 150, 14, Menu.GOLD)
 				_line(count, y + 111, 38, Menu.GOLD)
 		return
 	_hud.draw_rect(Rect2(103, 88, 754, 362), dark)

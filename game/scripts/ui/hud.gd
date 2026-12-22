@@ -1017,7 +1017,17 @@ func show_practice_clear() -> void:
 
 func show_gameover() -> void:
 	_gameover_panel.find_child("GameOverArt", true, false).show()
-	_gameover_stats.text = "SCORE: %d   |   HIGH SCORE: %d   |   APES BLASTED: %d" % [GameData.score, GameData.high_score, GameData.total_kills]
+	if GameData.endless_mode:
+		if GameData.endless_overclock_waves > 0:
+			_gameover_stats.text = "WAVE %d (%d× OVERCLOCK)   |   SCORE: %d   |   APES BLASTED: %d" % [
+				GameData.endless_wave, GameData.endless_overclock_waves, GameData.score, GameData.total_kills
+			]
+		else:
+			_gameover_stats.text = "WAVE %d   |   SCORE: %d   |   HIGH SCORE: %d   |   APES BLASTED: %d" % [
+				GameData.endless_wave, GameData.score, GameData.high_score, GameData.total_kills
+			]
+	else:
+		_gameover_stats.text = "SCORE: %d   |   HIGH SCORE: %d   |   APES BLASTED: %d" % [GameData.score, GameData.high_score, GameData.total_kills]
 	_gameover_panel.visible = true
 	var b := _gameover_panel.find_child("GameOverTryBtn", true, false) as Button
 	if b != null:

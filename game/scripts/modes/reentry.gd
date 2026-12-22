@@ -49,6 +49,8 @@ var _notice_color := GOLD
 var _chain := 0
 var _ring_count := 0
 var _splits: Array[float] = []
+var _prev_best_time := 0.0
+var _new_record := false
 
 
 func _ready() -> void:
@@ -183,6 +185,8 @@ func _restart() -> void:
 	_chain = 0
 	_notice_until = 0
 	_splits.clear()
+	_prev_best_time = 0.0
+	_new_record = false
 	_set_state(State.READY)
 
 
@@ -267,6 +271,8 @@ func _cross(gate: Dictionary) -> void:
 		"finish":
 			# Compare complete physics ticks. Summing delta can move a tie
 			# a few ulps either side of the best loaded from disk.
+			_prev_best_time = best_time
+			_new_record = (ghost != null and ghost.is_record()) or (ghost == null and (best_time <= 0.0 or clock < best_time))
 			if ghost and ghost.is_record():
 				saved = ghost.promote()
 				best_time = float(ghost.frames.size()) / Engine.physics_ticks_per_second
@@ -367,11 +373,16 @@ func _result() -> void:
 		return
 	var title := "TIME OUT"
 	if state == State.FINISHED:
-		title = "EXPRESS MAIL" if clock < TARGET else "DELIVERED"
-	_label(480, 180, title, 29, GOLD)
+		var base := "EXPRESS MAIL" if clock < TARGET else "DELIVERED"
+		title = ("NEW RECORD!  " + base) if _new_record else base
+	_label(480, 166, title, 28, GOLD)
 	var best := "Best   %05.2f s" % best_time if best_time else "Target   42 s"
+	if _new_record and _prev_best_time > 0.0:
+		best = "New best (-%.2f s)" % maxf(0.0, _prev_best_time - clock)
 	if not saved:
 		best += "   (session only)"
-	_label(480, 218, "%05.2f s      /      %s" % [clock, best], 22)
-	_label(480, 250, "%d rings      /      %d bumps" % [rings, crashes], 17, ICE)
+	_label(480, 200, "%05.2f s      /      %s" % [clock, best], 21)
+	_label(480, 230, "%d rings      /      %d bumps" % [rings, crashes], 16, ICE)
+	if _splits.size() == 2:
+		_label(480, 258, "600 m: %05.2f s      ·      1,200 m: %05.2f s" % [_splits[0], _splits[1]], 15, Color("#72ffda"))
 	_label(480, 352, "Left / Right     Select with A or Enter", 15)

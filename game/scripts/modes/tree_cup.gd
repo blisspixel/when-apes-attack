@@ -171,6 +171,10 @@ func landing_x() -> float:
 	return ball.x + velocity.x * flight
 
 
+func is_match_point() -> bool:
+	return state in [State.LIVE, State.POINT] and (scores[0] == WIN - 1 or scores[1] == WIN - 1)
+
+
 func sapling_bend(plant: Vector2) -> float:
 	if decorative_trees or state != State.LIVE or velocity.y <= 0.0:
 		return 0.0

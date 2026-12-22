@@ -391,6 +391,8 @@ var high_score: int = 0
 var best_combo: int = 0
 var andrew_mode: bool = false
 var endless_mode: bool = false
+var endless_wave: int = 1
+var endless_overclock_waves: int = 0
 var coop_mode: bool = false
 var discovered_lore: Dictionary = {}
 var practice_mode: bool:
@@ -565,6 +567,8 @@ func reset_run(start_stage: int = 0, is_endless: bool = false, is_coop: bool = f
 		_subseed_counter = 0
 		seed(deterministic_seed ^ (start_stage * 2654435761))
 	endless_mode = is_endless
+	endless_wave = 1
+	endless_overclock_waves = 0
 	coop_mode = is_coop
 	stage_index = clampi(start_stage, 0, STAGES.size() - 1)
 	score = 0

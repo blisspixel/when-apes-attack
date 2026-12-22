@@ -131,6 +131,12 @@ func is_socket_powered() -> bool:
 	return _socket_charge > 0.0
 
 
+func reset_socket() -> void:
+	if prop_kind == "socket":
+		_socket_charge = 0.0
+		queue_redraw()
+
+
 func power_from_banana() -> bool:
 	if prop_kind != "socket" or _socket_charge > 0.0:
 		return false

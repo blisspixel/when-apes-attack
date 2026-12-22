@@ -23,7 +23,7 @@ func _init(file: String) -> void:
 
 func read_best(file: String) -> PackedVector3Array:
 	var empty := PackedVector3Array()
-	if file.is_empty() or not FileAccess.file_exists(file):
+	if file.is_empty() or not Guard.direct_path(file) or not FileAccess.file_exists(file):
 		return empty
 	var parent := file.get_base_dir()
 	var dir := DirAccess.open("." if parent.is_empty() else parent)

@@ -11,7 +11,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week: a gr
 
 ## Play
 
-**[Download the latest release (`v0.15.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds **Wheelie Parry** melee banana deflection (banking into overhead **Crown Power Sockets**), smart priority **Aim Assist**, **Co-Op Downed Rescue Beacons**, smooth solo camera look-ahead, and **Canopy Rally Perfect Boost-Starts**, building on the offline **Playtest Note exporter**, live **Controller & deadzone tester**, and `960x540` HUD layout audit.
+**[Download the latest release (`v0.16.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds structured **Endless Horde waves** with voluntary **2× Overclock** risk contracts, **Match Point** & ballistic lead cues in **The Last Tree Cup**, **Time Trial** finish record deltas & sector split receipts (plus hardened `TrialGhost.read_best()`), **Wheelie Parry**, and live **Pad Diagnostics** & offline **Playtest Notes**.
 
 Windows builds are unsigned and macOS builds use an ad hoc signature without notarization; read the [release verification and launch guide](docs/RELEASE_REHEARSAL.md) before opening a download.
 

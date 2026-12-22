@@ -1,6 +1,6 @@
 # Modes, controls and gallery
 
-Full manual for **When Apes Attack (0.15.0)**. See the [roadmap](ROADMAP.md) and [10x design vision](TEN_X_VISION.md) for active milestones, [game direction](GAME_DESIGN_2026.md) for campaign plans and [playtesting](PLAYTESTING.md) for automated verification.
+Full manual for **When Apes Attack (0.16.0)**. See the [roadmap](ROADMAP.md) and [10x design vision](TEN_X_VISION.md) for active milestones, [game direction](GAME_DESIGN_2026.md) for campaign plans and [playtesting](PLAYTESTING.md) for automated verification.
 
 ## Profile, Continue and Stage Practice
 
@@ -53,7 +53,7 @@ Open **Arcade / Field trials / Loading bay** to compare three variations from [#
 
 ### Tree Cup comparison
 
-Open **Arcade / Field trials / Tree Cup** to alternate **Spring saplings** and **Decorative trees** Solo or Versus with identical serves, speeds and scoring per [#14](https://github.com/blisspixel/when-apes-attack/issues/14). On the spring court, saplings visibly bend and glow as an incoming seed drops into bounce range; on the plain court, planted saplings stay decorative so players can compare whether trees improve tactical shot choice.
+Open **Arcade / Field trials / Tree Cup** to alternate **Spring saplings** and **Decorative trees** Solo or Versus with identical serves, speeds and scoring per [#14](https://github.com/blisspixel/when-apes-attack/issues/14). On the spring court, saplings visibly bend and glow as an incoming seed drops into bounce range; on the plain court, planted saplings stay decorative so players can compare whether trees improve tactical shot choice. During live volleys, subtle directional lead dots trace the next fraction of the seed's arc and **MATCH POINT!** flashes once either side reaches two points.
 
 ### Last Post
 
@@ -94,9 +94,11 @@ In **Arcade**, choose **1P race** or **2P race**. Pick Royal Freight Road to lea
 
 Acceleration is automatic. Hop during the gold countdown ring (**HOP NOW FOR BOOST!**) for a **Perfect Boost-Start** (Quick-Start drivers Frodo and Dot have a wider window), follow close behind another kart for a slipstream, release a drift when the sparks turn blue, or line up a ramp to clear cargo. A battery gives a burst of speed, a coconut targets the next racer ahead and a shield absorbs one hit.
 
+In **Arcade / Endless Horde**, clear each ape wave to open a brief 6-second breather with dropped health and ammo supplies, then choose whether to parry a banana or fire the `999-Volt Rail` into the overhead **Crown Power Socket** to arm a high-pace **2× Overclock** wave (`+100` score per kill and extra banana drops) without touching campaign saves.
+
 ## Time trial and Benchmark
 
-In **Arcade / Time trial**, beat the last post over 1,800 m in under 42 seconds. Chain rings, ride the blue strips and hop cargo. Your fastest complete run is saved locally in a separate ghost file. Press **G** on keyboard or **Y** on an assigned gamepad to toggle the ghost. Crossing 600 m and 1,200 m shows live sector split times and ahead/behind deltas against your personal best when a ghost record is loaded.
+In **Arcade / Time trial**, beat the last post over 1,800 m in under 42 seconds. Chain rings, ride the blue strips and hop cargo. Your fastest complete run is saved locally in a separate ghost file. Press **G** on keyboard or **Y** on an assigned gamepad to toggle the ghost. Crossing 600 m and 1,200 m shows live sector split times and ahead/behind deltas against your personal best when a ghost record is loaded, and the finish card summarizes both sector splits alongside any **NEW RECORD!** time delta.
 
 Choose **Arcade**, move down to **Time trial**, then right to **Benchmark**. After a two-second warmup, Frodo drives the same 1,800 m route each time. The [results screen](screenshots/13-benchmark.png) shows average FPS, the 99th percentile frame time and how many frames took longer than the 60 Hz budget. Select **Run again** to compare runs, or press Esc or B to return to Arcade.
 

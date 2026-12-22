@@ -35,6 +35,7 @@ SCRIPTS = {
     "tenx": "TENX",
     "tools": "TOOLS",
     "flow": "FLOW",
+    "horde": "HORDE",
     "polish": "POLISH",
     "ghost": "GHOST",
     "chase": "CHASE",

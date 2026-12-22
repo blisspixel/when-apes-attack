@@ -204,6 +204,14 @@ func _seed() -> void:
 			var t := i / 15.0
 			var drop := Vector2(-260 * t, 286 * t - 638 * t * (1 - t))
 			_overlay.draw_circle(cup.ORIGIN + drop, 2, Color(WHITE, 0.6))
+	elif cup.state == cup.State.LIVE:
+		var dot_col: Color = GOLD if cup.velocity.x < 0.0 else ICE
+		var horizon_steps: Array[float] = [0.14, 0.28, 0.42]
+		for i in horizon_steps.size():
+			var t: float = horizon_steps[i]
+			var lead: Vector2 = cup.ball + cup.velocity * t + Vector2(0.0, 0.5 * cup.GRAVITY * t * t)
+			if lead.y < cup.GROUND and lead.x > 20.0 and lead.x < 940.0:
+				_overlay.draw_circle(lead, 2.2, Color(dot_col, 0.52 - float(i) * 0.1))
 	for i in cup.trail.size():
 		var fade: float = 1.0 - i / 10.0
 		_overlay.draw_circle(cup.trail[i], 16 * fade, Color(LEAF, 0.25 * fade))
@@ -224,7 +232,11 @@ func _draw_overlay() -> void:
 	_overlay.draw_rect(Rect2(0, 0, 960, 66), NIGHT)
 	var header := "THE LAST TREE CUP   /   PLAIN COURT" if cup.decorative_trees else "THE LAST TREE CUP"
 	_label(480, 29, header, 21, WHITE)
-	_label(480, 54, "RALLY  %02d     /     FIRST TO 3" % cup.rally, 15, LEAF)
+	if cup.is_match_point():
+		var mp_col: Color = PINK if (not GameData.controls.reduced and sin(_now * 8.0) > 0.0) else GOLD
+		_label(480, 54, "RALLY  %02d     /     MATCH POINT!" % cup.rally, 15, mp_col)
+	else:
+		_label(480, 54, "RALLY  %02d     /     FIRST TO 3" % cup.rally, 15, LEAF)
 	for seat in 2:
 		var color := GOLD if seat == 0 else ICE
 		var x := 144 if seat == 0 else 816

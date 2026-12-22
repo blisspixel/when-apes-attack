@@ -82,6 +82,10 @@ static func build_markdown() -> String:
 		"## Latest Act Scorecard",
 		"- **Stage:** `%s — %s`" % [str(st.get("code", "ACT 1")), str(st.get("name", "Stage"))],
 		"- **Act elapsed:** `%.1f s`" % elapsed,
+	]
+	if gd != null and bool(gd.get("endless_mode")):
+		lines.append("- **Endless Horde Wave:** `Wave %d` (%d Overclock wave(s))" % [int(gd.get("endless_wave")), int(gd.get("endless_overclock_waves"))])
+	lines.append_array([
 		"- **Banana Parries:** `%d`" % parries,
 		"- **Close Calls:** `%d`" % close_calls,
 		"- **Crown Power Sockets:** `%d`" % sockets,
@@ -93,7 +97,7 @@ static func build_markdown() -> String:
 		"- [ ] First miss or stuck moment (if any):",
 		"- [ ] Controls / legibility / sound note (and would you replay?):",
 		"",
-	]
+	])
 	return "\n".join(lines)
 
 

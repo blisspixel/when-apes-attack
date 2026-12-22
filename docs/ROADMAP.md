@@ -2,11 +2,18 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.15.0** builds on [v0.14.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.14.0). Expressive **Wheelie Parry** lets riders dash through thrown bananas to spike them back (or bank them into Crown Power Sockets), smart priority **Aim Assist** targets live threats without sticking on background lore signs, Co-Op projects a world-space **Revive Beacon**, and **Canopy Rally** rewards timed **Perfect Boost-Starts**.
+Version **0.16.0** builds on [v0.15.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.15.0). **Endless Horde** gains structured wave breathers, supply drops, and voluntary **2× Overclock** risk contracts via the overhead Crown Power Socket; **The Last Tree Cup** highlights **Match Point** and forward arc dots; and **Time Trial** adds personal-best record deltas, finish-card split times, and `SaveGuard.direct_path()` hardening in `TrialGhost.read_best()`.
 
 [10x Design vision](TEN_X_VISION.md) · [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.16.0
+
+| Wave | Available to play or verify | Next evidence needed |
+| --- | --- | --- |
+| 1 & 2 | **Endless Horde Overclock Waves**: Clearing each Horde wave opens a 6 s breather that drops health/ammo supplies and resets the overhead Crown Socket; banking a parry or `999-Volt Rail` into the socket arms a **2× Overclock** next wave (`+100` bonus per kill, conveyor surge, extra banana drops, higher enemy cap/pace) without altering campaign saves (`verify_horde.gd`, `hud.gd`, `playtest_note.gd`). | Playtest whether players voluntarily pull Overclock switches between Horde waves to push high scores ([#14](https://github.com/blisspixel/when-apes-attack/issues/14), [#10](https://github.com/blisspixel/when-apes-attack/issues/10)). |
+| 3 & 4 | **Tree Cup Match Point, Time Trial Split Receipts & Ghost Hardening**: `TreeCup.is_match_point()` surfaces pulsing Match Point alerts and live 3-dot ballistic lead cues; `Reentry` Time Trial reports `NEW RECORD!` time deltas alongside `600 m` / `1,200 m` sector splits on the finish card; and `TrialGhost.read_best()` enforces `SaveGuard.direct_path()` (`verify_horde.gd`, `test_invariants.py`). | Compare voluntary couch Cup & Time Trial retries with desktop players ([#14](https://github.com/blisspixel/when-apes-attack/issues/14)). |
 
 ## Changes in 0.15.0
 

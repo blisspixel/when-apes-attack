@@ -158,6 +158,20 @@ class RepoInvariantTests(unittest.TestCase):
         for suffix in (".bak", ".tmp", ".ghost", ".ghost.tmp", ".depot", ".depot.tmp"):
             self.assertIn(suffix, note_src)
 
+    def test_trial_ghost_read_and_write_use_direct_path(self):
+        ghost_src = (GAME_DIR / "scripts/modes/trial_ghost.gd").read_text(encoding="utf-8")
+        read_block = ghost_src.split("func read_best(", 1)[1].split("func _validate(", 1)[0]
+        promote_block = ghost_src.split("func promote(", 1)[1].split("func sample(", 1)[0]
+        self.assertIn("Guard.direct_path(", read_block)
+        self.assertIn("Guard.direct_path(", promote_block)
+
+    def test_endless_horde_isolated_from_campaign_saves(self):
+        gd_src = (GAME_DIR / "scripts/autoload/game_data.gd").read_text(encoding="utf-8")
+        reset_block = gd_src.split("func reset_run(", 1)[1].split("func discover_lore(", 1)[0]
+        self.assertIn("endless_wave = 1", reset_block)
+        self.assertIn("endless_overclock_waves = 0", reset_block)
+        self.assertIn("if endless_mode or practice_mode:", gd_src)
+
     def test_shell_scripts_lf_only_and_no_secrets(self):
         for sh in sorted((ROOT / "scripts").glob("*.sh")):
             self.assertNotIn(b"\r\n", sh.read_bytes(), f"CRLF found in {sh.name}")

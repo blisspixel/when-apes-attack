@@ -48,6 +48,12 @@ var _tram_dropped: bool = false
 var _elevator_floor: int = 1
 var _boss_ref: Node = null
 var _cam_look_x: float = 95.0
+var endless_wave: int = 1
+var endless_wave_kills: int = 0
+var endless_wave_goal: int = 10
+var endless_breather: float = 0.0
+var endless_overclock: bool = false
+var endless_overclock_armed: bool = false
 
 var _player_script := preload("res://scripts/entities/player.gd")
 var _enemy_script := preload("res://scripts/entities/enemy_monkey.gd")
@@ -268,6 +274,15 @@ func _load_stage(idx: int) -> void:
 	_elevator_floor = 1
 	_cores_remaining = 0
 	_cam_look_x = 95.0
+	endless_wave = 1
+	endless_wave_kills = 0
+	endless_wave_goal = 10
+	endless_breather = 0.0
+	endless_overclock = false
+	endless_overclock_armed = false
+	if GameData.endless_mode:
+		GameData.endless_wave = 1
+		GameData.endless_overclock_waves = 0
 	locked_gate_blocks = 0
 	_locked_gate_feedback_cd = 0.0
 	_was_touching_locked_gate = false
@@ -509,14 +524,20 @@ func _process(delta: float) -> void:
 					if absf(p_node.global_position.y - r.position.y) < 55.0:
 						p_node.conveyor_push = float(c["speed"]) * belt_mult
 
-	# Enemy spawning (scaled up in 2P Co-Op!)
-	if not _stage_cleared and not _stage["is_boss"]:
+	# Enemy spawning (scaled up in 2P Co-Op and Endless Overclock waves!)
+	if GameData.endless_mode and endless_breather > 0.0:
+		endless_breather = maxf(0.0, endless_breather - delta)
+		_update_objective_text()
+		if endless_breather <= 0.0:
+			_start_next_endless_wave()
+	if not _stage_cleared and not _stage["is_boss"] and (not GameData.endless_mode or endless_breather <= 0.0):
 		_spawn_timer -= delta
 		var active_enemies := get_tree().get_nodes_in_group("enemies").size()
-		var max_e := int(_stage["max_enemies"]) + (2 if GameData.endless_mode else 0) + (2 if GameData.coop_mode else 0)
+		var wave_extra := (mini(4, int((endless_wave - 1) / 2)) + (2 if endless_overclock else 0)) if GameData.endless_mode else 0
+		var max_e := int(_stage["max_enemies"]) + (2 if GameData.endless_mode else 0) + (2 if GameData.coop_mode else 0) + wave_extra
 		if _spawn_timer <= 0.0 and active_enemies < max_e:
 			_spawn_enemy()
-			_spawn_timer = maxf(0.5, float(_stage["spawn_rate"]) * (0.85 if GameData.endless_mode else 1.0) * (0.82 if GameData.coop_mode else 1.0))
+			_spawn_timer = maxf(0.45, float(_stage["spawn_rate"]) * (0.85 if GameData.endless_mode else 1.0) * (0.78 if (GameData.endless_mode and endless_overclock) else 1.0) * (0.82 if GameData.coop_mode else 1.0))
 
 	# Check reaching stage Exit Gate / BOSS Door (visible both locked and unlocked!)
 	_locked_gate_feedback_cd = maxf(0.0, _locked_gate_feedback_cd - delta)
@@ -896,7 +917,66 @@ func _spawn_boss() -> void:
 	add_child(boss)
 
 
+func _start_next_endless_wave() -> void:
+	endless_wave += 1
+	GameData.endless_wave = endless_wave
+	endless_wave_kills = 0
+	endless_wave_goal = mini(30, 7 + endless_wave * 3)
+	endless_overclock = endless_overclock_armed
+	endless_overclock_armed = false
+	var announce_pos := _player.global_position + Vector2(0, -70) if is_instance_valid(_player) else Vector2(480.0, 260.0)
+	if endless_overclock:
+		GameData.endless_overclock_waves += 1
+		_socket_surge_timer = maxf(_socket_surge_timer, 12.0)
+		AudioEngine.play_synth("unlock", 1.0, 1.15, -2.0)
+		Juice.spawn_floating_text(self, announce_pos, "WAVE %d — 2× OVERCLOCK!" % endless_wave, Color(1.0, 0.45, 0.2), 20)
+	else:
+		AudioEngine.play_synth("banana", 0.95, 1.08, -4.0)
+		Juice.spawn_floating_text(self, announce_pos, "WAVE %d START!" % endless_wave, Color(0.25, 1.0, 0.35), 18)
+	_update_objective_text()
+
+
+func _finish_endless_wave() -> void:
+	endless_breather = 6.0
+	var bonus := 300 if endless_overclock else 150
+	GameData.add_score(bonus)
+	AudioEngine.play_synth("unlock", 0.95, 1.05, -2.0)
+	var announce_pos := _player.global_position + Vector2(0, -72) if is_instance_valid(_player) else Vector2(480.0, 260.0)
+	Juice.spawn_floating_text(self, announce_pos, "WAVE %d CLEARED! SOCKET = 2× RISK!" % endless_wave, Color(0.0, 0.96, 1.0), 18)
+	var stage_w := float(_stage["width"])
+	var gx := float(_stage["ground_y"])
+	var drop_cx := stage_w * 0.5
+	for kind_off in [["health", -42.0], ["ammo", 42.0]]:
+		var p := Area2D.new()
+		p.set_script(_pickup_script)
+		p.global_position = Vector2(drop_cx + float(kind_off[1]), gx - 56.0)
+		p.set("kind", str(kind_off[0]))
+		p.set("velocity", Vector2(float(kind_off[1]) * 1.4, -200.0))
+		p.set("ground_y", gx)
+		call_deferred("add_child", p)
+	if endless_overclock:
+		for bx in [-84.0, 84.0]:
+			var bp := Area2D.new()
+			bp.set_script(_pickup_script)
+			bp.global_position = Vector2(drop_cx + bx, gx - 56.0)
+			bp.set("kind", "banana")
+			bp.set("velocity", Vector2(bx * 1.2, -210.0))
+			bp.set("ground_y", gx)
+			call_deferred("add_child", bp)
+	for sock in get_tree().get_nodes_in_group("power_sockets"):
+		if is_instance_valid(sock) and sock.has_method("reset_socket"):
+			sock.call("reset_socket")
+	_update_objective_text()
+
+
 func _on_enemy_killed(_pos: Vector2, _kind: String) -> void:
+	if GameData.endless_mode:
+		if endless_overclock:
+			GameData.add_score(100)
+		endless_wave_kills += 1
+		if endless_wave_kills >= endless_wave_goal and endless_breather <= 0.0:
+			_finish_endless_wave()
+			return
 	_check_stage_objective()
 
 
@@ -938,6 +1018,10 @@ func _on_socket_powered(pos: Vector2) -> void:
 	if not _stage["is_boss"] and not GameData.endless_mode and not _stage_cleared:
 		GameData.stage_kills = mini(int(_stage["kills_goal"]), GameData.stage_kills + 2)
 		_check_stage_objective()
+	if GameData.endless_mode:
+		endless_overclock_armed = true
+		Juice.spawn_floating_text(self, pos + Vector2(0, -76), "2× OVERCLOCK ARMED!", Color(1.0, 0.45, 0.2), 18)
+		_update_objective_text()
 	if not _conveyors.is_empty():
 		_socket_surge_timer = 6.0
 
@@ -988,7 +1072,15 @@ func _check_stage_objective() -> void:
 
 func _update_objective_text() -> void:
 	if GameData.endless_mode:
-		_hud.set_objective("ENDLESS HORDE · KILLS: %d" % GameData.total_kills, false)
+		if endless_breather > 0.0:
+			if endless_overclock_armed:
+				_hud.set_objective("2× OVERCLOCK ARMED! WAVE %d IN %ds" % [endless_wave + 1, ceili(endless_breather)], false)
+			else:
+				_hud.set_objective("WAVE %d CLEAR · %ds · SOCKET = 2× RISK!" % [endless_wave, ceili(endless_breather)], false)
+		elif endless_overclock:
+			_hud.set_objective("HORDE WAVE %d [2× OVERCLOCK] · %d/%d" % [endless_wave, endless_wave_kills, endless_wave_goal], false)
+		else:
+			_hud.set_objective("HORDE WAVE %d · APES %d/%d" % [endless_wave, endless_wave_kills, endless_wave_goal], false)
 	elif _stage["is_boss"]:
 		_hud.set_objective("FINAL ACT · DEFEAT KING BANANALATOR!", false)
 	elif _mid_boss_alive:

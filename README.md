@@ -11,7 +11,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week: a gr
 
 ## Play
 
-**[Download the latest release (`v0.13.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds campaign **Crown Power Sockets** (charge from deflected bananas or the 999-Volt Rail to refuel jetpacks, drop bananas, and surge factory belts), the **Scrap Shop Act Scorecard** (`S`/`A`/`B`/`C` rank), tactile wheelchair wheelie arc + low-fuel sputter & brake chirp foley, plus the `0.12.0` boss telegraphs, Team Heal sharing, and seat-ownership guards.
+**[Download the latest release (`v0.14.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds an **opt-in local Playtest Note exporter**, an interactive **Controller & deadzone tester** inside Controls, automated `960x540` HUD/menu layout non-overlap verification (eliminating Boss/Combo banner overlap), plus Campaign **Crown Power Sockets**, the **Scrap Shop Act Scorecard** (`S`/`A`/`B`/`C` rank), and tactile chair foley.
 
 Windows builds are unsigned and macOS builds use an ad hoc signature without notarization; read the [release verification and launch guide](docs/RELEASE_REHEARSAL.md) before opening a download.
 

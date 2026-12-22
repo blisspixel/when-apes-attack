@@ -310,8 +310,8 @@ func _build_hud() -> void:
 	_go_arrow.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_go_arrow.offset_left = -430
 	_go_arrow.offset_right = -18
-	_go_arrow.offset_top = 52
-	_go_arrow.offset_bottom = 92
+	_go_arrow.offset_top = 62
+	_go_arrow.offset_bottom = 102
 	_go_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_go_arrow.visible = false
 	add_child(_go_arrow)
@@ -320,8 +320,8 @@ func _build_hud() -> void:
 func _build_boss_bar() -> void:
 	_boss_panel = PanelContainer.new()
 	_boss_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_boss_panel.offset_left = 180
-	_boss_panel.offset_right = -180
+	_boss_panel.offset_left = 184
+	_boss_panel.offset_right = -268
 	_boss_panel.offset_top = 10
 	_boss_panel.offset_bottom = 58
 	_boss_panel.visible = false
@@ -722,14 +722,10 @@ func show_stage_intro(stage: Dictionary) -> void:
 
 
 static func compute_act_rank(elapsed: float, parries: int, close_calls: int, sockets: int, assists: int) -> String:
-	var time_pts := 4 if (elapsed > 0.0 and elapsed <= 75.0) else (2 if elapsed <= 120.0 else 0)
-	var pts := parries * 2 + close_calls * 2 + sockets * 4 + assists * 3 + time_pts
-	if pts >= 9:
-		return "S"
-	if pts >= 5:
-		return "A"
-	if pts >= 2:
-		return "B"
+	var ml := Engine.get_main_loop() as SceneTree
+	var gd: Node = ml.root.get_node_or_null("GameData") if ml != null else null
+	if gd != null and gd.has_method("compute_act_rank"):
+		return str(gd.call("compute_act_rank", elapsed, parries, close_calls, sockets, assists))
 	return "C"
 
 

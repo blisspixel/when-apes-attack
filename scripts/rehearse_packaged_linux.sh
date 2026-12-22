@@ -159,7 +159,7 @@ cp "$SCRIPT_DIR/packaged-linux-launcher.sh" "$STAGE_DIR/play-linux.sh"
 chmod +x "$STAGE_DIR/play-linux.sh"
 
 cat > "$STAGE_DIR/README-PACKAGED.txt" <<'EOF'
-When Apes Attack 0.13.0 | Linux x86_64
+When Apes Attack 0.14.0 | Linux x86_64
 ===========================================================================
 
 How to run:

@@ -539,6 +539,18 @@ func end_practice() -> void:
 	_before_practice.clear()
 
 
+func compute_act_rank(elapsed: float, parries: int, close_calls: int, sockets: int, assists: int) -> String:
+	var time_pts := 4 if (elapsed > 0.0 and elapsed <= 75.0) else (2 if elapsed <= 120.0 else 0)
+	var pts := parries * 2 + close_calls * 2 + sockets * 4 + assists * 3 + time_pts
+	if pts >= 9:
+		return "S"
+	if pts >= 5:
+		return "A"
+	if pts >= 2:
+		return "B"
+	return "C"
+
+
 func reset_act_metrics() -> void:
 	act_elapsed = 0.0
 	act_parries = 0

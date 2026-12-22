@@ -2,11 +2,18 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.13.0** builds on [v0.12.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.12.0). Charge campaign Crown Power Sockets mid-fight, earn an `S`–`C` courier scorecard in the Scrap Shop, and feel low-fuel sputters, brake chirps, and wheelie cooldown arcs on the chair. See [10x Design Vision](TEN_X_VISION.md) for the broader elevation plan.
+Version **0.14.0** builds on [v0.13.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.13.0). Calibrate seats and stick dead zones live inside Controls ([#23](https://github.com/blisspixel/when-apes-attack/issues/23)), export offline Markdown playtest notes without touching campaign saves ([#22](https://github.com/blisspixel/when-apes-attack/issues/22)), and verify `960x540` HUD/menu non-overlap layout invariants ([#24](https://github.com/blisspixel/when-apes-attack/issues/24)).
 
 [10x Design vision](TEN_X_VISION.md) · [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.14.0
+
+| Wave | Available to play or verify | Next evidence needed |
+| --- | --- | --- |
+| 1 & 2 | **Offline Playtest Note exporter & live Pad Diagnostics**: `PlaytestNote` (`playtest_note.gd`) writes a privacy-safe session Markdown summary (`user://playtest_notes/...`, `SaveGuard`-checked against traversal and campaign saves); `PadDiagnostics` (`pad_diagnostics.gd`) visualizes P1/P2 seat ownership, `MOVE_ZONES`/`AIM_ZONES` stick plots, trigger thresholds (`0.35`), and unassigned pads live inside **Controls / Controller & deadzone tester**. | Exercise the live tester with physical controllers across Windows, macOS, and Linux ([#11](https://github.com/blisspixel/when-apes-attack/issues/11), [#23](https://github.com/blisspixel/when-apes-attack/issues/23)) and collect uncoached playtest receipts ([#22](https://github.com/blisspixel/when-apes-attack/issues/22)). |
+| 3 & 4 | **HUD & Menu Layout Audit (`HudLayoutAudit`)**: Eliminates the top-right `BossPanel` vs `ComboBadge` overlap (`offset_left=184, offset_right=-268`) and `ComboBadge` vs `GoRightBanner` edge touch, verifying `960x540` bounds and disjoint geometry across solo/co-op HUD states, Controls, Pad Diagnostics, Settings, and Scrap Shop (`verify_tools.gd`). | Extend automated UI checks across compact desktop window overrides and updated gallery captures ([#24](https://github.com/blisspixel/when-apes-attack/issues/24), [#16](https://github.com/blisspixel/when-apes-attack/issues/16)). |
 
 ## Changes in 0.13.0
 

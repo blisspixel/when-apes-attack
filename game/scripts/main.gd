@@ -6,6 +6,8 @@ const Preview := preload("res://scripts/ui/rally_preview.gd")
 const Rally := preload("res://scripts/modes/kart_race.gd")
 const Deluxe := preload("res://scripts/modes/deluxe_game.gd")
 const Museum := preload("res://scripts/modes/classic_museum.gd")
+const PadDiagnostics := preload("res://scripts/ui/pad_diagnostics.gd")
+const PlaytestNote := preload("res://scripts/autoload/playtest_note.gd")
 const COVER := preload("res://assets/arcade/cover.png")
 const ORIGINAL := preload("res://assets/bg/title.png")
 
@@ -901,11 +903,12 @@ func _change_setting(key: String, step := 1) -> void:
 
 func _open_controls(focus := 0) -> void:
 	var box := _page("Controls", 786)
+	box.add_theme_constant_override("separation", 3)
 	var choices := []
 	var scheme := GameData.controls
 	for i in 3:
 		var name_text: String = ["Player 1 keys", "Player 2 keys", "Controller buttons"][i]
-		var button := Menu.option(box, "Layout%d" % i, name_text, _editor.open.bind(self, i))
+		var button := Menu.option(box, "Layout%d" % i, name_text, _editor.open.bind(self, i), 16)
 		var brief := scheme.pad(2) + "   Jump     " + scheme.pad(3) + "   Wheelie"
 		if i < 2:
 			brief = (
@@ -914,10 +917,20 @@ func _open_controls(focus := 0) -> void:
 			)
 		Menu.detail(button, brief)
 		choices.append(button)
-	var motion := Menu.option(box, "MotionBtn", "Reduced motion", _motion)
+	var motion := Menu.option(box, "MotionBtn", "Reduced motion", _motion, 16)
 	Menu.detail(motion, "On" if scheme.reduced else "Off")
 	choices.append(motion)
-	Menu.label(box, "Fixed shortcuts", 18, Menu.GOLD)
+	var pad_diag := Menu.option(
+		box, "PadDiagBtn", "Controller & deadzone tester", _open_pad_diagnostics, 16
+	)
+	Menu.detail(pad_diag, ["Small", "Standard", "Large"][clampi(GameData.stick_profile, 0, 2)])
+	choices.append(pad_diag)
+	var note_btn := Menu.option(
+		box, "PlaytestNoteBtn", "Export local playtest note", _export_playtest_note, 16
+	)
+	Menu.detail(note_btn, "Offline Markdown")
+	choices.append(note_btn)
+	Menu.label(box, "Fixed shortcuts", 16, Menu.GOLD)
 	for line in [
 		"Keys    /    W jumps. Esc pauses. Aim with the mouse or fire in a direction.",
 		"Pad    /    Move with the left stick. Aim with the right. RT fires and LT dashes.",
@@ -925,9 +938,37 @@ func _open_controls(focus := 0) -> void:
 		"Rally    /    Jump to start. Brake into turns to drift. Wheelie uses an item.",
 		"Original    /    A and D move. Space jumps. Arrows fire. P pauses. Esc exits.",
 	]:
-		Menu.label(box, line, 15)
-	choices.append(Menu.option(box, "ControlsBackBtn", "Back", _close_sub_panel))
-	Menu.column(choices, choices[focus])
+		Menu.label(box, line, 13)
+	choices.append(Menu.option(box, "ControlsBackBtn", "Back", _close_sub_panel, 16))
+	Menu.column(choices, choices[clampi(focus, 0, choices.size() - 1)])
+
+
+func _open_pad_diagnostics() -> void:
+	var box := _page("Controller & deadzone tester", 786)
+	box.add_theme_constant_override("separation", 6)
+	_back_action = _open_controls.bind(4)
+	var diag := PadDiagnostics.new()
+	diag.name = "PadDiagnosticsView"
+	box.add_child(diag)
+	var zone_btn := Menu.option(box, "PadDiagZoneBtn", "Cycle dead zone", _cycle_pad_diag_deadzone, 16)
+	Menu.detail(zone_btn, _setting_text("stick_profile"))
+	var back_btn := Menu.option(box, "PadDiagBackBtn", "Back", _open_controls.bind(4), 16)
+	Menu.column([zone_btn, back_btn], zone_btn)
+
+
+func _cycle_pad_diag_deadzone() -> void:
+	GameData.stick_profile = posmod(GameData.stick_profile + 1, 3)
+	GameData.save_settings()
+	var btn := _sub_panel.find_child("PadDiagZoneBtn", true, false)
+	if btn:
+		btn.get_node("Detail").text = _setting_text("stick_profile")
+
+
+func _export_playtest_note() -> void:
+	var res := PlaytestNote.export_to_path(PlaytestNote.default_export_path())
+	var btn := _sub_panel.find_child("PlaytestNoteBtn", true, false)
+	if btn:
+		btn.get_node("Detail").text = "Saved session note" if bool(res.get("ok", false)) else "Export blocked"
 
 
 func _motion() -> void:

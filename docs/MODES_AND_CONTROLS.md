@@ -1,6 +1,6 @@
 # Modes, controls and gallery
 
-Full manual for **When Apes Attack (0.13.0)**. See the [roadmap](ROADMAP.md) and [10x design vision](TEN_X_VISION.md) for active milestones, [game direction](GAME_DESIGN_2026.md) for campaign plans and [playtesting](PLAYTESTING.md) for automated verification.
+Full manual for **When Apes Attack (0.14.0)**. See the [roadmap](ROADMAP.md) and [10x design vision](TEN_X_VISION.md) for active milestones, [game direction](GAME_DESIGN_2026.md) for campaign plans and [playtesting](PLAYTESTING.md) for automated verification.
 
 ## Profile, Continue and Stage Practice
 
@@ -8,7 +8,7 @@ A fresh profile highlights **Campaign**. **Continue** appears first from Act 2 o
 
 **Upgrading from 0.5.0?** Existing campaign checkpoints still work. Use **Stage Practice** to jump into any of the six acts, retry it or choose another without replacing Continue.
 
-Move through menus with the arrows, D-pad or mouse. Choose with Enter, A or a click. Esc or B goes back. In **Arcade**, move up or down to choose a game and left or right to choose how to play. **Controls** lets you change the modern layouts. **Camp Credits** shows the crew and the original controls.
+Move through menus with the arrows, D-pad or mouse. Choose with Enter, A or a click. Esc or B goes back. In **Arcade**, move up or down to choose a game and left or right to choose how to play. **Controls** lets you change the modern layouts, test seats and dead zones live in **Controller & deadzone tester**, or save an opt-in offline Markdown session note (**Export local playtest note**). **Camp Credits** shows the crew and the original controls.
 
 ## Campaign boss counters
 

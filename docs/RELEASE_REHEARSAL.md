@@ -4,13 +4,14 @@ The [Linux](https://github.com/blisspixel/when-apes-attack/issues/7), [Windows a
 
 ## Download and play a candidate
 
-In GitHub Actions, choose a successful **CI** run for the intended commit and download **desktop-candidates**. Extract the outer artifact to get three archives and `SHA256SUMS`. Verify your archive before opening it. Stop if a checksum differs or if you cannot establish where the file came from.
+In GitHub Actions, choose a successful **CI** run for the intended commit and download **desktop-candidates**. Extract the outer artifact to get four archives and `SHA256SUMS`. Verify your archive before opening it. Stop if a checksum differs or if you cannot establish where the file came from.
 
 | System and preset | Archive | Start after extracting the complete archive |
 | --- | --- | --- |
 | Windows x86_64, `Windows Desktop` | `when-apes-attack-windows-x86_64.zip` | Run `play-windows.bat` in the extracted folder. Keep the EXE and PCK together. |
 | Intel or Apple silicon, `macOS` | `when-apes-attack-macos-universal.zip` | Open `When Apes Attack.app`. The terminal launcher is `play-macos.command`. |
 | Linux x86_64, `Linux Desktop` | `when-apes-attack-linux-x86_64.tar.gz` | Run `./play-linux.sh` in the extracted folder. |
+| Linux ARM64, `Linux ARM64 Desktop` | `when-apes-attack-linux-arm64.tar.gz` | Run `./play-linux.sh` in the extracted folder. |
 
 **Windows PowerShell** checks the ZIP against the matching entry in the manifest.
 
@@ -21,7 +22,7 @@ if ((Get-Content SHA256SUMS) -notcontains "$hash  $zip") { throw 'Checksum misma
 Expand-Archive $zip -DestinationPath .
 ```
 
-**macOS** uses `shasum -a 256 -c SHA256SUMS` followed by `ditto -x -k when-apes-attack-macos-universal.zip .` after all checks pass. **Linux** uses `sha256sum -c SHA256SUMS` followed by `tar -xzf when-apes-attack-linux-x86_64.tar.gz` after all checks pass.
+**macOS** uses `shasum -a 256 -c SHA256SUMS` followed by `ditto -x -k when-apes-attack-macos-universal.zip .` after all checks pass. **Linux** uses `sha256sum -c SHA256SUMS` followed by `tar -xzf` with the name of your archive after all checks pass.
 
 Windows builds are unsigned and [SmartScreen may warn](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). macOS builds have an ad hoc signature without Developer ID or notarization. [Gatekeeper can block downloaded apps](https://support.apple.com/en-us/102445). Leave system protections enabled. A checksum confirms the archive matches its manifest and cannot establish the publisher's identity.
 
@@ -41,11 +42,11 @@ The script verifies the editor and template archives against pinned [Godot 4.8 S
 
 The launchers check for missing data before a native dialog can block a headless run. Removing the PCK must produce exit code 2, the pack name and instructions to re-extract. After restoring the PCK the script runs the smoke test, chapter, reopen, co-op, delivery, Cup and road verifiers (the existing `reentry` command covers the trial and the split-screen race). Only chapter and reopen share a save. The output directory contains the ZIP, `SHA256SUMS`, logs, chapter replay and JSON receipts. Check `rehearsal_receipt.json` for the final result.
 
-The `native-desktop` jobs run on `windows-latest` and `macos-15` for tags, manual dispatch, and changes to `game/`, `scripts/` or the CI workflow on main and pull requests targeting main. The Linux jobs also run on unrelated changes. Each platform keeps its own `packaged-<platform>-rehearsal` artifact. The final job checks all three manifests and the combined manifest before uploading `desktop-candidates` to Actions.
+The `native-desktop` jobs run on `windows-latest` and `macos-15` for tags, manual dispatch, and changes to `game/`, `scripts/` or the CI workflow on main and pull requests targeting main. The Linux jobs also run on unrelated changes. Each platform keeps its own `packaged-<platform>-rehearsal` artifact. The final job checks all four manifests and the combined manifest before uploading `desktop-candidates` to Actions.
 
 ## Source toolchain on main
 
-[Godot 4.8 stable](https://github.com/godotengine/godot/releases/tag/4.8-stable) and matching templates build the 0.11.0 candidates. The separate loopback lab under `scripts/` stays out of all three exports. The v0.6.0 downloads have their own embedded runtime. The [migration guide](https://docs.godotengine.org/en/4.8/tutorials/migrating/upgrading_to_godot_4.8.html) covers the new built-in fullscreen binding. This project disables it so the existing handler owns both F11 and Alt+Enter and updates the label. Check one state change per press with Settings open, in a race and after a pause. Test the export as well as the editor on each OS.
+[Godot 4.8 stable](https://github.com/godotengine/godot/releases/tag/4.8-stable) and matching templates build the 0.11.0 candidates. The separate loopback lab under `scripts/` stays out of all exports. The v0.6.0 downloads have their own embedded runtime. The [migration guide](https://docs.godotengine.org/en/4.8/tutorials/migrating/upgrading_to_godot_4.8.html) covers the new built-in fullscreen binding. This project disables it so the existing handler owns both F11 and Alt+Enter and updates the label. Check one state change per press with Settings open, in a race and after a pause. Test the export as well as the editor on each OS.
 
 The macOS editor download follows the host CPU. Both editor digests are pinned and the exported app still needs both architectures. Linux verifies the extracted editor and release template on a warm cache too. The official Linux binaries reference GLIBC_2.34. On older distributions the launcher gives a compatibility message. Do not replace the system C library to run a game.
 
@@ -98,14 +99,14 @@ Each desktop job also runs `--verify-delivery`, `--verify-cup` and `--verify-ree
 
 ## Local Linux reproduction
 
-On Linux or WSL2 (`x86_64`):
+On Linux or WSL2. The script packages for the machine it runs on, `x86_64` or `arm64`:
 
 ```bash
 bash scripts/rehearse_packaged_linux.sh --out-dir /tmp/packaged-rehearsal
 ```
 
 Choose a fresh directory. Without `--out-dir`, the script creates one and prints its name. The example writes these files under `/tmp/packaged-rehearsal/`.
-- `when-apes-attack-linux-x86_64.tar.gz`
+- `when-apes-attack-linux-x86_64.tar.gz` or `when-apes-attack-linux-arm64.tar.gz`
 - `SHA256SUMS`
 - `rehearsal_receipt.json`
 - `rehearsal_receipt.md`

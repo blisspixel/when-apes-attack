@@ -1,6 +1,6 @@
 # Modes, controls and gallery
 
-Full manual for **When Apes Attack (0.16.0)**. See the [roadmap](ROADMAP.md) and [10x design vision](TEN_X_VISION.md) for active milestones, [game direction](GAME_DESIGN_2026.md) for campaign plans and [playtesting](PLAYTESTING.md) for automated verification.
+Full manual for **When Apes Attack (0.16.1)**. See the [roadmap](ROADMAP.md) and [10x design vision](TEN_X_VISION.md) for active milestones, [game direction](GAME_DESIGN_2026.md) for campaign plans and [playtesting](PLAYTESTING.md) for automated verification.
 
 ## Profile, Continue and Stage Practice
 

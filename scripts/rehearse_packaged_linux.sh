@@ -182,7 +182,7 @@ fi
 chmod +x "$STAGE_DIR/play-linux.sh"
 
 cat > "$STAGE_DIR/README-PACKAGED.txt" <<'EOF'
-When Apes Attack 0.16.0 | Linux x86_64
+When Apes Attack 0.16.1 | Linux x86_64
 ===========================================================================
 
 How to run:

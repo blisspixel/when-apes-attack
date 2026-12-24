@@ -2,7 +2,7 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.16.0** builds on [v0.15.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.15.0). **Endless Horde** gains structured wave breathers, supply drops, and voluntary **2× Overclock** risk contracts via the overhead Crown Power Socket; **The Last Tree Cup** highlights **Match Point** and forward arc dots; and **Time Trial** adds personal-best record deltas, finish-card split times, and `SaveGuard.direct_path()` hardening in `TrialGhost.read_best()`.
+Version **0.16.1** adds a Linux ARM64 desktop build. Version **0.16.0** builds on [v0.15.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.15.0). **Endless Horde** gains structured wave breathers, supply drops, and voluntary **2× Overclock** risk contracts via the overhead Crown Power Socket; **The Last Tree Cup** highlights **Match Point** and forward arc dots; and **Time Trial** adds personal-best record deltas, finish-card split times, and `SaveGuard.direct_path()` hardening in `TrialGhost.read_best()`.
 
 [10x Design vision](TEN_X_VISION.md) · [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 

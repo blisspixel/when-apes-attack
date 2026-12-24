@@ -64,8 +64,8 @@ class RepoInvariantTests(unittest.TestCase):
         self.assertNotIn("frodo.exe", presets.lower())
         includes = re.findall(r'^include_filter="([^"]*)"', presets, re.MULTILINE)
         excludes = re.findall(r'^exclude_filter="([^"]*)"', presets, re.MULTILINE)
-        self.assertEqual(len(includes), 3)
-        self.assertEqual(len(excludes), 3)
+        self.assertEqual(len(includes), 4)
+        self.assertEqual(len(excludes), 4)
         for inc, exc in zip(includes, excludes):
             self.assertNotIn("archive-2000", inc)
             self.assertIn("archive-2000/*", exc)

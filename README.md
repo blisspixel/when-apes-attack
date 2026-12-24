@@ -19,7 +19,7 @@ Windows builds are unsigned and macOS builds use an ad hoc signature without not
 | --- | --- | --- |
 | Windows x86_64 | Open `play-windows.bat` with the EXE and PCK together | Double-click `play.bat` or `open-editor.bat` |
 | macOS, Apple silicon or Intel | Open `When Apes Attack.app` or use `play-macos.command` | Open `game/project.godot` in Godot and press F5 |
-| Linux x86_64 | Run `./play-linux.sh` in the extracted directory | Run `godot --path game` from the repository root |
+| Linux x86_64 or ARM64 | Run `./play-linux.sh` in the extracted directory | Run `godot --path game` from the repository root |
 
 Linux source builds require glibc 2.34 or later. On Windows, set `GODOT_BIN` to override engine discovery. On a fresh source checkout, run `godot --headless --path game --import` or open the project in the editor once before launching.
 

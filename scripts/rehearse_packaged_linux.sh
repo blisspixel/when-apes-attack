@@ -7,13 +7,33 @@ set -euo pipefail
 
 GODOT_VERSION="4.8-stable"
 GODOT_TEMPLATE_DIR_VERSION="4.8.stable"
-PRESET_NAME="Linux Desktop"
-TARGET_ID="linux-x86_64"
-ARCHIVE_BASE="when-apes-attack-linux-x86_64"
+# The export runs on the machine it targets, so the rehearsal can start the game.
+case "$(uname -m)" in
+    x86_64)
+        ARCH="x86_64"
+        PRESET_NAME="Linux Desktop"
+        GODOT_LINUX_SHA512="3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
+        GODOT_BIN_SHA512="6d85ecb672228d38d829077729121e6f353bc1fefba60009524afcb833093b4a1f73ff27de118998f82fc2ae1c5a718fbfce3493f61ff1ac277c3714dcee7ee7"
+        TEMPLATE_SHA512="99a8b13e67aac2ff408fb51efb272c9bab3508f9916f8c3b355cd10fe19e127a20328d2c7dd13c0dc14dd8dcd6d34068f58f37a8c1ab940ba7afacbff7e176bf"
+        ;;
+    aarch64|arm64)
+        ARCH="arm64"
+        PRESET_NAME="Linux ARM64 Desktop"
+        GODOT_LINUX_SHA512="c137be7214ece88592209cb92d9b6e23c841941a2ddd919469232cff6acd284d9122cdec958bc791277da62b0520d828c370894601cbffc087054bcfa90a289c"
+        GODOT_BIN_SHA512="a48b19cf2fe32e52013285e7d840eed2497ea1151fad31c58abf99c41fc3e3be547059d4acc3a6c83b0fb96ca6e73e4ea6524640e1a5d95fde328d789ee5ee54"
+        TEMPLATE_SHA512="036d2deec97239b55f531c7a814aaa335ef14eeb058279a986c04d3231a08ac7397f2ab5a6bd113adf6c07b40c9a152dc3a2b27edbf761d7be17e6c3906dc238"
+        ;;
+    *)
+        echo "ERROR: No Linux package for $(uname -m)." >&2
+        exit 2
+        ;;
+esac
+TARGET_ID="linux-$ARCH"
+ARCHIVE_BASE="when-apes-attack-linux-$ARCH"
+GAME_BIN="when-apes-attack.$ARCH"
 ARCHIVE_NAME="${ARCHIVE_BASE}.tar.gz"
 
-GODOT_LINUX_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-GODOT_LINUX_SHA512="3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
+GODOT_LINUX_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.${ARCH}.zip"
 
 GODOT_TEMPLATES_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
 GODOT_TEMPLATES_SHA512="1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
@@ -22,7 +42,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 OUT_DIR=""
-GODOT_BIN="${GODOT_BIN:-$HOME/.local/godot-4.8/Godot_v${GODOT_VERSION}_linux.x86_64}"
+GODOT_BIN="${GODOT_BIN:-$HOME/.local/godot-4.8/Godot_v${GODOT_VERSION}_linux.${ARCH}}"
 TEMPLATES_DIR="${GODOT_TEMPLATES_DIR:-$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR_VERSION}}"
 SEED="20000728"
 
@@ -99,32 +119,32 @@ echo "[REHEARSAL] Ensuring official Godot ${GODOT_VERSION} Linux binary..."
 if [ ! -x "$GODOT_BIN" ]; then
     GODOT_DIR="$(dirname "$GODOT_BIN")"
     mkdir -p "$GODOT_DIR"
-    GODOT_ZIP="$WORK_TMP/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+    GODOT_ZIP="$WORK_TMP/Godot_v${GODOT_VERSION}_linux.${ARCH}.zip"
     curl --proto =https --proto-redir =https --retry 3 -fsSL -o "$GODOT_ZIP" "$GODOT_LINUX_URL"
     echo "${GODOT_LINUX_SHA512}  ${GODOT_ZIP}" | sha512sum -c -
     unzip -q -o "$GODOT_ZIP" -d "$GODOT_DIR"
     chmod +x "$GODOT_BIN"
 fi
-echo "6d85ecb672228d38d829077729121e6f353bc1fefba60009524afcb833093b4a1f73ff27de118998f82fc2ae1c5a718fbfce3493f61ff1ac277c3714dcee7ee7  $GODOT_BIN" | sha512sum -c -
+echo "$GODOT_BIN_SHA512  $GODOT_BIN" | sha512sum -c -
 ENGINE_BANNER="$("$GODOT_BIN" --version | head -n 1 | tr -d '\r')"
 echo "[REHEARSAL] Engine version: $ENGINE_BANNER"
 
 echo "[REHEARSAL] Ensuring official Godot ${GODOT_VERSION} Linux export templates..."
-if [ ! -f "$TEMPLATES_DIR/linux_release.x86_64" ]; then
+if [ ! -f "$TEMPLATES_DIR/linux_release.$ARCH" ]; then
     mkdir -p "$TEMPLATES_DIR"
     TPZ_PATH="$WORK_TMP/Godot_v${GODOT_VERSION}_export_templates.tpz"
     curl --proto =https --proto-redir =https --retry 3 -fsSL -o "$TPZ_PATH" "$GODOT_TEMPLATES_URL"
     echo "${GODOT_TEMPLATES_SHA512}  ${TPZ_PATH}" | sha512sum -c -
     unzip -q -j -o "$TPZ_PATH" \
-        "templates/linux_release.x86_64" \
-        "templates/linux_debug.x86_64" \
+        "templates/linux_release.$ARCH" \
+        "templates/linux_debug.$ARCH" \
         "templates/version.txt" \
         -d "$TEMPLATES_DIR"
-    chmod +x "$TEMPLATES_DIR/linux_release.x86_64" "$TEMPLATES_DIR/linux_debug.x86_64"
+    chmod +x "$TEMPLATES_DIR/linux_release.$ARCH" "$TEMPLATES_DIR/linux_debug.$ARCH"
 fi
 
 # Verify even a warm cache, then point Godot at exactly the checked templates.
-echo "99a8b13e67aac2ff408fb51efb272c9bab3508f9916f8c3b355cd10fe19e127a20328d2c7dd13c0dc14dd8dcd6d34068f58f37a8c1ab940ba7afacbff7e176bf  $TEMPLATES_DIR/linux_release.x86_64" | sha512sum -c -
+echo "$TEMPLATE_SHA512  $TEMPLATES_DIR/linux_release.$ARCH" | sha512sum -c -
 EXPORT_XDG_DATA_HOME="$WORK_TMP/export_xdg_data"
 mkdir -p "$EXPORT_XDG_DATA_HOME/godot/export_templates"
 ln -s "$(realpath "$TEMPLATES_DIR")" "$EXPORT_XDG_DATA_HOME/godot/export_templates/${GODOT_TEMPLATE_DIR_VERSION}"
@@ -141,21 +161,24 @@ mkdir -p "$STAGE_DIR"
 echo "[REHEARSAL] Exporting release candidate using preset '${PRESET_NAME}'..."
 env XDG_DATA_HOME="$EXPORT_XDG_DATA_HOME" \
     "$GODOT_BIN" --headless --audio-driver Dummy --path "$REPO_ROOT/game" \
-    --export-release "$PRESET_NAME" "$STAGE_DIR/when-apes-attack.x86_64" \
+    --export-release "$PRESET_NAME" "$STAGE_DIR/$GAME_BIN" \
     > "$OUT_DIR/export.log" 2>&1
 check_log_clean "$OUT_DIR/export.log" "export-release"
 
-if [ ! -s "$STAGE_DIR/when-apes-attack.x86_64" ]; then
-    echo "ERROR: Export did not produce non-empty when-apes-attack.x86_64" >&2
+if [ ! -s "$STAGE_DIR/$GAME_BIN" ]; then
+    echo "ERROR: Export did not produce non-empty $GAME_BIN" >&2
     exit 1
 fi
 if [ ! -s "$STAGE_DIR/when-apes-attack.pck" ]; then
     echo "ERROR: Export did not produce non-empty external when-apes-attack.pck" >&2
     exit 1
 fi
-chmod +x "$STAGE_DIR/when-apes-attack.x86_64"
+chmod +x "$STAGE_DIR/$GAME_BIN"
 
 cp "$SCRIPT_DIR/packaged-linux-launcher.sh" "$STAGE_DIR/play-linux.sh"
+if [ "$ARCH" != "x86_64" ]; then
+    sed -i "s/x86_64/$ARCH/g" "$STAGE_DIR/play-linux.sh"
+fi
 chmod +x "$STAGE_DIR/play-linux.sh"
 
 cat > "$STAGE_DIR/README-PACKAGED.txt" <<'EOF'
@@ -190,6 +213,9 @@ Choose a game
   - Play Original opens the July 2000 game recreated in Godot. The archive
     executables stay out of this download. The original has its own rules.
 EOF
+if [ "$ARCH" != "x86_64" ]; then
+    sed -i "s/x86_64/$ARCH/g" "$STAGE_DIR/README-PACKAGED.txt"
+fi
 
 echo "[REHEARSAL] Verifying staged bundle excludes historical binaries..."
 if find "$STAGE_DIR" -iname "Frodo.exe" -o -iname "*.exe" -o -iname "*.cpp" -o -path "*archive-2000*" | grep -q .; then
@@ -209,7 +235,7 @@ tar -C "$STAGE_PARENT" -czf "$ARCHIVE_PATH" "$ARCHIVE_BASE"
 ARCHIVE_SHA256="$(awk '{print $1}' "$OUT_DIR/SHA256SUMS")"
 ARCHIVE_BYTES="$(wc -c < "$ARCHIVE_PATH" | tr -d ' ')"
 PCK_SHA256="$(sha256sum "$STAGE_DIR/when-apes-attack.pck" | awk '{print $1}')"
-BIN_SHA256="$(sha256sum "$STAGE_DIR/when-apes-attack.x86_64" | awk '{print $1}')"
+BIN_SHA256="$(sha256sum "$STAGE_DIR/$GAME_BIN" | awk '{print $1}')"
 ARCHIVE_LISTING="$OUT_DIR/archive_members.txt"
 tar -tzf "$ARCHIVE_PATH" | sort > "$ARCHIVE_LISTING"
 

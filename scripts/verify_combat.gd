@@ -329,6 +329,82 @@ func _test_wave1_regressions() -> void:
 		_check(false, "Found Bananalator stage with mid-boss")
 
 
+func _test_v0190_zero_vectors_and_security() -> void:
+	_build_floor_world(false)
+	var p := _spawn_player(0, Vector2(500.0, 380.0))
+	var boss := CharacterBody2D.new()
+	boss.set_script(load("res://scripts/entities/boss_bananalator.gd"))
+	boss.global_position = p.global_position
+	_world.add_child(boss)
+	await physics_frame
+	p.global_position = boss.global_position
+	var b_before := get_nodes_in_group("enemy_bananas").size()
+	boss.call("_fire_banana_fan", 3)
+	var bananas := get_nodes_in_group("enemy_bananas")
+	var king_ok := bananas.size() >= b_before + 3
+	for bn in bananas:
+		var bv: Vector2 = bn.get("velocity")
+		if not bv.is_finite() or absf(bv.x) < 1.0:
+			king_ok = false
+	_check(king_ok, "King Bananalator fan at exact zero offset spawns finite non-zero horizontal bananas")
+	boss.queue_free()
+
+	var mb := CharacterBody2D.new()
+	mb.set_script(load("res://scripts/entities/mini_boss.gd"))
+	mb.set("boss_id", "vine_mech")
+	mb.global_position = Vector2(720.0, 340.0)
+	_world.add_child(mb)
+	await physics_frame
+	var mb_before := get_nodes_in_group("enemy_bananas").size()
+	mb.call("_fire_salvo", mb.global_position)
+	var mb_bananas := get_nodes_in_group("enemy_bananas")
+	var mb_ok := mb_bananas.size() >= mb_before + 1
+	for bn in mb_bananas:
+		var bv2: Vector2 = bn.get("velocity")
+		if not bv2.is_finite() or absf(bv2.x) < 1.0:
+			mb_ok = false
+	_check(mb_ok, "Mid-boss salvo at exact zero offset spawns finite non-zero horizontal bananas")
+
+	var zb := Area2D.new()
+	zb.set_script(load("res://scripts/entities/banana_projectile.gd"))
+	zb.global_position = Vector2(400.0, 320.0)
+	zb.set("velocity", Vector2.ZERO)
+	zb.set("fall_gravity", 0.0)
+	_world.add_child(zb)
+	await physics_frame
+	zb.call("deflect_by_player", Vector2.ZERO)
+	var zvel: Vector2 = zb.get("velocity")
+	_check(zvel.is_finite() and zvel.length() > 600.0, "Banana parry with Vector2.ZERO produces finite non-zero velocity")
+
+	_data.owned_upgrades["explosive_brains"] = true
+	var a1 := CharacterBody2D.new()
+	a1.set_script(load("res://scripts/entities/enemy_monkey.gd"))
+	a1.set("kind", "runner")
+	a1.global_position = Vector2(620.0, 380.0)
+	_world.add_child(a1)
+	var a2 := CharacterBody2D.new()
+	a2.set_script(load("res://scripts/entities/enemy_monkey.gd"))
+	a2.set("kind", "runner")
+	a2.global_position = Vector2(620.0, 380.0)
+	_world.add_child(a2)
+	await physics_frame
+	a1.global_position = a2.global_position
+	a1.facing_right = false
+	a2.hp = 100.0
+	a2.max_hp = 100.0
+	a2.velocity = Vector2.ZERO
+	a1.call("_die", 0.0)
+	_check(
+		a2.velocity.is_finite() and absf(a2.velocity.x) > 100.0,
+		"Explosive brains death at exact zero offset applies finite non-zero knockback (vx=%.1f)" % a2.velocity.x
+	)
+	_data.owned_upgrades.erase("explosive_brains")
+	await process_frame
+	_juice.reset()
+	_world.free()
+	_world = null
+
+
 func _run() -> void:
 	_data = root.get_node("GameData")
 	_seat = root.get_node("SeatInput")
@@ -341,6 +417,7 @@ func _run() -> void:
 	await _test_hud_and_input_defense()
 	await _test_coop_team_heal_and_terminal_safety()
 	await _test_wave1_regressions()
+	await _test_v0190_zero_vectors_and_security()
 	_seat.unassign_seat(0)
 	_seat.unassign_seat(1)
 	_seat.clear_all_states()

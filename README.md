@@ -11,7 +11,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week: a gr
 
 ## Play
 
-**[Download the latest release (`v0.18.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — fixes the **999-Volt Rail** live Crown Power Socket hit & banana parry attribution bugs, restores Act 4 **Bananalator Overseer** conveyor direction on defeat, locks **Original Mode** death-tick fidelity + cryptographic `archive-2000/` preservation checks, adds live **Hover Mode preview** in Pad Diagnostics, **Benchmark 60 Hz verdict** in Playtest Notes, compact `640×360` menu readability & PNG gallery integrity audits, and proves `?trial=open_belt` Web deep-links in headless Chromium.
+**[Download the latest release (`v0.19.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — completes a deep **security & file-integrity audit** (symlink-safe save reads, atomic `.tmp` cleanup across saves/exports/ghosts), eliminates remaining **zero-vector knockback/aim & HUD tween-cleanup bugs**, cleans up lingering branches/PRs, and preserves byte-for-byte reproducible desktop & single-threaded Web builds with Sigstore provenance.
 
 Windows builds are unsigned and macOS builds use an ad hoc signature without notarization; read the [release verification and launch guide](docs/RELEASE_REHEARSAL.md) before opening a download.
 

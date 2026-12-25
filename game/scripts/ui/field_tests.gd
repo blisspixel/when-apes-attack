@@ -29,10 +29,16 @@ static func local_page() -> String:
 	if not file:
 		return ""
 	file.store_buffer(page)
+	var write_err := file.get_error()
+	file.flush()
 	file.close()
-	if FileAccess.get_file_as_bytes(pending) != page:
+	if write_err != OK or FileAccess.get_file_as_bytes(pending) != page:
+		DirAccess.remove_absolute(pending)
 		return ""
-	return path if DirAccess.rename_absolute(pending, path) == OK else ""
+	if DirAccess.rename_absolute(pending, path) != OK:
+		DirAccess.remove_absolute(pending)
+		return ""
+	return path
 
 
 static func launch(note: Label) -> void:

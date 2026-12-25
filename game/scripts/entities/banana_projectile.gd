@@ -90,7 +90,8 @@ func deflect_with_reward(shot_dir: Vector2, label: String = "BANANA PARRY! +75",
 		GameData.act_parries += 1
 	collision_layer = 8 # now player_bullet!
 	collision_mask = 1 | 4 # world, enemies
-	velocity = shot_dir.normalized() * 680.0
+	var dir: Vector2 = shot_dir.normalized() if shot_dir.length_squared() > 0.0001 else Vector2.RIGHT
+	velocity = dir * 680.0
 	fall_gravity = 80.0
 	_life = 2.0
 	AudioEngine.play_synth("banana_parry", 1.15, 1.35, -4.0)
@@ -105,7 +106,8 @@ func _on_body_entered(body: Node) -> void:
 		if body.has_method("take_damage") and body.is_in_group("enemies"):
 			if owner_player_id >= 0 and body.has_method("set_last_attacker"):
 				body.set_last_attacker(owner_player_id)
-			body.take_damage(45.0, velocity.normalized() * 350.0, "banana_parry")
+			var knock_dir: Vector2 = velocity.normalized() if velocity.length_squared() > 0.0001 else Vector2.RIGHT
+			body.take_damage(45.0, knock_dir * 350.0, "banana_parry")
 			_explode(Color(0.0, 0.96, 1.0))
 			return
 	else:

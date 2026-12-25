@@ -254,6 +254,31 @@ class RepoInvariantTests(unittest.TestCase):
         death_block = museum_src.split("if _lives <= 0:", 1)[1].split("# --- 7. DrawDeadMonkeys()", 1)[0]
         self.assertIn("return", death_block)
 
+    def test_v0190_security_and_cleanup_guards(self):
+        gd_src = (GAME_DIR / "scripts/autoload/game_data.gd").read_text(encoding="utf-8")
+        parse_block = gd_src.split("func parse_save_from_path(", 1)[1].split("func _save_data(", 1)[0]
+        self.assertIn("Guard.direct_path(path)", parse_block)
+        replace_block = gd_src.split("func _replace_save(", 1)[1].split("func _load_save(", 1)[0]
+        self.assertGreaterEqual(replace_block.count("DirAccess.remove_absolute(temp)"), 4)
+
+        ft_src = (GAME_DIR / "scripts/ui/field_tests.gd").read_text(encoding="utf-8")
+        local_block = ft_src.split("static func local_page(", 1)[1].split("static func launch(", 1)[0]
+        self.assertIn("get_error()", local_block)
+        self.assertIn("DirAccess.remove_absolute(pending)", local_block)
+
+        ghost_src = (GAME_DIR / "scripts/modes/trial_ghost.gd").read_text(encoding="utf-8")
+        promo_block = ghost_src.split("func promote(", 1)[1].split("func sample(", 1)[0]
+        self.assertIn("get_error()", promo_block)
+        self.assertIn("DirAccess.remove_absolute(pending)", promo_block)
+
+        hud_src = (GAME_DIR / "scripts/ui/hud.gd").read_text(encoding="utf-8")
+        exit_block = hud_src.split("func _exit_tree(", 1)[1].split("func _on_weapon_changed(", 1)[0]
+        self.assertIn("_intro_tween.kill()", exit_block)
+        self.assertIn("_lore_tween.kill()", exit_block)
+
+        lin_sh = (ROOT / "scripts/rehearse_packaged_linux.sh").read_text(encoding="utf-8")
+        self.assertIn('sed -i "s/x86_64/$ARCH/g" "$STAGE_DIR/README-PACKAGED.txt"', lin_sh)
+
 
 if __name__ == "__main__":
     unittest.main()

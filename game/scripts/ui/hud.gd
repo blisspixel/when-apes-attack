@@ -98,6 +98,12 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _intro_tween != null and is_instance_valid(_intro_tween):
+		_intro_tween.kill()
+		_intro_tween = null
+	if _lore_tween != null and is_instance_valid(_lore_tween):
+		_lore_tween.kill()
+		_lore_tween = null
 	if GameData.stats_changed.is_connected(refresh_hud):
 		GameData.stats_changed.disconnect(refresh_hud)
 	if GameData.settings_changed.is_connected(refresh_hud):

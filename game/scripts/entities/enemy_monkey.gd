@@ -259,7 +259,7 @@ func _die(knock_x: float) -> void:
 	var refuel_target: Node2D = null
 	var best_air_d := 99999.0
 	for n in get_tree().get_nodes_in_group("player"):
-		if n is CharacterBody2D and not bool(n.get("is_downed")) and not (n as CharacterBody2D).is_on_floor():
+		if n is CharacterBody2D and is_instance_valid(n) and not bool(n.get("is_downed")) and not (n as CharacterBody2D).is_on_floor():
 			if _last_attacker_id >= 0 and int(n.get("player_id")) == _last_attacker_id:
 				refuel_target = n
 				break
@@ -276,7 +276,9 @@ func _die(knock_x: float) -> void:
 		for other in get_tree().get_nodes_in_group("enemies"):
 			if other != self and is_instance_valid(other) and other.global_position.distance_to(global_position) <= 120.0:
 				if other.has_method("take_damage"):
-					other.take_damage(26.0, (other.global_position - global_position).normalized() * 220.0, "brain_boom")
+					var rel: Vector2 = other.global_position - global_position
+					var push_dir: Vector2 = rel.normalized() if rel.length_squared() > 0.0001 else Vector2(1.0 if facing_right else -1.0, 0.0)
+					other.take_damage(26.0, push_dir * 220.0, "brain_boom")
 
 	_drop_loot(parent_node)
 	enemy_killed.emit(global_position, kind)

@@ -267,7 +267,8 @@ func _fire_banana_fan(count: int) -> void:
 	var player := _find_nearest_living_player()
 	var base_dir := Vector2.LEFT
 	if player != null:
-		base_dir = (player.global_position - global_position).normalized()
+		var rel: Vector2 = player.global_position - global_position
+		base_dir = rel.normalized() if rel.length_squared() > 0.0001 else Vector2.LEFT
 	for i in range(count):
 		var spread := lerpf(-0.55, 0.55, float(i) / maxf(1.0, float(count - 1)))
 		var dir := base_dir.rotated(spread)

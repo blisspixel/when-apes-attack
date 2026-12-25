@@ -508,7 +508,7 @@ func _on_landed() -> void:
 		Juice.spawn_shockwave(get_parent(), global_position + Vector2(0, 24), 165.0, Color(0.85, 0.4, 1.0))
 		AudioEngine.play_synth("explosion", 0.9, 1.1, -5.0)
 		for enemy in get_tree().get_nodes_in_group("enemies"):
-			if enemy.global_position.distance_to(global_position) <= 170.0 and enemy.has_method("take_damage"):
+			if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= 170.0 and enemy.has_method("take_damage"):
 				var rel: Vector2 = enemy.global_position - global_position
 				var push_dir: Vector2 = rel.normalized() if rel.length_squared() > 0.0001 else Vector2(facing, 0.0)
 				if enemy.has_method("set_last_attacker"):

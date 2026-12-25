@@ -471,6 +471,19 @@ func _links(guard) -> void:
 		ok = not guard.prepare_temp(pending)
 		dir.remove(pending)
 	_check(ok, "Refuse dangling links")
+	var real_save := _path + ".real-target"
+	var rf := FileAccess.open(real_save, FileAccess.WRITE)
+	if rf != null:
+		rf.store_string("[stats]\nhigh_score=100\n")
+		rf.close()
+	var read_link := _path + ".read-link"
+	ok = dir.create_link(real_save, read_link) == OK
+	if ok:
+		ok = _data.parse_save_from_path(read_link).status == "missing"
+		dir.remove(read_link)
+	if FileAccess.file_exists(real_save):
+		DirAccess.remove_absolute(real_save)
+	_check(ok, "Refuse symlinked save reads")
 
 
 func _guard() -> void:

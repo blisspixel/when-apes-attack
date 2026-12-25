@@ -84,8 +84,10 @@ func promote() -> bool:
 	for n in [MAGIC, COURSE, PHYSICS, Engine.physics_ticks_per_second]:
 		f.store_32(n)
 	f.store_buffer(frames.to_byte_array())
+	var write_err := f.get_error()
+	f.flush()
 	f.close()
-	if read_best(pending) != frames or DirAccess.rename_absolute(pending, path) != OK:
+	if write_err != OK or read_best(pending) != frames or DirAccess.rename_absolute(pending, path) != OK:
 		DirAccess.remove_absolute(pending)
 		return false
 	return true

@@ -400,7 +400,7 @@ func _find_nearest_player() -> Node2D:
 	var best: Node2D = null
 	var best_d := 99999.0
 	for n in get_tree().get_nodes_in_group("player"):
-		if n is Node2D and not n.get("is_downed"):
+		if n is Node2D and is_instance_valid(n) and not bool(n.get("is_downed")):
 			var d := global_position.distance_to(n.global_position)
 			if d < best_d:
 				best_d = d
@@ -410,7 +410,8 @@ func _find_nearest_player() -> Node2D:
 
 func _fire_salvo(target_pos: Vector2) -> void:
 	var cnt: int = int(_cfg["fan_count"])
-	var base := (target_pos - global_position).normalized()
+	var rel: Vector2 = target_pos - global_position
+	var base: Vector2 = rel.normalized() if rel.length_squared() > 0.0001 else Vector2(1.0 if _facing_right else -1.0, 0.0)
 	for i in range(cnt):
 		var spread := lerpf(-0.48, 0.48, float(i) / maxf(1.0, float(cnt - 1)))
 		var dir := base.rotated(spread)

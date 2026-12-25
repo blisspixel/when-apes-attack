@@ -954,7 +954,7 @@ func parse_save_from_path(path: String) -> Dictionary:
 		"campaign_checkpoint": {},
 		"sanitized_fields": [] as Array[String],
 	}
-	if path == "" or not FileAccess.file_exists(path):
+	if path == "" or not Guard.direct_path(path) or not FileAccess.file_exists(path):
 		return out
 
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -1197,16 +1197,20 @@ func _replace_save(cfg: ConfigFile) -> bool:
 	if not Guard.writable_save(save_path) or not Guard.prepare_temp(temp):
 		return false
 	if cfg.save(temp) != OK or FileAccess.get_file_as_string(temp) != cfg.encode_to_text():
+		DirAccess.remove_absolute(temp)
 		return false
 	var status: String = parse_save_from_path(save_path).status
 	if status == "unsupported_format":
+		DirAccess.remove_absolute(temp)
 		return false
 	var rotate := status == "ok"
 	if rotate and DirAccess.rename_absolute(save_path, backup) != OK:
+		DirAccess.remove_absolute(temp)
 		return false
 	if DirAccess.rename_absolute(temp, save_path) != OK:
 		if rotate:
 			DirAccess.rename_absolute(backup, save_path)
+		DirAccess.remove_absolute(temp)
 		return false
 	return true
 

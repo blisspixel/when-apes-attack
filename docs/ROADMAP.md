@@ -2,11 +2,17 @@
 
 **Play the July 2000 game for as long as you can survive. Play the modern game to get off the planet.** Give each its own rules, score and reason to come back. The original crew's credits belong on the title screen and in the game.
 
-Version **0.18.0** builds on [v0.17.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.17.0) with live **999-Volt Rail** Crown Power Socket targeting and parry attribution fixes, Act 4 Bananalator conveyor restore, **Original Mode** fatal-tick fidelity + cryptographic `archive-2000/` preservation checks, interactive **Hover Mode (`Hold` / `Tap`) preview** inside **Pad Diagnostics**, **Benchmark 60 Hz verdict** flowing into `PlaytestNote`, compact `640×360` readability & visual gallery integrity audits, and hardened headless Chromium Web smoke + `?trial=open_belt` deep-link verification.
+Version **0.19.0** builds on [v0.18.0](https://github.com/blisspixel/when-apes-attack/releases/tag/v0.18.0) with a deep security & file-integrity audit (symlink-safe save reads and atomic `.tmp` cleanup across saves, Lookout export, and Trial ghosts), zero-vector knockback/aim & HUD tween-cleanup bug fixes, repository hygiene (1 clean `main` branch, 0 open PRs), and regression coverage across `verify_combat.gd`, `verify_menu.gd`, `verify_tools.gd`, and `test_invariants.py`.
 
 [10x Design vision](TEN_X_VISION.md) · [Studio review, new gear and encounter sketches](STUDIO_REVIEW.md) · [Automated playthroughs](PLAYTESTING.md) · [The bench at the end of the universe](LORE_AND_WORLD.md)
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
+
+## Changes in 0.19.0
+
+| Wave | Available to play or verify | Next evidence needed |
+| --- | --- | --- |
+| 1–3 | **Security, File Integrity, Bug Fixes & Repo Hygiene**: Enforced `Guard.direct_path(path)` in `GameData.parse_save_from_path()` (blocking symlinked save reads) and removed staging `.tmp` files on every failure path in `GameData._replace_save()`, `FieldTests.local_page()` (with `get_error()`/`flush()`), and `TrialGhost.promote()` (with `get_error()`/`flush()`); guarded zero-length knockback/aim vectors in `enemy_monkey.gd` (`explosive_brains` + `is_instance_valid` refuel), `boss_bananalator.gd` (`_fire_banana_fan`), `mini_boss.gd` (`_find_nearest_player` + `_fire_salvo`), `banana_projectile.gd` (`deflect_with_reward` + `_on_body_entered`), and `player.gd` (`_on_landed` `is_instance_valid`); killed `_intro_tween`/`_lore_tween` in `hud.gd` `_exit_tree()`; closed superseded PR `#34` and removed `origin/release/v0.16.1`. | Human playtests on physical controllers and real browsers (`real_controller`, `real_browser_audio_fps`, `human_fun_verdict` remain `not_run`). |
 
 ## Changes in 0.18.0
 

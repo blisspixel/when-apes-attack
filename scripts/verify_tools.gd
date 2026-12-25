@@ -264,9 +264,11 @@ func _test_hud_and_shop_layout_audit() -> void:
 		bool(solo_res["ok"]) and int(solo_res["checked"]) >= 5,
 		"Solo HUD passes non-overlap & bounds check with Boss, Lore, Mute, Combo, and Badge (%d)" % int(solo_res["checked"])
 	)
-	if hud._lore_tween != null and is_instance_valid(hud._lore_tween):
-		hud._lore_tween.kill()
+	var had_lore_tween: bool = hud._lore_tween != null and is_instance_valid(hud._lore_tween)
+	hud._exit_tree()
+	var cleared_lore_tween: bool = had_lore_tween and hud._lore_tween == null
 	hud.free()
+	_check(cleared_lore_tween, "HUD _exit_tree kills active _lore_tween cleanly without leak")
 
 	_data.reset_run(0, false, true)
 	_data.sfx_volume = 0.0

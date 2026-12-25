@@ -36,6 +36,12 @@ static func local_page() -> String:
 
 
 static func launch(note: Label) -> void:
+	if OS.has_feature("web"):
+		if OS.shell_open("./lookout.html") != OK:
+			note.text = "Could not open Lookout. Allow pop-ups or open ./lookout.html."
+		else:
+			note.text = "Lookout opened in a new tab. Close it when you finish."
+		return
 	var path := local_page()
 	if path.is_empty() or OS.shell_open(path) != OK:
 		note.text = "Could not open Lookout. Check the default browser."

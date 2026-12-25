@@ -32,6 +32,7 @@ var _crt_rect: ColorRect
 var _crt_mat: ShaderMaterial
 var _andrew_overlay: TextureRect
 var _andrew_badge: Label
+var _andrew_tween: Tween = null
 var _typed_secret: String = ""
 
 
@@ -71,6 +72,45 @@ func _ready() -> void:
 		call_deferred("_run_reentry_verifier")
 	elif "--capture-screenshots" in OS.get_cmdline_user_args():
 		call_deferred("_run_screenshot_capture")
+	else:
+		var trial_slug := _read_trial_arg(args)
+		if trial_slug != "":
+			call_deferred("_launch_trial_slug", trial_slug)
+
+
+func _read_trial_arg(args: PackedStringArray) -> String:
+	for i in args.size():
+		var a := args[i]
+		if a.begins_with("--trial="):
+			return a.substr("--trial=".length()).strip_edges().to_lower()
+		if a == "--trial" and i + 1 < args.size():
+			return args[i + 1].strip_edges().to_lower()
+	return ""
+
+
+func _launch_trial_slug(slug: String) -> void:
+	var relay := preload("res://scripts/modes/special_delivery.gd")
+	match slug:
+		"switch_belt":
+			_start_special_delivery(false, relay.Trial.SWITCH)
+		"open_belt":
+			_start_special_delivery(false, relay.Trial.OPEN)
+		"loading_bay":
+			_start_special_delivery(false, relay.Trial.TOY)
+		"handoff":
+			_start_special_delivery(false, relay.Trial.HANDOFF)
+		"power_steal":
+			_start_special_delivery(false, relay.Trial.STEAL)
+		"tree_cup_spring":
+			_start_tree_cup(false, false)
+		"tree_cup_plain":
+			_start_tree_cup(false, true)
+		"truck_chase":
+			Field.chase(self, false)
+		"last_post":
+			Field._post(self, false, true)
+		"original":
+			_start_museum()
 
 
 func _run_coop_verifier() -> void:
@@ -235,7 +275,9 @@ func _build_menu_ui() -> void:
 	_title_option("ControlsBtn", "CONTROLS", "", _open_controls, 17)
 	_title_option("SettingsBtn", "SETTINGS", "", _open_settings, 17)
 	_title_option("CreditsBtn", "CAMP CREDITS", "", _open_credits_controls, 17)
-	_title_option("QuitBtn", "QUIT GAME", "", get_tree().quit, 17)
+	var quit_btn := _title_option("QuitBtn", "QUIT GAME", "", get_tree().quit, 17)
+	if OS.has_feature("web"):
+		quit_btn.hide()
 
 
 func _make_poster(parent: Control, art: Texture2D) -> TextureRect:
@@ -413,6 +455,8 @@ func _update_hint_strip(is_gamepad: bool) -> void:
 		_hint_lbl.text = (
 			"Arrows   Move      Enter   Select" + ("      Esc   Back" if _sub_panel.visible else "")
 		)
+	if OS.has_feature("web") and not _sub_panel.visible:
+		_hint_lbl.text += "   ·   Saves stay in this browser"
 
 
 func _new_campaign(coop: bool) -> void:
@@ -926,9 +970,9 @@ func _open_controls(focus := 0) -> void:
 	Menu.detail(pad_diag, ["Small", "Standard", "Large"][clampi(GameData.stick_profile, 0, 2)])
 	choices.append(pad_diag)
 	var note_btn := Menu.option(
-		box, "PlaytestNoteBtn", "Export local playtest note", _export_playtest_note, 16
+		box, "PlaytestNoteBtn", "Playtest note & feedback", _open_playtest_note, 16
 	)
-	Menu.detail(note_btn, "Offline Markdown")
+	Menu.detail(note_btn, "Offline / GitHub")
 	choices.append(note_btn)
 	Menu.label(box, "Fixed shortcuts", 16, Menu.GOLD)
 	for line in [
@@ -964,11 +1008,77 @@ func _cycle_pad_diag_deadzone() -> void:
 		btn.get_node("Detail").text = _setting_text("stick_profile")
 
 
-func _export_playtest_note() -> void:
+func _open_playtest_note() -> void:
+	var box := _page("Playtest note & feedback", 740)
+	box.add_theme_constant_override("separation", 6)
+	_back_action = _open_controls.bind(5)
+	var info := PlaytestNote.session_summary()
+	Menu.label(
+		box,
+		"Build %s   ·   %s   ·   %s   ·   Rank %s" % [
+			str(info["version"]), str(info["mode"]), str(info["seats"]), str(info["rank"])
+		],
+		16,
+		Menu.GOLD,
+	)
+	Menu.label(
+		box,
+		"Nothing leaves this device unless you submit the form in your browser. Zero background telemetry.",
+		14,
+	)
+	var choices := []
+	if not OS.has_feature("web"):
+		var save_btn := Menu.option(box, "SaveNoteBtn", "Save offline note", _save_playtest_note, 16)
+		Menu.detail(save_btn, "Markdown file")
+		choices.append(save_btn)
+	var copy_btn := Menu.option(box, "CopyNoteBtn", "Copy note to clipboard", _copy_playtest_note, 16)
+	Menu.detail(copy_btn, "Ready to paste")
+	choices.append(copy_btn)
+	if not OS.has_feature("web"):
+		var open_dir_btn := Menu.option(
+			box, "OpenNotesDirBtn", "Open notes folder", _open_playtest_notes_folder, 16
+		)
+		Menu.detail(open_dir_btn, "Local folder")
+		choices.append(open_dir_btn)
+	var send_btn := Menu.option(box, "SendFeedbackBtn", "Send feedback on GitHub", _send_playtest_feedback, 16)
+	Menu.detail(send_btn, "Opens prefilled form")
+	choices.append(send_btn)
+	var back_btn := Menu.option(box, "NoteBackBtn", "Back", _open_controls.bind(5), 16)
+	choices.append(back_btn)
+	Menu.column(choices, choices[0])
+
+
+func _save_playtest_note() -> void:
 	var res := PlaytestNote.export_to_path(PlaytestNote.default_export_path())
-	var btn := _sub_panel.find_child("PlaytestNoteBtn", true, false)
+	var btn := _sub_panel.find_child("SaveNoteBtn", true, false)
 	if btn:
-		btn.get_node("Detail").text = "Saved session note" if bool(res.get("ok", false)) else "Export blocked"
+		btn.get_node("Detail").text = (
+			"Saved %s" % str(res.get("filename", "note.md"))
+			if bool(res.get("ok", false))
+			else "Export blocked"
+		)
+
+
+func _copy_playtest_note() -> void:
+	DisplayServer.clipboard_set(PlaytestNote.build_markdown())
+	var btn := _sub_panel.find_child("CopyNoteBtn", true, false)
+	if btn:
+		btn.get_node("Detail").text = "Copied Markdown"
+
+
+func _open_playtest_notes_folder() -> void:
+	var ok := PlaytestNote.open_notes_folder()
+	var btn := _sub_panel.find_child("OpenNotesDirBtn", true, false)
+	if btn:
+		btn.get_node("Detail").text = "Opened folder" if ok else "Could not open"
+
+
+func _send_playtest_feedback() -> void:
+	var url := PlaytestNote.build_issue_url()
+	var ok := OS.shell_open(url) == OK
+	var btn := _sub_panel.find_child("SendFeedbackBtn", true, false)
+	if btn:
+		btn.get_node("Detail").text = "Opened browser" if ok else "Copy note instead"
 
 
 func _motion() -> void:
@@ -993,12 +1103,15 @@ func _open_credits_controls() -> void:
 
 
 func _on_andrew_mode() -> void:
+	if _andrew_tween != null and is_instance_valid(_andrew_tween):
+		_andrew_tween.kill()
+		_andrew_tween = null
 	AudioEngine.play_synth("unlock", 0.9, 1.05, 0.0)
 	Juice.add_shake(0.6)
 	_andrew_badge.visible = true
 	_andrew_overlay.visible = true
 	_andrew_overlay.modulate.a = 1.0
-	var tw := create_tween()
-	tw.tween_interval(1.4)
-	tw.tween_property(_andrew_overlay, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(func() -> void: _andrew_overlay.visible = false)
+	_andrew_tween = create_tween()
+	_andrew_tween.tween_interval(1.4)
+	_andrew_tween.tween_property(_andrew_overlay, "modulate:a", 0.0, 0.6)
+	_andrew_tween.tween_callback(func() -> void: _andrew_overlay.visible = false)

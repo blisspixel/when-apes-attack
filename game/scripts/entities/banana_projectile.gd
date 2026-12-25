@@ -110,7 +110,10 @@ func _on_body_entered(body: Node) -> void:
 			return
 	else:
 		if body.is_in_group("player") and body.has_method("take_damage"):
-			body.take_damage(damage, Vector2(signf(velocity.x) * 180.0, -140.0))
+			var push_dir := signf(velocity.x)
+			if push_dir == 0.0:
+				push_dir = 1.0
+			body.take_damage(damage, Vector2(push_dir * 180.0, -140.0))
 			_explode(Color(1.0, 0.85, 0.1))
 			return
 	_explode(Color(1.0, 0.85, 0.1))

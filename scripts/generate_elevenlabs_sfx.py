@@ -22,7 +22,7 @@ import urllib.request
 from pathlib import Path
 
 API_URL = "https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128"
-MODEL_ID = "eleven_text_to_sound_v2"
+MODEL_ID = "eleven_text_to_sound_v3"
 
 SFX_CUES = [
     {

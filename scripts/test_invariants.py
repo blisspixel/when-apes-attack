@@ -64,8 +64,8 @@ class RepoInvariantTests(unittest.TestCase):
         self.assertNotIn("frodo.exe", presets.lower())
         includes = re.findall(r'^include_filter="([^"]*)"', presets, re.MULTILINE)
         excludes = re.findall(r'^exclude_filter="([^"]*)"', presets, re.MULTILINE)
-        self.assertEqual(len(includes), 4)
-        self.assertEqual(len(excludes), 4)
+        self.assertEqual(len(includes), 5)
+        self.assertEqual(len(excludes), 5)
         for inc, exc in zip(includes, excludes):
             self.assertNotIn("archive-2000", inc)
             self.assertIn("archive-2000/*", exc)
@@ -157,6 +157,20 @@ class RepoInvariantTests(unittest.TestCase):
         self.assertIn("Guard.direct_path(", note_src)
         for suffix in (".bak", ".tmp", ".ghost", ".ghost.tmp", ".depot", ".depot.tmp"):
             self.assertIn(suffix, note_src)
+        self.assertIn('si.get("MOVE_ZONES")', note_src)
+        self.assertIn('si.get("AIM_ZONES")', note_src)
+        self.assertNotIn('"labels"', note_src)
+
+    def test_audio_engine_uses_stream_playback_for_music(self):
+        audio_src = (GAME_DIR / "scripts/autoload/audio_engine.gd").read_text(encoding="utf-8")
+        self.assertIn("PLAYBACK_TYPE_STREAM", audio_src)
+
+    def test_playtest_template_matches_url_fields(self):
+        tpl = (ROOT / ".github/ISSUE_TEMPLATE/playtest.yml").read_text(encoding="utf-8")
+        note_src = (GAME_DIR / "scripts/autoload/playtest_note.gd").read_text(encoding="utf-8")
+        for field_id in ("build", "os", "mode", "seats", "rank", "session_note"):
+            self.assertIn(f"id: {field_id}", tpl)
+            self.assertIn(field_id, note_src)
 
     def test_trial_ghost_read_and_write_use_direct_path(self):
         ghost_src = (GAME_DIR / "scripts/modes/trial_ghost.gd").read_text(encoding="utf-8")

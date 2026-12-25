@@ -4,14 +4,15 @@ The [Linux](https://github.com/blisspixel/when-apes-attack/issues/7), [Windows a
 
 ## Download and play a candidate
 
-In GitHub Actions, choose a successful **CI** run for the intended commit and download **desktop-candidates**. Extract the outer artifact to get four archives and `SHA256SUMS`. Verify your archive before opening it. Stop if a checksum differs or if you cannot establish where the file came from.
+In GitHub Actions, choose a successful **CI** run for the intended commit and download **desktop-candidates**. Extract the outer artifact to get five archives (four desktop plus the single-threaded Web bundle) and `SHA256SUMS`. Verify your archive before opening it. Stop if a checksum differs or if you cannot establish where the file came from.
 
 | System and preset | Archive | Start after extracting the complete archive |
 | --- | --- | --- |
 | Windows x86_64, `Windows Desktop` | `when-apes-attack-windows-x86_64.zip` | Run `play-windows.bat` in the extracted folder. Keep the EXE and PCK together. |
 | Intel or Apple silicon, `macOS` | `when-apes-attack-macos-universal.zip` | Open `When Apes Attack.app`. The terminal launcher is `play-macos.command`. |
-| Linux x86_64, `Linux Desktop` | `when-apes-attack-linux-x86_64.tar.gz` | Run `./play-linux.sh` in the extracted folder. |
+| Linux x86_64, `Linux Desktop` | `when-apes-attack-linux-x86_64.tar.gz` | Run `./play-linux.sh` in the extracted directory. |
 | Linux ARM64, `Linux ARM64 Desktop` | `when-apes-attack-linux-arm64.tar.gz` | Run `./play-linux.sh` in the extracted folder. |
+| Web (single-threaded), `Web` | `when-apes-attack-web.zip` | Serve the extracted folder over HTTP (for example `python3 -m http.server 8000 --bind 127.0.0.1`) and open `http://127.0.0.1:8000/`. Supports `?trial=switch_belt`, `open_belt`, `loading_bay`, `handoff`, `power_steal`, `tree_cup_spring`, `tree_cup_plain`, `truck_chase`, `last_post` or `original`. |
 
 **Windows PowerShell** checks the ZIP against the matching entry in the manifest.
 
@@ -25,6 +26,19 @@ Expand-Archive $zip -DestinationPath .
 **macOS** uses `shasum -a 256 -c SHA256SUMS` followed by `ditto -x -k when-apes-attack-macos-universal.zip .` after all checks pass. **Linux** uses `sha256sum -c SHA256SUMS` followed by `tar -xzf` with the name of your archive after all checks pass.
 
 Windows builds are unsigned and [SmartScreen may warn](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). macOS builds have an ad hoc signature without Developer ID or notarization. [Gatekeeper can block downloaded apps](https://support.apple.com/en-us/102445). Leave system protections enabled. A checksum confirms the archive matches its manifest and cannot establish the publisher's identity.
+
+## Verify publisher provenance and reproducibility
+
+The `desktop-candidates` job keeps repository contents read-only and adds `id-token: write` and `attestations: write` solely to sign Sigstore build provenance with `actions/attest@v4`. Published GitHub Releases are immutable. Verify any downloaded file with GitHub CLI:
+
+```sh
+gh attestation verify when-apes-attack-linux-x86_64.tar.gz -R blisspixel/when-apes-attack
+gh release verify-asset v0.17.0 when-apes-attack-linux-x86_64.tar.gz -R blisspixel/when-apes-attack
+```
+
+- **Linux x86_64, Linux ARM64, Windows x86_64, and Web:** `game/scenes/main.tscn` stores `unique_id=1`, `rehearse_packaged_linux.sh` double-exports the PCK and fails on mismatch, and archive builders normalize permissions, ownership, ordering, and `SOURCE_DATE_EPOCH` timestamps (`gzip -n` / deterministic `ZipInfo`). Rebuilding the same tagged commit with the same Godot 4.8 binary and export templates reproduces identical archive bytes.
+- **macOS universal:** Attested by `actions/attest@v4`; ad hoc `codesign` signatures may differ across rebuilds.
+- **GitHub Pages (optional, not enabled in CI):** `ci.yml` keeps `contents: read` without `pages: write`, leaving public web hosting as a separate owner decision.
 
 ## Native Windows and macOS rehearsals
 
@@ -112,3 +126,11 @@ Choose a fresh directory. Without `--out-dir`, the script creates one and prints
 - `rehearsal_receipt.md`
 
 The `packaged-rehearsal` job runs this script and uploads `/tmp/packaged-rehearsal` as the Actions artifact `packaged-linux-rehearsal`.
+
+## Local single-threaded Web export rehearsal
+
+```bash
+python3 scripts/rehearse_web.py --out-dir /tmp/web-rehearsal
+```
+
+The script verifies the Godot 4.8 binary and `web_nothreads_release.zip` template against pinned SHA-512 digests, exports the `Web` preset from a disposable copy, rejects prohibited historical files, injects the strictly allowlisted `?trial=` deep-link helper into `index.html`, builds a deterministic `when-apes-attack-web.zip` with `SHA256SUMS`, serves it on `127.0.0.1`, and boots it in headless Chromium (failing on any exception, `SCRIPT ERROR:`, `Parse Error:`, `cannot be sampled` audio warning, or missing asset HTTP error).

@@ -173,16 +173,34 @@ if [ ! -s "$STAGE_DIR/when-apes-attack.pck" ]; then
     echo "ERROR: Export did not produce non-empty external when-apes-attack.pck" >&2
     exit 1
 fi
-chmod +x "$STAGE_DIR/$GAME_BIN"
+
+echo "[REHEARSAL] Verifying PCK export reproducibility (#31)..."
+PCK_CHECK_PATH="$WORK_TMP/repro_check.pck"
+env XDG_DATA_HOME="$EXPORT_XDG_DATA_HOME" \
+    "$GODOT_BIN" --headless --audio-driver Dummy --path "$REPO_ROOT/game" \
+    --export-pack "$PRESET_NAME" "$PCK_CHECK_PATH" \
+    > "$OUT_DIR/export_repro_check.log" 2>&1
+check_log_clean "$OUT_DIR/export_repro_check.log" "export-pack reproducibility check"
+PCK_HASH_1="$(sha256sum "$STAGE_DIR/when-apes-attack.pck" | awk '{print $1}')"
+PCK_HASH_2="$(sha256sum "$PCK_CHECK_PATH" | awk '{print $1}')"
+if [ "$PCK_HASH_1" != "$PCK_HASH_2" ]; then
+    echo "ERROR: Non-deterministic PCK export! first=$PCK_HASH_1 second=$PCK_HASH_2" >&2
+    exit 1
+fi
+PCK_REPRODUCIBLE="true"
+echo "[REHEARSAL] PCK reproducible: $PCK_HASH_1"
+
+chmod 0755 "$STAGE_DIR" "$STAGE_DIR/$GAME_BIN"
+chmod 0644 "$STAGE_DIR/when-apes-attack.pck"
 
 cp "$SCRIPT_DIR/packaged-linux-launcher.sh" "$STAGE_DIR/play-linux.sh"
 if [ "$ARCH" != "x86_64" ]; then
     sed -i "s/x86_64/$ARCH/g" "$STAGE_DIR/play-linux.sh"
 fi
-chmod +x "$STAGE_DIR/play-linux.sh"
+chmod 0755 "$STAGE_DIR/play-linux.sh"
 
 cat > "$STAGE_DIR/README-PACKAGED.txt" <<'EOF'
-When Apes Attack 0.16.0 | Linux x86_64
+When Apes Attack 0.17.0 | Linux x86_64
 ===========================================================================
 
 How to run:
@@ -216,6 +234,7 @@ EOF
 if [ "$ARCH" != "x86_64" ]; then
     sed -i "s/x86_64/$ARCH/g" "$STAGE_DIR/README-PACKAGED.txt"
 fi
+chmod 0644 "$STAGE_DIR/README-PACKAGED.txt"
 
 echo "[REHEARSAL] Verifying staged bundle excludes historical binaries..."
 if find "$STAGE_DIR" -iname "Frodo.exe" -o -iname "*.exe" -o -iname "*.cpp" -o -path "*archive-2000*" | grep -q .; then
@@ -223,8 +242,13 @@ if find "$STAGE_DIR" -iname "Frodo.exe" -o -iname "*.exe" -o -iname "*.cpp" -o -
     exit 1
 fi
 
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$REPO_ROOT" log -1 --format=%ct 2>/dev/null || echo 1700000000)}"
+if ! [[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]]; then
+    SOURCE_DATE_EPOCH="1700000000"
+fi
 ARCHIVE_PATH="$OUT_DIR/$ARCHIVE_NAME"
-tar -C "$STAGE_PARENT" -czf "$ARCHIVE_PATH" "$ARCHIVE_BASE"
+tar --sort=name --mtime="@${SOURCE_DATE_EPOCH}" --owner=0 --group=0 --numeric-owner \
+    -C "$STAGE_PARENT" -cf - "$ARCHIVE_BASE" | gzip -n > "$ARCHIVE_PATH"
 
 (
     cd "$OUT_DIR"
@@ -361,7 +385,8 @@ done
 
 # Emit unified rehearsal_receipt.json and rehearsal_receipt.md
 python3 - "$OUT_DIR" "$ARCHIVE_NAME" "$ARCHIVE_SHA256" "$ARCHIVE_BYTES" "$PCK_SHA256" "$BIN_SHA256" \
-    "$PRESET_NAME" "$GODOT_VERSION" "$ENGINE_BANNER" "$TARGET_ID" "$SEED" "$MISSING_PCK_EXIT" <<'PYEOF'
+    "$PRESET_NAME" "$GODOT_VERSION" "$ENGINE_BANNER" "$TARGET_ID" "$SEED" "$MISSING_PCK_EXIT" \
+    "$SOURCE_DATE_EPOCH" "$PCK_REPRODUCIBLE" <<'PYEOF'
 import json
 import os
 import sys
@@ -380,7 +405,9 @@ from datetime import datetime, timezone
     target_id,
     seed_str,
     missing_pck_exit,
-) = sys.argv[1:13]
+    source_date_epoch,
+    pck_reproducible,
+) = sys.argv[1:15]
 
 with open(os.path.join(out_dir, "chapter", "chapter_receipt.json"), "r", encoding="utf-8") as fh:
     chapter_receipt = json.load(fh)
@@ -432,6 +459,8 @@ receipt = {
         "target": target_id,
         "external_pck": "when-apes-attack.pck",
         "external_pck_sha256": pck_sha256,
+        "pck_reproducible": pck_reproducible == "true",
+        "source_date_epoch": int(source_date_epoch),
         "executable_sha256": bin_sha256,
         "members": archive_members,
         "historical_binary_absent": historical_binary_absent,
@@ -495,6 +524,8 @@ md_lines = [
     f"- **SHA256SUMS:** `{sha256sums_line}`",
     f"- **Export Preset:** `{preset_name}` (`{target_id}`, external PCK `when-apes-attack.pck`)",
     f"- **Engine Version:** `{engine_version}` (`{engine_banner}`)",
+    f"- **PCK Reproducible (double-export match):** `{receipt['candidate']['pck_reproducible']}`",
+    f"- **SOURCE_DATE_EPOCH:** `{receipt['candidate']['source_date_epoch']}`",
     f"- **Historical Binary Absent (`Frodo.exe` / `archive-2000`):** `{historical_binary_absent}`",
     "",
     "## Evidence Classes (Distinct Gates)",

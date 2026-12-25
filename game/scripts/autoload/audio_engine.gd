@@ -100,6 +100,7 @@ func _ready() -> void:
 
 	# Setup real-time procedural music generator
 	_music_player = AudioStreamPlayer.new()
+	_music_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = _music_sample_rate
 	gen.buffer_length = 0.14
@@ -128,7 +129,7 @@ func _exit_tree() -> void:
 
 
 func _apply_volumes() -> void:
-	if _music_player != null:
+	if _music_player != null and is_instance_valid(_music_player):
 		_music_player.volume_db = _music_db()
 
 

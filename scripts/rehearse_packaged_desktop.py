@@ -1,6 +1,7 @@
 """Build and exercise a native Windows or macOS candidate without publishing it."""
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -45,6 +46,77 @@ HEADLESS = ["--headless", "--audio-driver", "Dummy", "--fixed-fps", "60"]
 def digest(path, algorithm="sha256"):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, algorithm).hexdigest()
+
+
+def source_date_epoch() -> int:
+    env = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
+    if env.isdigit():
+        return int(env)
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", str(ROOT), "log", "-1", "--format=%ct"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        if out.isdigit():
+            return int(out)
+    except Exception:
+        pass
+    return 1700000000
+
+
+def _zip_date_time(epoch: int) -> tuple[int, int, int, int, int, int]:
+    dt = datetime.fromtimestamp(max(epoch, 315532800), tz=timezone.utc)
+    return (dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second)
+
+
+def write_deterministic_zip(
+    stage: Path,
+    archive_path: Path,
+    *,
+    epoch: int | None = None,
+    executable_paths: set[Path] | None = None,
+    exclude_exe_except: Path | None = None,
+    include_root_dir: bool = True,
+) -> list[str]:
+    stamp = source_date_epoch() if epoch is None else epoch
+    dt = _zip_date_time(stamp)
+    base = stage.parent if include_root_dir else stage
+    exec_set = {p.resolve() for p in (executable_paths or set())}
+    allowed_exe = exclude_exe_except.resolve() if exclude_exe_except else None
+    members: list[str] = []
+    with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as z:
+        for file in sorted(stage.rglob("*"), key=lambda p: p.relative_to(base).as_posix()):
+            name = file.relative_to(base).as_posix()
+            if (
+                file.is_symlink()
+                or "archive-2000" in name.lower()
+                or (
+                    not file.is_dir()
+                    and file.suffix.lower() in {".exe", ".cpp"}
+                    and (allowed_exe is None or file.resolve() != allowed_exe)
+                )
+            ):
+                raise RuntimeError(f"Unexpected package member {name}")
+            if file.is_dir():
+                info = zipfile.ZipInfo(name + "/", date_time=dt)
+                info.compress_type = zipfile.ZIP_STORED
+                info.create_system = 3
+                info.external_attr = (0o40755 << 16) | 0x10
+                z.writestr(info, b"")
+                members.append(info.filename)
+            else:
+                is_exec = file.resolve() in exec_set or (
+                    os.name != "nt" and bool(file.stat().st_mode & 0o111)
+                )
+                mode = 0o100755 if is_exec else 0o100644
+                info = zipfile.ZipInfo(name, date_time=dt)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.create_system = 3
+                info.external_attr = mode << 16
+                z.writestr(info, file.read_bytes())
+                members.append(info.filename)
+    return members
 
 
 def download(cache, suffix):
@@ -176,17 +248,15 @@ def package(stage, out, work):
     if not (exe.stat().st_size and pack.stat().st_size):
         raise RuntimeError("Empty executable or data pack")
     archive = out / f"{stage.name}.zip"
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-        for file in sorted(stage.rglob("*")):
-            name = file.relative_to(stage.parent).as_posix()
-            if (
-                file.is_symlink()
-                or "archive-2000" in name.lower()
-                or (file != exe and file.suffix.lower() in {".exe", ".cpp"})
-            ):
-                raise RuntimeError(f"Unexpected package member {name}")
-            z.write(file, name)
-        members = z.namelist()
+    epoch = source_date_epoch()
+    members = write_deterministic_zip(
+        stage,
+        archive,
+        epoch=epoch,
+        executable_paths={exe, stage / launcher},
+        exclude_exe_except=exe,
+        include_root_dir=True,
+    )
     checksum = digest(archive)
     (out / "SHA256SUMS").write_bytes(f"{checksum}  {archive.name}\n".encode())
     unpack(archive, work / "unpacked")
@@ -200,6 +270,7 @@ def package(stage, out, work):
         "archive_filename": archive.name,
         "archive_bytes": archive.stat().st_size,
         "archive_sha256": checksum,
+        "source_date_epoch": epoch,
         "executable_sha256": digest(binary),
         "external_pck_sha256": digest(pck),
         "members": members,

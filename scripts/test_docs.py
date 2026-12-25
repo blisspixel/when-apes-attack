@@ -100,6 +100,38 @@ class DocsAndPackagingTest(unittest.TestCase):
             desktop._safe_extract_zip(good_zip, good_dest)
             self.assertEqual((good_dest / "sub/hello.txt").read_text(encoding="utf-8"), "world")
 
+    def test_deterministic_zip_matches_across_mtimes_and_preserves_exec(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            a = root / "a" / "bundle"
+            b = root / "b" / "bundle"
+            (a / "sub").mkdir(parents=True)
+            (b / "sub").mkdir(parents=True)
+            for base, mtime in ((a, 1700000000), (b, 1765000000)):
+                run_sh = base / "play.sh"
+                run_sh.write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
+                data = base / "sub" / "pack.pck"
+                data.write_bytes(b"PCKDATA")
+                os.utime(run_sh, (mtime, mtime))
+                os.utime(data, (mtime + 99, mtime + 99))
+            zip_a = root / "a.zip"
+            zip_b = root / "b.zip"
+            desktop.write_deterministic_zip(
+                a, zip_a, epoch=1700000123, executable_paths={a / "play.sh"}
+            )
+            desktop.write_deterministic_zip(
+                b, zip_b, epoch=1700000123, executable_paths={b / "play.sh"}
+            )
+            self.assertEqual(zip_a.read_bytes(), zip_b.read_bytes())
+            with zipfile.ZipFile(zip_a) as zf:
+                play_info = zf.getinfo("bundle/play.sh")
+                data_info = zf.getinfo("bundle/sub/pack.pck")
+                self.assertEqual((play_info.external_attr >> 16) & 0o777, 0o755)
+                self.assertEqual((data_info.external_attr >> 16) & 0o777, 0o644)
+                self.assertEqual(play_info.date_time, (2023, 11, 14, 22, 15, 22))
+
 
 if __name__ == "__main__":
     unittest.main()

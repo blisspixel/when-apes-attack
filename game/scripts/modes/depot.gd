@@ -63,10 +63,15 @@ static func record(game: Node) -> bool:
 	if not file:
 		return false
 	file.store_string(text)
+	var write_err := file.get_error()
 	file.close()
-	if FileAccess.get_file_as_string(pending) != text:
+	if write_err != OK or FileAccess.get_file_as_string(pending) != text:
+		DirAccess.remove_absolute(pending)
 		return false
-	return DirAccess.rename_absolute(pending, dest) == OK
+	if DirAccess.rename_absolute(pending, dest) != OK:
+		DirAccess.remove_absolute(pending)
+		return false
+	return true
 
 
 static func finish(snapshot: Dictionary) -> void:

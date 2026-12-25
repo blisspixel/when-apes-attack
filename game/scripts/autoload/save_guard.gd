@@ -12,7 +12,9 @@ const WINDOWS_RESERVED := [
 static func _absolute(path: String) -> String:
 	var absolute := ProjectSettings.globalize_path(path.replace("\\", "/"))
 	if not absolute.is_absolute_path():
-		absolute = DirAccess.open(".").get_current_dir().path_join(absolute)
+		var cwd := DirAccess.open(".")
+		if cwd != null:
+			absolute = cwd.get_current_dir().path_join(absolute)
 	return absolute.simplify_path()
 
 

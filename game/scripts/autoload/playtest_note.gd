@@ -1,10 +1,13 @@
 extends RefCounted
 
-## Opt-in local playtest session Markdown receipt exporter (Issue #22).
-## Stays 100% offline, avoids exposing OS user home directories or secrets,
-## and never mutates campaign saves, Continue checkpoints, or Original Mode.
+## Opt-in local playtest session Markdown receipt exporter & GitHub Issue Form URL builder
+## (Issues #22, #29). Stays 100% offline unless the user clicks Send feedback in a browser,
+## avoids exposing OS user home directories or secrets, and never mutates campaign saves,
+## Continue checkpoints, or Original Mode.
 
 const Guard := preload("res://scripts/autoload/save_guard.gd")
+const ISSUE_FORM_BASE := "https://github.com/blisspixel/when-apes-attack/issues/new"
+const MAX_ISSUE_URL_LEN := 6000
 
 
 static func _root_node(node_name: String) -> Node:
@@ -37,18 +40,33 @@ static func _hover_label(gd: Node, seat: int) -> String:
 	return "Hold"
 
 
-static func build_markdown() -> String:
+static func _redact_home_paths(text: String) -> String:
+	var out := text
+	for env_name in ["HOME", "USERPROFILE"]:
+		var val := OS.get_environment(env_name).strip_edges()
+		if val.length() >= 4:
+			out = out.replace(val, "<home>")
+			out = out.replace(val.replace("\\", "/"), "<home>")
+	return out
+
+
+static func notes_dir_path() -> String:
+	return "user://playtest_notes"
+
+
+static func session_summary() -> Dictionary:
 	var gd := _root_node("GameData")
 	var si := _root_node("SeatInput")
 	var version := str(ProjectSettings.get_setting("application/config/version", "dev"))
 	var sz := DisplayServer.window_get_size()
-	var profile_idx := clampi(int(gd.get("stick_profile")) if gd else 1, 0, 2)
+	var move_zones: Array = si.get("MOVE_ZONES") if (si != null and si.get("MOVE_ZONES") != null) else []
+	var aim_zones: Array = si.get("AIM_ZONES") if (si != null and si.get("AIM_ZONES") != null) else []
+	var max_prof := maxi(0, move_zones.size() - 1)
+	var profile_idx := clampi(int(gd.get("stick_profile")) if gd else 1, 0, max_prof)
 	var profile_names: Array[String] = ["Small", "Standard", "Large"]
-	var profile_name: String = profile_names[profile_idx]
-	var move_zones: Array = [0.12, 0.22, 0.35]
-	var aim_zones: Array = [0.2, 0.35, 0.48]
-	var move_dz: float = float(move_zones[profile_idx])
-	var aim_dz: float = float(aim_zones[profile_idx])
+	var profile_name: String = profile_names[clampi(profile_idx, 0, profile_names.size() - 1)]
+	var move_dz: float = float(move_zones[profile_idx]) if profile_idx < move_zones.size() else 0.0
+	var aim_dz: float = float(aim_zones[profile_idx]) if profile_idx < aim_zones.size() else 0.0
 	var st: Dictionary = gd.call("get_current_stage") if gd != null else {}
 	var elapsed := float(gd.get("act_elapsed")) if gd else 0.0
 	var parries := int(gd.get("act_parries")) if gd else 0
@@ -57,17 +75,45 @@ static func build_markdown() -> String:
 	var assists := int(gd.get("act_team_assists")) if gd else 0
 	var rank: String = str(gd.call("compute_act_rank", elapsed, parries, close_calls, sockets, assists)) if gd != null else "C"
 	var pads := Input.get_connected_joypads()
-	var ctrls: Variant = gd.get("controls") if gd else null
 	var owner_summary := str(si.call("get_ownership_summary")) if si else "P1: KEYBOARD"
+	return {
+		"version": version,
+		"os": OS.get_name(),
+		"window": "%s (%dx%d)" % [_window_label(), sz.x, sz.y],
+		"mode": _mode_label(gd) if gd else "Campaign",
+		"seats": "%s (%d connected controller(s))" % [owner_summary, pads.size()],
+		"profile_name": profile_name,
+		"move_dz": move_dz,
+		"aim_dz": aim_dz,
+		"stage_code": str(st.get("code", "ACT 1")),
+		"stage_name": str(st.get("name", "Stage")),
+		"elapsed": elapsed,
+		"parries": parries,
+		"close_calls": close_calls,
+		"sockets": sockets,
+		"assists": assists,
+		"rank": rank,
+		"endless_mode": bool(gd.get("endless_mode")) if gd else false,
+		"endless_wave": int(gd.get("endless_wave")) if gd else 1,
+		"endless_overclock_waves": int(gd.get("endless_overclock_waves")) if gd else 0,
+	}
+
+
+static func build_markdown() -> String:
+	var gd := _root_node("GameData")
+	var info := session_summary()
+	var ctrls: Variant = gd.get("controls") if gd else null
 	var lines: Array[String] = [
 		"# When Apes Attack — Local Playtest Session Note",
 		"",
 		"## System & Input Setup",
-		"- **Build version:** `%s`" % version,
-		"- **OS / Window:** `%s` / `%s (%dx%d)`" % [OS.get_name(), _window_label(), sz.x, sz.y],
-		"- **Mode:** %s" % (_mode_label(gd) if gd else "Campaign"),
-		"- **Seat ownership:** `%s` (%d connected controller(s))" % [owner_summary, pads.size()],
-		"- **Stick deadzones (`%s`):** move `%.2f`, aim `%.2f`" % [profile_name, move_dz, aim_dz],
+		"- **Build version:** `%s`" % str(info["version"]),
+		"- **OS / Window:** `%s` / `%s`" % [str(info["os"]), str(info["window"])],
+		"- **Mode:** %s" % str(info["mode"]),
+		"- **Seat ownership:** `%s`" % str(info["seats"]),
+		"- **Stick deadzones (`%s`):** move `%.2f`, aim `%.2f`" % [
+			str(info["profile_name"]), float(info["move_dz"]), float(info["aim_dz"])
+		],
 		"- **Hover mode:** P1 `%s`, P2 `%s`" % [_hover_label(gd, 0) if gd else "Hold", _hover_label(gd, 1) if gd else "Hold"],
 		"- **Accessibility & audio:** Reduced motion `%s`, Hit flashes `%s`, Screen shake `%.0f%%`, Hitstop `%s`, Audio style `%s`, Music `%.0f%%`, SFX `%.0f%%`" % [
 			"On" if (ctrls != null and bool(ctrls.reduced)) else "Off",
@@ -80,17 +126,19 @@ static func build_markdown() -> String:
 		],
 		"",
 		"## Latest Act Scorecard",
-		"- **Stage:** `%s — %s`" % [str(st.get("code", "ACT 1")), str(st.get("name", "Stage"))],
-		"- **Act elapsed:** `%.1f s`" % elapsed,
+		"- **Stage:** `%s — %s`" % [str(info["stage_code"]), str(info["stage_name"])],
+		"- **Act elapsed:** `%.1f s`" % float(info["elapsed"]),
 	]
-	if gd != null and bool(gd.get("endless_mode")):
-		lines.append("- **Endless Horde Wave:** `Wave %d` (%d Overclock wave(s))" % [int(gd.get("endless_wave")), int(gd.get("endless_overclock_waves"))])
+	if bool(info["endless_mode"]):
+		lines.append("- **Endless Horde Wave:** `Wave %d` (%d Overclock wave(s))" % [
+			int(info["endless_wave"]), int(info["endless_overclock_waves"])
+		])
 	lines.append_array([
-		"- **Banana Parries:** `%d`" % parries,
-		"- **Close Calls:** `%d`" % close_calls,
-		"- **Crown Power Sockets:** `%d`" % sockets,
-		"- **Team Assists (Revive / Team Heal):** `%d`" % assists,
-		"- **Computed Act Rank:** **`%s`**" % rank,
+		"- **Banana Parries:** `%d`" % int(info["parries"]),
+		"- **Close Calls:** `%d`" % int(info["close_calls"]),
+		"- **Crown Power Sockets:** `%d`" % int(info["sockets"]),
+		"- **Team Assists (Revive / Team Heal):** `%d`" % int(info["assists"]),
+		"- **Computed Act Rank:** **`%s`**" % str(info["rank"]),
 		"",
 		"## Field Notes (Human Observation)",
 		"- [ ] Route tried & why:",
@@ -98,12 +146,54 @@ static func build_markdown() -> String:
 		"- [ ] Controls / legibility / sound note (and would you replay?):",
 		"",
 	])
-	return "\n".join(lines)
+	return _redact_home_paths("\n".join(lines))
+
+
+static func _encode_query(params: Array[Array]) -> String:
+	var parts: Array[String] = []
+	for pair in params:
+		parts.append("%s=%s" % [str(pair[0]).uri_encode(), str(pair[1]).uri_encode()])
+	return "&".join(parts)
+
+
+static func build_issue_url(md: String = "") -> String:
+	var info := session_summary()
+	var note := _redact_home_paths(build_markdown() if md.is_empty() else md)
+	# Never include `labels=` in the query string: GitHub returns 404 for visitors without triage rights.
+	var base_params: Array[Array] = [
+		["template", "playtest.yml"],
+		["title", "Playtest: v%s (%s)" % [str(info["version"]), str(info["mode"])]],
+		["build", str(info["version"])],
+		["os", "%s / %s" % [str(info["os"]), str(info["window"])]],
+		["mode", str(info["mode"])],
+		["seats", str(info["seats"])],
+		["rank", str(info["rank"])],
+	]
+	var prefix := ISSUE_FORM_BASE + "?" + _encode_query(base_params) + "&session_note="
+	var budget := maxi(0, MAX_ISSUE_URL_LEN - prefix.length())
+	var encoded_note := note.uri_encode()
+	if encoded_note.length() > budget:
+		var trimmed := note
+		while trimmed.length() > 0 and trimmed.uri_encode().length() > maxi(0, budget - 24):
+			trimmed = trimmed.left(maxi(0, trimmed.length() - 64))
+		encoded_note = (trimmed + "\n...(truncated)").uri_encode()
+	return prefix + encoded_note
 
 
 static func default_export_path() -> String:
 	var stamp := Time.get_datetime_string_from_system(true).replace(":", "-")
-	return "user://playtest_notes/session_%s.md" % stamp
+	return notes_dir_path().path_join("session_%s.md" % stamp)
+
+
+static func open_notes_folder() -> bool:
+	var dir_path := notes_dir_path()
+	if not Guard.direct_path(dir_path):
+		return false
+	var abs_dir := ProjectSettings.globalize_path(dir_path)
+	var err := DirAccess.make_dir_recursive_absolute(abs_dir)
+	if err != OK and not DirAccess.dir_exists_absolute(abs_dir):
+		return false
+	return OS.shell_open(abs_dir) == OK
 
 
 static func _is_reserved_save_target(path: String) -> bool:
@@ -125,12 +215,32 @@ static func export_to_path(path: String) -> Dictionary:
 		return {"ok": false, "error": "Refused to overwrite campaign or replay save files"}
 	var base_dir := path.get_base_dir()
 	if base_dir != "":
-		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(base_dir))
+		if not Guard.direct_path(base_dir):
+			return {"ok": false, "error": "Unsafe or invalid directory"}
+		var abs_dir := ProjectSettings.globalize_path(base_dir)
+		var mk_err := DirAccess.make_dir_recursive_absolute(abs_dir)
+		if mk_err != OK and not DirAccess.dir_exists_absolute(abs_dir):
+			return {"ok": false, "error": "Could not create notes directory"}
+	var pending := path + ".tmp"
+	if not Guard.prepare_temp(pending):
+		return {"ok": false, "error": "Could not stage temporary note file"}
 	var md := build_markdown()
-	var f := FileAccess.open(path, FileAccess.WRITE)
+	var f := FileAccess.open(pending, FileAccess.WRITE)
 	if f == null:
 		return {"ok": false, "error": "Could not open file for writing"}
 	f.store_string(md)
+	var write_err := f.get_error()
 	f.flush()
 	f.close()
-	return {"ok": true, "path": path, "bytes": md.to_utf8_buffer().size()}
+	if write_err != OK or FileAccess.get_file_as_string(pending) != md:
+		DirAccess.remove_absolute(pending)
+		return {"ok": false, "error": "Could not verify written note"}
+	if DirAccess.rename_absolute(pending, path) != OK:
+		DirAccess.remove_absolute(pending)
+		return {"ok": false, "error": "Could not finalize note file"}
+	return {
+		"ok": true,
+		"path": path,
+		"filename": path.get_file(),
+		"bytes": md.to_utf8_buffer().size(),
+	}

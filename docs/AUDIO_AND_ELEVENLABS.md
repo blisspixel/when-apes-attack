@@ -10,7 +10,7 @@ In **Settings / Sound style**, choose **Camp recordings** to bypass the optional
 
 ## Optional generation
 
-The Python helper requests up to 13 sounds from ElevenLabs. Generation consumes paid quota. Audition the mix first. See [the roadmap](ROADMAP.md) and [issue #1](https://github.com/blisspixel/when-apes-attack/issues/1). The helper refuses redirects, checks the response type, size and MP3 header, and replaces a cue only after the response has been written. Keep credentials in the environment.
+The Python helper requests up to 13 sounds from ElevenLabs using the current `eleven_text_to_sound_v3` model (replacing deprecated `eleven_text_to_sound_v2`, removed March 1, 2027). Generation is strictly optional and consumes paid quota. Audition the mix first. See [the roadmap](ROADMAP.md) and [issue #1](https://github.com/blisspixel/when-apes-attack/issues/1). Record the model ID and generation date with any cue approved later so provenance stays accurate. The helper refuses redirects, checks the response type, size and MP3 header, and replaces a cue only after the response has been written. Keep credentials in the environment.
 
 ### How to Run
 ```powershell

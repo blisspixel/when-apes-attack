@@ -296,7 +296,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.13'
+          python-version: '3.15'
       - name: Cache official engine and template archives
         uses: actions/cache@v6
         with:
@@ -320,20 +320,64 @@ jobs:
             rehearsal/**/*.log
             rehearsal/**/*.json
 
+  web-rehearsal:
+    name: Single-threaded Web Export & Headless Browser Smoke (#30)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Cache Godot 4.8 Linux binary
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/godot-4.8
+          key: godot-4.8-stable-linux-x86_64
+      - name: Cache Godot 4.8 Web export templates
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-stable-web-templates-v1
+      - name: Export, deterministically zip, and smoke-test Web build in headless browser
+        run: |
+          set -euo pipefail
+          python3 scripts/rehearse_web.py --out-dir /tmp/web-rehearsal
+      - name: Verify web rehearsal artifacts
+        run: |
+          set -euo pipefail
+          for f in \
+            /tmp/web-rehearsal/when-apes-attack-web.zip \
+            /tmp/web-rehearsal/SHA256SUMS \
+            /tmp/web-rehearsal/web_rehearsal_receipt.json; do
+            test -s "$f" || { echo "Missing or empty web artifact: $f"; exit 1; }
+          done
+      - name: Upload packaged web rehearsal candidate and receipts (artifact only, no Pages deploy)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: packaged-web-rehearsal
+          path: /tmp/web-rehearsal
+          if-no-files-found: warn
+
   desktop-candidates:
-    name: Verify desktop archives and combined SHA256SUMS
-    needs: [packaged-rehearsal, native-desktop]
+    name: Verify release archives, combined SHA256SUMS & attest provenance
+    needs: [packaged-rehearsal, native-desktop, web-rehearsal]
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
         with:
           pattern: packaged-*-rehearsal
           path: candidates
-      - name: Collect all four verified archives
+      - name: Collect all five verified archives
         run: |
           set -euo pipefail
           mkdir desktop
-          for os in linux linux-arm64 windows macos; do
+          for os in linux linux-arm64 windows macos web; do
             dir="candidates/packaged-$os-rehearsal"
             (cd "$dir" && sha256sum -c SHA256SUMS)
             cp "$dir"/when-apes-attack-* desktop/
@@ -344,7 +388,14 @@ jobs:
           test -s when-apes-attack-linux-arm64.tar.gz
           test -s when-apes-attack-windows-x86_64.zip
           test -s when-apes-attack-macos-universal.zip
+          test -s when-apes-attack-web.zip
           sha256sum -c SHA256SUMS
+      - name: Attest build provenance for release archives and SHA256SUMS
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            desktop/when-apes-attack-*
+            desktop/SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-candidates

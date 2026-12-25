@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
+import json
 from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -49,6 +50,9 @@ class CueTest(TestCase):
         self.assertEqual(self.respond(b"ID3test"), 0)
         self.assertEqual(self.output.read_bytes(), b"ID3test")
         request = self.opener.return_value.open.call_args.args[0]
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(payload["model_id"], "eleven_text_to_sound_v3")
+        self.assertNotIn("eleven_text_to_sound_v2", request.data.decode("utf-8"))
         self.assertFalse(request.headers.get("Xi-api-key"))
         self.assertEqual(request.get_header("Xi-api-key"), "test-secret")
         handler = self.opener.call_args.args[0]

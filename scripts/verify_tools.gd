@@ -68,6 +68,20 @@ func _test_playtest_note_exporter() -> void:
 		"PlaytestNote blocks traversal paths and refuses to overwrite save_path"
 	)
 
+	var url: String = Note.build_issue_url(md)
+	var no_url_leak := home_env.is_empty() or not url.contains(home_env.uri_encode())
+	var home_posix := OS.get_environment("HOME")
+	if not home_posix.is_empty() and url.contains(home_posix.uri_encode()):
+		no_url_leak = false
+	_check(
+		url.begins_with("https://github.com/blisspixel/when-apes-attack/issues/new?")
+		and url.contains("template=playtest.yml")
+		and not url.contains("labels=")
+		and url.length() <= 6000
+		and no_url_leak,
+		"PlaytestNote issue URL targets playtest.yml without labels, leaks, or overflow (%d chars)" % url.length()
+	)
+
 
 func _test_pad_diagnostics_and_menu_layouts() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -109,13 +123,39 @@ func _test_pad_diagnostics_and_menu_layouts() -> void:
 		"Cycling deadzone profile updates MOVE_ZONES and AIM_ZONES thresholds"
 	)
 
+	_main._open_playtest_note()
+	await process_frame
+	var note_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
+	var has_note_btns := (
+		_main._sub_panel.find_child("CopyNoteBtn", true, false) != null
+		and _main._sub_panel.find_child("SendFeedbackBtn", true, false) != null
+	)
+	_main._open_arcade()
+	await process_frame
+	var arcade_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
+	load("res://scripts/ui/field_tests.gd").trials(_main)
+	await process_frame
+	var trials_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
+	if not bool(trials_audit["ok"]):
+		print("[TOOLS] Field trials audit errors: ", trials_audit["errors"])
 	_main._open_settings()
 	await process_frame
 	var sett_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
 	_check(
-		bool(ctrl_audit["ok"]) and bool(diag_audit["ok"]) and bool(sett_audit["ok"]),
-		"Controls (%d), Pad Diagnostics (%d), and Settings (%d) pass 960x540 layout bounds" % [
-			int(ctrl_audit["checked"]), int(diag_audit["checked"]), int(sett_audit["checked"])
+		has_note_btns
+		and bool(ctrl_audit["ok"])
+		and bool(diag_audit["ok"])
+		and bool(note_audit["ok"])
+		and bool(arcade_audit["ok"])
+		and bool(trials_audit["ok"])
+		and bool(sett_audit["ok"]),
+		"Controls (%d), PadDiag (%d), Note (%d), Arcade (%d), Trials (%d), and Settings (%d) pass 960x540 layout bounds" % [
+			int(ctrl_audit["checked"]),
+			int(diag_audit["checked"]),
+			int(note_audit["checked"]),
+			int(arcade_audit["checked"]),
+			int(trials_audit["checked"]),
+			int(sett_audit["checked"]),
 		]
 	)
 
@@ -188,6 +228,40 @@ func _test_hud_and_shop_layout_audit() -> void:
 	_check(neg_overlap and neg_bounds, "HudLayoutAudit negative check catches overlaps and viewport clipping")
 
 
+func _test_delivery_save_isolation() -> void:
+	# Issue #10: empty profile gains no save file, existing save stays byte-for-byte identical.
+	var empty_path := str(_data.save_path)
+	var delivery: Node = load("res://scripts/modes/special_delivery.gd").new()
+	delivery.coop_mode = false
+	delivery.trial = 1
+	root.add_child(delivery)
+	for _i in range(4):
+		await physics_frame
+	delivery.free()
+	var empty_clean := not FileAccess.file_exists(empty_path)
+
+	_data.reset_run(1, false, false)
+	_data.score = 1234
+	_data.save_campaign_checkpoint()
+	var before_bytes := FileAccess.get_file_as_bytes(empty_path)
+	var delivery2: Node = load("res://scripts/modes/special_delivery.gd").new()
+	delivery2.coop_mode = true
+	delivery2.trial = 2
+	root.add_child(delivery2)
+	for _i in range(4):
+		await physics_frame
+	delivery2.free()
+	var after_bytes := FileAccess.get_file_as_bytes(empty_path)
+	if FileAccess.file_exists(empty_path):
+		DirAccess.remove_absolute(empty_path)
+	if FileAccess.file_exists(empty_path + ".bak"):
+		DirAccess.remove_absolute(empty_path + ".bak")
+	_check(
+		empty_clean and not before_bytes.is_empty() and before_bytes == after_bytes,
+		"Special Delivery leaves empty profile clean and existing campaign save byte-identical"
+	)
+
+
 func _run() -> void:
 	_data = root.get_node("GameData")
 	_seat = root.get_node("SeatInput")
@@ -197,6 +271,7 @@ func _run() -> void:
 		quit(2)
 		return
 	_test_playtest_note_exporter()
+	await _test_delivery_save_isolation()
 	await _test_pad_diagnostics_and_menu_layouts()
 	await _test_hud_and_shop_layout_audit()
 	_seat.unassign_seat(0)

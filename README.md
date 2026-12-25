@@ -11,7 +11,7 @@ In July 2000, a team at DigiPen Summer Computer Camp made a game in a week: a gr
 
 ## Play
 
-**[Download the latest release (`v0.16.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds structured **Endless Horde waves** with voluntary **2× Overclock** risk contracts, **Match Point** & ballistic lead cues in **The Last Tree Cup**, **Time Trial** finish record deltas & sector split receipts (plus hardened `TrialGhost.read_best()`), **Wheelie Parry**, and live **Pad Diagnostics** & offline **Playtest Notes**.
+**[Download the latest release (`v0.17.0`)](https://github.com/blisspixel/when-apes-attack/releases/latest)** — adds a **single-threaded Web export**, **byte-reproducible Linux & Windows archives** with **GitHub build provenance attestations**, one-click **Playtest note & feedback** flow (offline file, clipboard, folder & prefilled GitHub issue form), **Linux ARM64** desktop builds, and **Endless Horde 2× Overclock waves**.
 
 Windows builds are unsigned and macOS builds use an ad hoc signature without notarization; read the [release verification and launch guide](docs/RELEASE_REHEARSAL.md) before opening a download.
 
@@ -20,6 +20,7 @@ Windows builds are unsigned and macOS builds use an ad hoc signature without not
 | Windows x86_64 | Open `play-windows.bat` with the EXE and PCK together | Double-click `play.bat` or `open-editor.bat` |
 | macOS, Apple silicon or Intel | Open `When Apes Attack.app` or use `play-macos.command` | Open `game/project.godot` in Godot and press F5 |
 | Linux x86_64 or ARM64 | Run `./play-linux.sh` in the extracted directory | Run `godot --path game` from the repository root |
+| Web (single-threaded) | Serve `when-apes-attack-web.zip` over HTTP (no COOP/COEP headers needed) | Export the `Web` preset in Godot 4.8 or run `python scripts/rehearse_web.py` |
 
 Linux source builds require glibc 2.34 or later. On Windows, set `GODOT_BIN` to override engine discovery. On a fresh source checkout, run `godot --headless --path game --import` or open the project in the editor once before launching.
 

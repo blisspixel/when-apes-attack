@@ -268,6 +268,207 @@ def _free_port() -> int:
         return int(s.getsockname()[1])
 
 
+def _tail_file(path: Path, max_lines: int = 12) -> str:
+    if not path.is_file():
+        return ""
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    return "\n".join(lines[-max_lines:])
+
+
+def _smoke_url_in_chromium(
+    chrome: str,
+    url: str,
+    timeout_s: float = 45.0,
+    readiness_s: float = 45.0,
+    retries: int = 1,
+) -> dict:
+    last_error: Exception | None = None
+    for attempt in range(retries + 1):
+        cdp_port = _free_port()
+        console_lines: list[str] = []
+        exceptions: list[str] = []
+        bad_logs: list[str] = []
+        canvas_ok = False
+        engine_started = False
+        ws_url = ""
+        try:
+            with tempfile.TemporaryDirectory(prefix="waa-cdp-", ignore_cleanup_errors=True) as profile:
+                stderr_log = Path(profile) / "chromium_stderr.log"
+                flags = [
+                    chrome,
+                    "--headless=new",
+                    "--disable-gpu-sandbox",
+                    "--use-gl=angle",
+                    "--use-angle=swiftshader",
+                    "--enable-webgl",
+                    "--ignore-gpu-blocklist",
+                    "--no-first-run",
+                    "--disable-extensions",
+                    "--disable-dev-shm-usage",
+                    "--mute-audio",
+                    f"--remote-debugging-port={cdp_port}",
+                    f"--user-data-dir={profile}",
+                    "about:blank",
+                ]
+                if os.environ.get("GITHUB_ACTIONS") == "true" or (
+                    hasattr(os, "geteuid") and os.geteuid() == 0
+                ):
+                    flags.insert(1, "--no-sandbox")
+                with stderr_log.open("wb") as err_fh:
+                    proc = subprocess.Popen(
+                        flags,
+                        stdout=subprocess.DEVNULL,
+                        stderr=err_fh,
+                        start_new_session=True,
+                    )
+                cdp = None
+                try:
+                    deadline = time.monotonic() + readiness_s
+                    while time.monotonic() < deadline:
+                        if proc.poll() is not None:
+                            break
+                        try:
+                            with urllib.request.urlopen(
+                                f"http://127.0.0.1:{cdp_port}/json/list", timeout=2
+                            ) as r:
+                                targets = json.loads(r.read().decode("utf-8"))
+                            page = next(
+                                (
+                                    t
+                                    for t in targets
+                                    if t.get("type") == "page" and t.get("webSocketDebuggerUrl")
+                                ),
+                                None,
+                            )
+                            if page:
+                                ws_url = page["webSocketDebuggerUrl"]
+                                break
+                        except Exception:
+                            time.sleep(0.25)
+                    if not ws_url:
+                        tail = _tail_file(stderr_log)
+                        rc = proc.poll()
+                        detail = f"rc={rc}" if rc is not None else f"timeout={readiness_s:.1f}s"
+                        raise RuntimeError(
+                            f"Chromium DevTools endpoint did not become ready ({detail})"
+                            + (f"\nChromium stderr:\n{tail}" if tail else "")
+                        )
+
+                    cdp = _MinimalCDP(ws_url)
+                    cdp.send_cmd("Runtime.enable")
+                    cdp.send_cmd("Log.enable")
+                    cdp.send_cmd("Page.enable")
+                    cdp.send_cmd("Page.navigate", {"url": url})
+
+                    eval_id = -1
+                    last_poll = 0.0
+                    smoke_deadline = time.monotonic() + timeout_s
+                    while time.monotonic() < smoke_deadline:
+                        now = time.monotonic()
+                        if now - last_poll >= 1.5:
+                            last_poll = now
+                            eval_id = cdp.send_cmd(
+                                "Runtime.evaluate",
+                                {
+                                    "expression": (
+                                        "(() => { const c = document.querySelector('canvas');"
+                                        " return {w: c ? c.width : 0, h: c ? c.height : 0,"
+                                        " status: (document.getElementById('status')?.style.display || '')}; })()"
+                                    ),
+                                    "returnByValue": True,
+                                },
+                            )
+                        msg = cdp.recv_json()
+                        if not msg:
+                            continue
+                        method = msg.get("method", "")
+                        if method == "Runtime.consoleAPICalled":
+                            args = msg.get("params", {}).get("args", [])
+                            line = " ".join(str(a.get("value", a.get("description", ""))) for a in args)
+                            console_lines.append(line)
+                            if "Godot Engine" in line or "single-threaded" in line:
+                                engine_started = True
+                        elif method == "Runtime.exceptionThrown":
+                            details = msg.get("params", {}).get("exceptionDetails", {})
+                            exceptions.append(
+                                details.get("text", "")
+                                + " "
+                                + str(details.get("exception", {}).get("description", ""))
+                            )
+                        elif method == "Log.entryAdded":
+                            entry = msg.get("params", {}).get("entry", {})
+                            txt = str(entry.get("text", ""))
+                            lvl = str(entry.get("level", ""))
+                            if lvl == "error" or any(m in txt for m in ERROR_MARKERS):
+                                bad_logs.append(f"{lvl}: {txt}")
+                        elif msg.get("id") == eval_id:
+                            val = msg.get("result", {}).get("result", {}).get("value", {})
+                            if (
+                                isinstance(val, dict)
+                                and int(val.get("w", 0)) >= 300
+                                and int(val.get("h", 0)) >= 200
+                            ):
+                                canvas_ok = True
+                                if engine_started:
+                                    break
+                    if canvas_ok and engine_started:
+                        grace_end = time.monotonic() + 4.0
+                        while time.monotonic() < grace_end:
+                            msg = cdp.recv_json()
+                            if not msg:
+                                continue
+                            method = msg.get("method", "")
+                            if method == "Runtime.consoleAPICalled":
+                                args = msg.get("params", {}).get("args", [])
+                                console_lines.append(
+                                    " ".join(str(a.get("value", a.get("description", ""))) for a in args)
+                                )
+                            elif method == "Runtime.exceptionThrown":
+                                details = msg.get("params", {}).get("exceptionDetails", {})
+                                exceptions.append(details.get("text", ""))
+                            elif method == "Log.entryAdded":
+                                entry = msg.get("params", {}).get("entry", {})
+                                txt = str(entry.get("text", ""))
+                                if entry.get("level") == "error" or any(m in txt for m in ERROR_MARKERS):
+                                    bad_logs.append(txt)
+                finally:
+                    if cdp:
+                        cdp.close()
+                    try:
+                        os.killpg(proc.pid, signal.SIGTERM)
+                    except OSError:
+                        proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        try:
+                            os.killpg(proc.pid, signal.SIGKILL)
+                        except OSError:
+                            proc.kill()
+                        proc.wait(timeout=5)
+
+            marker_hits = [ln for ln in console_lines if any(m in ln for m in ERROR_MARKERS)]
+            return {
+                "url": url,
+                "attempt": attempt + 1,
+                "passed": canvas_ok and engine_started and not exceptions and not bad_logs and not marker_hits,
+                "canvas_ok": canvas_ok,
+                "engine_started": engine_started,
+                "exceptions": exceptions,
+                "bad_logs": bad_logs,
+                "console_marker_hits": marker_hits,
+                "console_lines_sample": console_lines[:25],
+            }
+        except RuntimeError as exc:
+            last_error = exc
+            if not ws_url and attempt < retries:
+                time.sleep(0.5)
+                continue
+            raise
+    assert last_error is not None
+    raise last_error
+
+
 def smoke_test_in_chromium(unpacked: Path, timeout_s: float = 45.0) -> dict:
     chrome = _find_chromium()
     if not chrome:
@@ -280,163 +481,41 @@ def smoke_test_in_chromium(unpacked: Path, timeout_s: float = 45.0) -> dict:
     server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     server_thread.start()
 
-    cdp_port = _free_port()
-    console_lines: list[str] = []
-    exceptions: list[str] = []
-    bad_logs: list[str] = []
-    canvas_ok = False
-    engine_started = False
-
     try:
         # Confirm lookout.html is served directly with HTTP 200.
         with urllib.request.urlopen(f"http://127.0.0.1:{http_port}/lookout.html", timeout=10) as resp:
             if resp.status != 200:
                 raise RuntimeError(f"lookout.html returned HTTP {resp.status}")
 
-        with tempfile.TemporaryDirectory(prefix="waa-cdp-", ignore_cleanup_errors=True) as profile:
-            flags = [
-                chrome,
-                "--headless=new",
-                "--disable-gpu-sandbox",
-                "--use-gl=angle",
-                "--use-angle=swiftshader",
-                "--enable-webgl",
-                "--ignore-gpu-blocklist",
-                "--no-first-run",
-                "--disable-extensions",
-                "--disable-dev-shm-usage",
-                "--mute-audio",
-                f"--remote-debugging-port={cdp_port}",
-                f"--user-data-dir={profile}",
-                "about:blank",
-            ]
-            if os.environ.get("GITHUB_ACTIONS") == "true" or (hasattr(os, "geteuid") and os.geteuid() == 0):
-                flags.insert(1, "--no-sandbox")
-            proc = subprocess.Popen(
-                flags,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-            cdp = None
-            try:
-                # Wait for DevTools target listing.
-                ws_url = ""
-                deadline = time.monotonic() + 15.0
-                while time.monotonic() < deadline:
-                    try:
-                        with urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json/list", timeout=2) as r:
-                            targets = json.loads(r.read().decode("utf-8"))
-                        page = next((t for t in targets if t.get("type") == "page" and t.get("webSocketDebuggerUrl")), None)
-                        if page:
-                            ws_url = page["webSocketDebuggerUrl"]
-                            break
-                    except Exception:
-                        time.sleep(0.2)
-                if not ws_url:
-                    raise RuntimeError("Chromium DevTools endpoint did not become ready")
-
-                cdp = _MinimalCDP(ws_url)
-                cdp.send_cmd("Runtime.enable")
-                cdp.send_cmd("Log.enable")
-                cdp.send_cmd("Page.enable")
-                cdp.send_cmd("Page.navigate", {"url": f"http://127.0.0.1:{http_port}/index.html"})
-
-                eval_id = -1
-                last_poll = 0.0
-                smoke_deadline = time.monotonic() + timeout_s
-                while time.monotonic() < smoke_deadline:
-                    now = time.monotonic()
-                    if now - last_poll >= 1.5:
-                        last_poll = now
-                        eval_id = cdp.send_cmd(
-                            "Runtime.evaluate",
-                            {
-                                "expression": (
-                                    "(() => { const c = document.querySelector('canvas');"
-                                    " return {w: c ? c.width : 0, h: c ? c.height : 0,"
-                                    " status: (document.getElementById('status')?.style.display || '')}; })()"
-                                ),
-                                "returnByValue": True,
-                            },
-                        )
-                    msg = cdp.recv_json()
-                    if not msg:
-                        continue
-                    method = msg.get("method", "")
-                    if method == "Runtime.consoleAPICalled":
-                        args = msg.get("params", {}).get("args", [])
-                        line = " ".join(str(a.get("value", a.get("description", ""))) for a in args)
-                        console_lines.append(line)
-                        if "Godot Engine" in line or "single-threaded" in line:
-                            engine_started = True
-                    elif method == "Runtime.exceptionThrown":
-                        details = msg.get("params", {}).get("exceptionDetails", {})
-                        exceptions.append(details.get("text", "") + " " + str(details.get("exception", {}).get("description", "")))
-                    elif method == "Log.entryAdded":
-                        entry = msg.get("params", {}).get("entry", {})
-                        txt = str(entry.get("text", ""))
-                        lvl = str(entry.get("level", ""))
-                        if lvl == "error" or any(m in txt for m in ERROR_MARKERS):
-                            bad_logs.append(f"{lvl}: {txt}")
-                    elif msg.get("id") == eval_id:
-                        val = msg.get("result", {}).get("result", {}).get("value", {})
-                        if isinstance(val, dict) and int(val.get("w", 0)) >= 300 and int(val.get("h", 0)) >= 200:
-                            canvas_ok = True
-                            if engine_started:
-                                # Keep listening briefly to catch late warnings/errors.
-                                break
-                if canvas_ok and engine_started:
-                    grace_end = time.monotonic() + 4.0
-                    while time.monotonic() < grace_end:
-                        msg = cdp.recv_json()
-                        if not msg:
-                            continue
-                        method = msg.get("method", "")
-                        if method == "Runtime.consoleAPICalled":
-                            args = msg.get("params", {}).get("args", [])
-                            console_lines.append(
-                                " ".join(str(a.get("value", a.get("description", ""))) for a in args)
-                            )
-                        elif method == "Runtime.exceptionThrown":
-                            details = msg.get("params", {}).get("exceptionDetails", {})
-                            exceptions.append(details.get("text", ""))
-                        elif method == "Log.entryAdded":
-                            entry = msg.get("params", {}).get("entry", {})
-                            txt = str(entry.get("text", ""))
-                            if entry.get("level") == "error" or any(m in txt for m in ERROR_MARKERS):
-                                bad_logs.append(txt)
-            finally:
-                if cdp:
-                    cdp.close()
-                try:
-                    os.killpg(proc.pid, signal.SIGTERM)
-                except OSError:
-                    proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    try:
-                        os.killpg(proc.pid, signal.SIGKILL)
-                    except OSError:
-                        proc.kill()
-                    proc.wait(timeout=5)
+        base_url = f"http://127.0.0.1:{http_port}/index.html"
+        trial_url = f"http://127.0.0.1:{http_port}/index.html?trial=open_belt"
+        main_smoke = _smoke_url_in_chromium(chrome, base_url, timeout_s=timeout_s)
+        trial_smoke = _smoke_url_in_chromium(chrome, trial_url, timeout_s=timeout_s)
     finally:
         httpd.shutdown()
         httpd.server_close()
 
     http_errors = [(p, c) for p, c in _QuietHandler.status_log if c >= 400 and p != "/favicon.ico"]
-    marker_hits = [ln for ln in console_lines if any(m in ln for m in ERROR_MARKERS)]
-    passed = canvas_ok and engine_started and not exceptions and not bad_logs and not marker_hits and not http_errors
+    trial_ok = bool(trial_smoke.get("passed", False))
+    passed = bool(main_smoke.get("passed", False)) and trial_ok and not http_errors
     return {
         "passed": passed,
-        "canvas_ok": canvas_ok,
-        "engine_started": engine_started,
+        "canvas_ok": bool(main_smoke.get("canvas_ok", False)),
+        "engine_started": bool(main_smoke.get("engine_started", False)),
+        "trial_deep_link_ok": trial_ok,
         "http_errors": http_errors,
-        "exceptions": exceptions,
-        "bad_logs": bad_logs,
-        "console_marker_hits": marker_hits,
-        "console_lines_sample": console_lines[:25],
+        "exceptions": main_smoke.get("exceptions", []),
+        "bad_logs": main_smoke.get("bad_logs", []),
+        "console_marker_hits": main_smoke.get("console_marker_hits", []),
+        "console_lines_sample": main_smoke.get("console_lines_sample", []),
+        "trial_smoke": {
+            "passed": trial_ok,
+            "canvas_ok": bool(trial_smoke.get("canvas_ok", False)),
+            "engine_started": bool(trial_smoke.get("engine_started", False)),
+            "exceptions": trial_smoke.get("exceptions", []),
+            "bad_logs": trial_smoke.get("bad_logs", []),
+            "console_marker_hits": trial_smoke.get("console_marker_hits", []),
+        },
     }
 
 

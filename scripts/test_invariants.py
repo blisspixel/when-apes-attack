@@ -1,8 +1,10 @@
 """Repository-wide structural, asset, kinematic reachability, and security invariants."""
 
+import hashlib
 import math
 from pathlib import Path
 import re
+import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -201,6 +203,56 @@ class RepoInvariantTests(unittest.TestCase):
                     text = src.read_text(encoding="utf-8", errors="ignore")
                     for pat in secret_res:
                         self.assertIsNone(pat.search(text), f"Secret-like token matched in {src}")
+
+    def test_archive_2000_cryptographic_preservation(self):
+        expected_tree = "c00d885110d4ccd31bf84f8d796ab8f6d6be4156"
+        expected_exe_sha = "77b9dc89e66ae07d408ed2a421e32c0530b350eb5c421f91cfef0b2a8e7d697b"
+        if (ROOT / ".git").exists():
+            tree = subprocess.check_output(
+                ["git", "rev-parse", "HEAD:archive-2000"], cwd=ROOT, text=True
+            ).strip()
+            self.assertEqual(tree, expected_tree)
+        for rel in ("archive-2000/frodo/Frodo.exe", "archive-2000/frodo/Debug/Frodo.exe"):
+            digest = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+            self.assertEqual(digest, expected_exe_sha, f"SHA-256 mismatch for {rel}")
+        wav_pairs = (
+            ("monkeydie.wav", "monkeydie.wav"),
+            ("Pistolshot.wav", "pistolshot.wav"),
+            ("herohit.wav", "herohit.wav"),
+            ("healthup.wav", "healthup.wav"),
+        )
+        for arch_name, game_name in wav_pairs:
+            orig = (ROOT / "archive-2000/frodo/data/Sounds" / arch_name).read_bytes()
+            copied = (GAME_DIR / "assets/sfx" / game_name).read_bytes()
+            self.assertEqual(copied, orig, f"Preserved WAV diverged: {game_name}")
+
+    def test_ci_and_web_supply_chain_security(self):
+        ci_text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("permissions:\n  contents: read\n", ci_text)
+        self.assertNotIn("contents: write", ci_text)
+        self.assertNotIn("pages: write", ci_text)
+        checkout_blocks = re.findall(
+            r"uses:\s*actions/checkout@[^\n]+(?:\n(?:[ \t]+.*))*?(?=\n\s*- |\n\s{0,2}\w+:|\Z)",
+            ci_text,
+        )
+        self.assertGreaterEqual(len(checkout_blocks), 1)
+        for block in checkout_blocks:
+            self.assertIn("persist-credentials: false", block)
+
+        web_py = (ROOT / "scripts/rehearse_web.py").read_text(encoding="utf-8")
+        m_sha = re.search(r'WEB_TEMPLATE_SHA512\s*=\s*\(\s*"([0-9a-f]+)"', web_py)
+        self.assertIsNotNone(m_sha)
+        self.assertEqual(len(m_sha.group(1)), 128)
+
+    def test_wave1_static_regression_guards(self):
+        player_src = (GAME_DIR / "scripts/entities/player.gd").read_text(encoding="utf-8")
+        beam_block = player_src.split("func _fire_laser_beam(", 1)[1].split("func on_air_kill_refuel(", 1)[0]
+        self.assertIn('"power_sockets"', beam_block)
+        self.assertIn("set_last_attacker", beam_block)
+
+        museum_src = (GAME_DIR / "scripts/modes/classic_museum.gd").read_text(encoding="utf-8")
+        death_block = museum_src.split("if _lives <= 0:", 1)[1].split("# --- 7. DrawDeadMonkeys()", 1)[0]
+        self.assertIn("return", death_block)
 
 
 if __name__ == "__main__":

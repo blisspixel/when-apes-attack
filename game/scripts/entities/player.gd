@@ -276,7 +276,7 @@ func _physics_process(delta: float) -> void:
 		_move_on_stage()
 		var partner_near := false
 		for p in get_tree().get_nodes_in_group("player"):
-			if p != self and p is Node2D and not p.get("is_downed"):
+			if is_instance_valid(p) and p != self and p is Node2D and not bool(p.get("is_downed")):
 				if p.global_position.distance_to(global_position) <= 85.0:
 					partner_near = true
 					break
@@ -509,7 +509,8 @@ func _on_landed() -> void:
 		AudioEngine.play_synth("explosion", 0.9, 1.1, -5.0)
 		for enemy in get_tree().get_nodes_in_group("enemies"):
 			if enemy.global_position.distance_to(global_position) <= 170.0 and enemy.has_method("take_damage"):
-				var push_dir: Vector2 = (enemy.global_position - global_position).normalized()
+				var rel: Vector2 = enemy.global_position - global_position
+				var push_dir: Vector2 = rel.normalized() if rel.length_squared() > 0.0001 else Vector2(facing, 0.0)
 				if enemy.has_method("set_last_attacker"):
 					enemy.set_last_attacker(player_id)
 				enemy.take_damage(42.0, push_dir * 380.0 + Vector2(0, -240.0), "slam")
@@ -731,7 +732,7 @@ func _fire_laser_beam(origin: Vector2, damage: float, col: Color) -> void:
 	var beam_len := beam_vec.length()
 	var beam_n := beam_vec.normalized() if beam_len > 1.0 else aim_dir
 
-	for target in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("damageable_props"):
+	for target in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("damageable_props") + get_tree().get_nodes_in_group("power_sockets"):
 		if not is_instance_valid(target) or not target.has_method("take_damage"):
 			continue
 		var rel: Vector2 = target.global_position - origin
@@ -753,6 +754,8 @@ func _fire_laser_beam(origin: Vector2, damage: float, col: Color) -> void:
 		if proj_b >= -20.0 and proj_b <= beam_len + 25.0:
 			var closest_b := origin + beam_n * clampf(proj_b, 0.0, beam_len)
 			if banana.global_position.distance_to(closest_b) <= 26.0:
+				if banana.has_method("set_last_attacker"):
+					banana.set_last_attacker(player_id)
 				banana.deflect_by_player(beam_n)
 				Juice.spawn_burst(get_parent(), banana.global_position, col, 8, 180.0, 120.0, 4.0)
 
@@ -811,13 +814,18 @@ func take_damage(amount: int, knock: Vector2 = Vector2.ZERO) -> void:
 			player_died.emit()
 		else:
 			for p in get_tree().get_nodes_in_group("player"):
-				if p.has_method("revive_full"):
+				if is_instance_valid(p) and p.has_method("revive_full"):
 					p.set("is_downed", false)
 					p.set("_revive_progress", 0.0)
 					p.set("_invuln_timer", 1.6)
 					p.set("jet_fuel", float(p.get("max_jet_fuel")))
 					p.set("is_slamming", false)
 					p.set("is_dashing", false)
+					p.set("velocity", Vector2.ZERO)
+					p.set("_jump_buffer", 0.0)
+					p.set("_dash_buffer", 0.0)
+					p.set("_p2_jump_prev", false)
+					p.set("_p2_dash_prev", false)
 			GameData.health = GameData.max_health
 			GameData.p2_health = GameData.max_health
 			Juice.spawn_shockwave(get_parent(), global_position, 150.0, Color(1.0, 0.85, 0.1))

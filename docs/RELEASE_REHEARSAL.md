@@ -33,8 +33,11 @@ The `desktop-candidates` job keeps repository contents read-only and adds `id-to
 
 ```sh
 gh attestation verify when-apes-attack-linux-x86_64.tar.gz -R blisspixel/when-apes-attack
-gh release verify-asset v0.17.0 when-apes-attack-linux-x86_64.tar.gz -R blisspixel/when-apes-attack
+gh release verify v0.18.0 -R blisspixel/when-apes-attack
+gh release verify-asset v0.18.0 when-apes-attack-linux-x86_64.tar.gz -R blisspixel/when-apes-attack
 ```
+
+GitHub mints immutable release attestations asynchronously a few seconds after a release is published; wait briefly before running `gh release verify` and `gh release verify-asset`.
 
 - **Linux x86_64, Linux ARM64, Windows x86_64, and Web:** `game/scenes/main.tscn` stores `unique_id=1`, `rehearse_packaged_linux.sh` double-exports the PCK and fails on mismatch, and archive builders normalize permissions, ownership, ordering, and `SOURCE_DATE_EPOCH` timestamps (`gzip -n` / deterministic `ZipInfo`). Rebuilding the same tagged commit with the same Godot 4.8 binary and export templates reproduces identical archive bytes.
 - **macOS universal:** Attested by `actions/attest@v4`; ad hoc `codesign` signatures may differ across rebuilds.

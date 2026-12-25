@@ -384,6 +384,7 @@ func _step_2000_frame() -> void:
 						if _lives <= 0:
 							_mode = 6
 							_wait_timer = 1.8
+							return
 					break
 	else:
 		_hit_delay += 1

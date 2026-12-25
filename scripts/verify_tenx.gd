@@ -81,6 +81,32 @@ func _test_crown_power_sockets() -> void:
 	sock2.take_damage(28.0, Vector2.RIGHT, "lasergun")
 	_check(bool(sock2.call("is_socket_powered")), "999-Volt Rail activates Crown Power Socket directly")
 
+	# End-to-end live beam test: firing the 999-Volt Rail hits power_sockets AND preserves banana owner_player_id.
+	var sock_beam := Area2D.new()
+	sock_beam.set_script(prop_script)
+	sock_beam.set("prop_kind", "socket")
+	sock_beam.global_position = Vector2(540.0, 368.0)
+	_world.add_child(sock_beam)
+	var rail_banana := Area2D.new()
+	rail_banana.set_script(load("res://scripts/entities/banana_projectile.gd"))
+	rail_banana.global_position = Vector2(460.0, 368.0)
+	rail_banana.set("damage", 12)
+	rail_banana.set("allow_graze", true)
+	rail_banana.set("velocity", Vector2.ZERO)
+	rail_banana.set("fall_gravity", 0.0)
+	_world.add_child(rail_banana)
+	var rail_player := _spawn_player(0, Vector2(300.0, 380.0))
+	rail_player.facing = 1.0
+	rail_player.aim_dir = Vector2.RIGHT
+	await physics_frame
+	rail_player.call("_fire_laser_beam", rail_player.global_position + Vector2(26.0, -12.0), 28.0, Color(0.0, 0.96, 1.0))
+	_check(
+		bool(sock_beam.call("is_socket_powered"))
+		and bool(rail_banana.get("parried"))
+		and int(rail_banana.get("owner_player_id")) == 0,
+		"999-Volt Rail beam powers Crown Power Socket live and assigns banana owner_player_id"
+	)
+
 	var sock3 := Area2D.new()
 	sock3.set_script(prop_script)
 	sock3.set("prop_kind", "socket")
@@ -95,13 +121,14 @@ func _test_crown_power_sockets() -> void:
 	banana.set("fall_gravity", 0.0)
 	_world.add_child(banana)
 	await physics_frame
+	var parries0: int = int(_data.act_parries)
 	banana.deflect_by_player(Vector2.RIGHT)
 	for _i in 10:
 		await physics_frame
 		if bool(sock3.call("is_socket_powered")):
 			break
 	_check(
-		bool(sock3.call("is_socket_powered")) and int(_data.act_parries) == 1,
+		bool(sock3.call("is_socket_powered")) and int(_data.act_parries) == parries0 + 1,
 		"Deflected enemy banana flies into socket and records act_parries"
 	)
 	_juice.reset()

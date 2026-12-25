@@ -139,6 +139,18 @@ static func build_markdown() -> String:
 		"- **Crown Power Sockets:** `%d`" % int(info["sockets"]),
 		"- **Team Assists (Revive / Team Heal):** `%d`" % int(info["assists"]),
 		"- **Computed Act Rank:** **`%s`**" % str(info["rank"]),
+	])
+	var bench: Variant = gd.get("last_benchmark") if gd else null
+	if bench is Dictionary and not (bench as Dictionary).is_empty():
+		var bd := bench as Dictionary
+		lines.append_array([
+			"",
+			"## Latest Benchmark",
+			"- **FPS / p99:** `%.1f FPS` / `%.2f ms`" % [float(bd.get("fps", 0.0)), float(bd.get("p99_ms", 0.0))],
+			"- **Late frames (>16.67 ms) / Total:** `%d` / `%d`" % [int(bd.get("late", 0)), int(bd.get("frames", 0))],
+			"- **Verdict:** `%s`" % str(bd.get("verdict", "UNKNOWN")),
+		])
+	lines.append_array([
 		"",
 		"## Field Notes (Human Observation)",
 		"- [ ] Route tried & why:",

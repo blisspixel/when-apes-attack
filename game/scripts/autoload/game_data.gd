@@ -431,6 +431,8 @@ var act_parries: int = 0
 var act_close_calls: int = 0
 var act_sockets: int = 0
 var act_team_assists: int = 0
+# Latest Canopy Rally Benchmark report (in-memory only; never written to save file)
+var last_benchmark: Dictionary = {}
 
 const SAVE_PATH := "user://when_apes_attack_save.cfg"
 

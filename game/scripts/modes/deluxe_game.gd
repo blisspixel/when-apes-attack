@@ -1038,7 +1038,8 @@ func _spawn_mid_boss(mid_id: String) -> void:
 	mb.set("stage_width", float(_stage["width"]))
 	mb.set("gravity_scale", float(_stage["gravity_scale"]))
 	mb.set("ground_y", float(_stage["ground_y"]))
-	var spawn_x := clampf(_player.global_position.x + 360.0, 200.0, float(_stage["width"]) - 200.0)
+	var player_x := _player.global_position.x if is_instance_valid(_player) else 480.0
+	var spawn_x := clampf(player_x + 360.0, 200.0, float(_stage["width"]) - 200.0)
 	mb.global_position = Vector2(spawn_x, float(_stage["ground_y"]) - 120.0)
 	mb.mid_boss_hp_changed.connect(func(bname: String, hp: float, mhp: float) -> void:
 		_hud.update_named_boss_bar(bname, hp, mhp)
@@ -1046,6 +1047,8 @@ func _spawn_mid_boss(mid_id: String) -> void:
 	mb.mid_boss_defeated.connect(func(_pos: Vector2) -> void:
 		_mid_boss_alive = false
 		_mid_boss = null
+		if _stage["has_bananalator"]:
+			_conveyor_dir_mult = 1.0
 		_check_stage_objective()
 	)
 	call_deferred("add_child", mb)
@@ -1066,7 +1069,8 @@ func _check_stage_objective() -> void:
 			_stage_cleared = true
 			AudioEngine.play_synth("unlock", 0.95, 1.05, -2.0)
 			Juice.add_shake(0.3)
-			Juice.spawn_floating_text(self, _player.global_position + Vector2(0, -70), "EXIT UNLOCKED! ROLL RIGHT >>>", Color(0.25, 1.0, 0.35), 22)
+			var banner_pos := (_player.global_position if is_instance_valid(_player) else Vector2(480.0, float(_stage["ground_y"]) - 60.0)) + Vector2(0, -70)
+			Juice.spawn_floating_text(self, banner_pos, "EXIT UNLOCKED! ROLL RIGHT >>>", Color(0.25, 1.0, 0.35), 22)
 	_update_objective_text()
 
 

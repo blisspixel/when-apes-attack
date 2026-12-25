@@ -82,6 +82,32 @@ func _test_playtest_note_exporter() -> void:
 		"PlaytestNote issue URL targets playtest.yml without labels, leaks, or overflow (%d chars)" % url.length()
 	)
 
+	var bench_script := load("res://scripts/modes/benchmark.gd")
+	var v_pass: Dictionary = bench_script.classify_60hz({"fps": 60.0, "p99_ms": 16.5, "late": 0}, false)
+	var v_desk: Dictionary = bench_script.classify_60hz({"fps": 48.0, "p99_ms": 22.0, "late": 4}, false)
+	var v_web: Dictionary = bench_script.classify_60hz({"fps": 42.0, "p99_ms": 28.0, "late": 9}, true)
+	var prev_bench: Dictionary = _data.last_benchmark
+	_data.last_benchmark = {
+		"fps": 60.0,
+		"p99_ms": 16.4,
+		"late": 0,
+		"frames": 1800,
+		"verdict": str(v_pass["label"]),
+	}
+	var md_bench: String = Note.build_markdown()
+	_data.last_benchmark = prev_bench
+	_check(
+		bool(v_pass["passed"])
+		and str(v_pass["label"]) == "60 Hz TARGET MET"
+		and not bool(v_desk["passed"])
+		and str(v_desk["label"]).contains("FRAME DROPS")
+		and not bool(v_web["passed"])
+		and str(v_web["label"]).contains("BEST ON DESKTOP")
+		and md_bench.contains("## Latest Benchmark")
+		and md_bench.contains("60 Hz TARGET MET"),
+		"Benchmark 60 Hz classifier distinguishes desktop/Web targets and flows into PlaytestNote"
+	)
+
 
 func _test_pad_diagnostics_and_menu_layouts() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -123,9 +149,46 @@ func _test_pad_diagnostics_and_menu_layouts() -> void:
 		"Cycling deadzone profile updates MOVE_ZONES and AIM_ZONES thresholds"
 	)
 
+	_data.controls.toggle[0] = false
+	_data.controls.toggle[1] = false
+	var hold_on: bool = bool(diag.call("step_hover_preview", 0, true))
+	var hold_off: bool = bool(diag.call("step_hover_preview", 0, false))
+	_main._cycle_pad_diag_hover()
+	var snap_h: Dictionary = diag.call("get_diagnostics_snapshot", [4, 7])
+	var tap_on: bool = bool(diag.call("step_hover_preview", 0, true))
+	var tap_latched: bool = bool(diag.call("step_hover_preview", 0, false))
+	var tap_off: bool = bool(diag.call("step_hover_preview", 0, true))
+	var _tap_rel: bool = bool(diag.call("step_hover_preview", 0, false))
+	_data.controls.toggle[0] = false
+	_data.controls.toggle[1] = false
+	_data.save_settings()
+	_check(
+		hold_on
+		and not hold_off
+		and str(snap_h.get("p1_hover_mode", "")) == "TAP"
+		and str(snap_h.get("p2_hover_mode", "")) == "HOLD"
+		and tap_on
+		and tap_latched
+		and not tap_off,
+		"PadDiagnostics hover preview verifies Hold vs Tap latching and PadDiagHoverBtn cycling"
+	)
+
+	_main._show_home(_main._play_btn)
+	await process_frame
+	var home_compact: Dictionary = Audit.audit_compact_readability(_main._home)
+	_main._open_stage_select()
+	await process_frame
+	var stage_compact: Dictionary = Audit.audit_compact_readability(_main._sub_panel)
+	_main._open_controls()
+	await process_frame
+	var ctrl_compact: Dictionary = Audit.audit_compact_readability(_main._sub_panel)
+	_main._open_pad_diagnostics()
+	await process_frame
+	var diag_compact: Dictionary = Audit.audit_compact_readability(_main._sub_panel)
 	_main._open_playtest_note()
 	await process_frame
 	var note_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
+	var note_compact: Dictionary = Audit.audit_compact_readability(_main._sub_panel)
 	var has_note_btns := (
 		_main._sub_panel.find_child("CopyNoteBtn", true, false) != null
 		and _main._sub_panel.find_child("SendFeedbackBtn", true, false) != null
@@ -133,14 +196,29 @@ func _test_pad_diagnostics_and_menu_layouts() -> void:
 	_main._open_arcade()
 	await process_frame
 	var arcade_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
+	var arcade_compact: Dictionary = Audit.audit_compact_readability(_main._sub_panel)
 	load("res://scripts/ui/field_tests.gd").trials(_main)
 	await process_frame
 	var trials_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
+	var trials_compact: Dictionary = Audit.audit_compact_readability(_main._sub_panel)
 	if not bool(trials_audit["ok"]):
 		print("[TOOLS] Field trials audit errors: ", trials_audit["errors"])
 	_main._open_settings()
 	await process_frame
 	var sett_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
+	var sett_compact: Dictionary = Audit.audit_compact_readability(_main._sub_panel)
+	for pair in [
+		["Home", home_compact],
+		["StagePractice", stage_compact],
+		["Controls", ctrl_compact],
+		["PadDiag", diag_compact],
+		["Note", note_compact],
+		["Arcade", arcade_compact],
+		["Trials", trials_compact],
+		["Settings", sett_compact],
+	]:
+		if not bool(pair[1]["ok"]):
+			print("[TOOLS] Compact 640x360 audit errors (%s): " % pair[0], pair[1]["errors"])
 	_check(
 		has_note_btns
 		and bool(ctrl_audit["ok"])
@@ -148,15 +226,16 @@ func _test_pad_diagnostics_and_menu_layouts() -> void:
 		and bool(note_audit["ok"])
 		and bool(arcade_audit["ok"])
 		and bool(trials_audit["ok"])
-		and bool(sett_audit["ok"]),
-		"Controls (%d), PadDiag (%d), Note (%d), Arcade (%d), Trials (%d), and Settings (%d) pass 960x540 layout bounds" % [
-			int(ctrl_audit["checked"]),
-			int(diag_audit["checked"]),
-			int(note_audit["checked"]),
-			int(arcade_audit["checked"]),
-			int(trials_audit["checked"]),
-			int(sett_audit["checked"]),
-		]
+		and bool(sett_audit["ok"])
+		and bool(home_compact["ok"])
+		and bool(stage_compact["ok"])
+		and bool(ctrl_compact["ok"])
+		and bool(diag_compact["ok"])
+		and bool(note_compact["ok"])
+		and bool(arcade_compact["ok"])
+		and bool(trials_compact["ok"])
+		and bool(sett_compact["ok"]),
+		"All 8 menu screens pass 960x540 bounds and compact 640x360 readability audits"
 	)
 
 	_data.stick_profile = 1

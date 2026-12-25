@@ -132,6 +132,31 @@ class DocsAndPackagingTest(unittest.TestCase):
                 self.assertEqual((data_info.external_attr >> 16) & 0o777, 0o644)
                 self.assertEqual(play_info.date_time, (2023, 11, 14, 22, 15, 22))
 
+    def test_visual_gallery_png_integrity(self):
+        import struct
+
+        png_sig = b"\x89PNG\r\n\x1a\n"
+        refs: set[Path] = set()
+        for doc in (ROOT / "README.md", ROOT / "docs/MODES_AND_CONTROLS.md"):
+            text = doc.read_text(encoding="utf-8")
+            for target in LINK_RE.findall(text):
+                if target.endswith(".png") and "screenshots/" in target:
+                    refs.add((doc.parent / target).resolve())
+        all_pngs = sorted((ROOT / "docs/screenshots").glob("*.png"))
+        self.assertGreaterEqual(len(all_pngs), 10)
+        self.assertTrue(refs, "Expected screenshot references in README.md or MODES_AND_CONTROLS.md")
+        for ref in sorted(refs):
+            self.assertTrue(ref.is_file(), f"Referenced screenshot missing: {ref}")
+        for png in all_pngs:
+            data = png.read_bytes()
+            with self.subTest(screenshot=png.name):
+                self.assertGreater(len(data), 1024, f"Screenshot suspiciously small: {png.name}")
+                self.assertTrue(data.startswith(png_sig), f"Invalid PNG header: {png.name}")
+                self.assertEqual(data[12:16], b"IHDR", f"Missing IHDR chunk: {png.name}")
+                width, height = struct.unpack(">II", data[16:24])
+                self.assertGreaterEqual(width, 640, f"Screenshot width too small: {png.name} ({width})")
+                self.assertGreaterEqual(height, 360, f"Screenshot height too small: {png.name} ({height})")
+
 
 if __name__ == "__main__":
     unittest.main()

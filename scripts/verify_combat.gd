@@ -256,6 +256,79 @@ func _test_coop_team_heal_and_terminal_safety() -> void:
 	_world = null
 
 
+func _test_wave1_regressions() -> void:
+	_build_floor_world(false)
+	var p := _spawn_player(0, Vector2(500.0, 380.0))
+	var ape := CharacterBody2D.new()
+	ape.set_script(load("res://scripts/entities/enemy_monkey.gd"))
+	ape.set("kind", "runner")
+	ape.global_position = p.global_position
+	_world.add_child(ape)
+	await physics_frame
+	p.global_position = ape.global_position
+	ape.hp = 100.0
+	ape.max_hp = 100.0
+	ape.velocity = Vector2.ZERO
+	p.facing = -1.0
+	p.is_slamming = true
+	p.call("_on_landed")
+	_check(
+		ape.velocity.is_finite() and absf(ape.velocity.x) > 100.0 and ape.velocity.x < 0.0,
+		"Orbital Wheel-Slam at zero offset applies finite non-zero facing knockback (vx=%.1f)" % ape.velocity.x
+	)
+
+	_data.lives = 2
+	_data.health = 10
+	p.set("_invuln_timer", 0.0)
+	p.velocity = Vector2(320.0, 480.0)
+	p.set("_jump_buffer", 0.1)
+	p.set("_dash_buffer", 0.1)
+	p.set("_p2_jump_prev", true)
+	p.set("_p2_dash_prev", true)
+	p.take_damage(50, Vector2(200.0, -200.0))
+	_check(
+		_data.lives == 1
+		and p.velocity == Vector2.ZERO
+		and float(p.get("_jump_buffer")) == 0.0
+		and float(p.get("_dash_buffer")) == 0.0
+		and not bool(p.get("_p2_jump_prev"))
+		and not bool(p.get("_p2_dash_prev")),
+		"Extra Life respawn zeroes velocity and stale jump/dash buffers"
+	)
+	_juice.reset()
+	_world.free()
+	_world = null
+
+	var ban_idx := -1
+	for st in _data.STAGES:
+		if bool(st.get("has_bananalator", false)) and str(st.get("mid_boss", "")) != "":
+			ban_idx = int(st["index"])
+			break
+	if ban_idx >= 0:
+		_data.reset_run(ban_idx, false, false)
+		var stage_scene: Node = load("res://scripts/modes/deluxe_game.gd").new()
+		root.add_child(stage_scene)
+		await process_frame
+		if stage_scene._cutscene and stage_scene._cutscene.is_active():
+			stage_scene._cutscene._finish()
+		stage_scene._spawn_mid_boss(str(_data.STAGES[ban_idx]["mid_boss"]))
+		await process_frame
+		var reversed_mult: float = float(stage_scene._conveyor_dir_mult)
+		var mb: Node = stage_scene._mid_boss
+		if is_instance_valid(mb):
+			mb.mid_boss_defeated.emit(mb.global_position)
+		await process_frame
+		var restored_mult: float = float(stage_scene._conveyor_dir_mult)
+		_check(
+			is_equal_approx(reversed_mult, -1.35) and is_equal_approx(restored_mult, 1.0),
+			"Act %d Bananalator mid-boss defeat restores conveyor direction (%.2f -> %.2f)" % [ban_idx + 1, reversed_mult, restored_mult]
+		)
+		stage_scene.free()
+		_juice.reset()
+	else:
+		_check(false, "Found Bananalator stage with mid-boss")
+
+
 func _run() -> void:
 	_data = root.get_node("GameData")
 	_seat = root.get_node("SeatInput")
@@ -267,6 +340,7 @@ func _run() -> void:
 	await _test_boss_telegraphs_and_failsafes()
 	await _test_hud_and_input_defense()
 	await _test_coop_team_heal_and_terminal_safety()
+	await _test_wave1_regressions()
 	_seat.unassign_seat(0)
 	_seat.unassign_seat(1)
 	_seat.clear_all_states()

@@ -227,6 +227,28 @@ func _overlaps() -> void:
 	_museum._step_2000_frame()
 	_check(_museum._health == 90 and _museum._hit_delay == 2, "Contact delay survives overlap")
 	_museum._init_2000_state()
+	_museum._lives = 1
+	_museum._health = 10
+	_museum._kills = 9
+	_museum._level = 1
+	_museum._kills_rem = 10
+	_museum._dead_monkeys[0]["active"] = true
+	_museum._dead_monkeys[0]["count"] = 2
+	var fatal_ape: Dictionary = _museum._monkeys[0]
+	fatal_ape.active = true
+	fatal_ape.box = Rect2(290, 280, 81, 91)
+	fatal_ape.loc = fatal_ape.box.position
+	fatal_ape.goal = fatal_ape.loc
+	fatal_ape.new_move = false
+	_museum._step_2000_frame()
+	_check(
+		_museum._mode == Mode.GAME_OVER
+		and _museum._lives == 0
+		and int(_museum._dead_monkeys[0]["count"]) == 2
+		and _museum._level == 1,
+		"Fatal Game Over tick exits before dead-monkey animation and level-up"
+	)
+	_museum._init_2000_state()
 
 
 func _check_secret(before: Dictionary) -> void:

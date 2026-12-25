@@ -17,10 +17,10 @@ var _cancel := Menu.button("Back", 16, true)
 
 func _ready() -> void:
 	_build_track()
-	_results.position = Vector2(180, 98)
-	_results.size = Vector2(600, 340)
+	_results.position = Vector2(180, 86)
+	_results.size = Vector2(600, 368)
 	_results.alignment = BoxContainer.ALIGNMENT_CENTER
-	_results.add_theme_constant_override("separation", 10)
+	_results.add_theme_constant_override("separation", 8)
 	add_child(_results)
 	_cancel.position = Vector2(842, 500)
 	_cancel.size = Vector2(106, 36)
@@ -130,6 +130,21 @@ static func summarize(intervals: PackedInt64Array) -> Dictionary:
 	}
 
 
+static func classify_60hz(rep: Dictionary, is_web: bool = false) -> Dictionary:
+	if rep.is_empty():
+		return {"passed": false, "label": "NO FRAMES RECORDED"}
+	var passed := (
+		float(rep.get("fps", 0.0)) >= 58.0
+		and float(rep.get("p99_ms", 999.0)) <= 18.0
+		and int(rep.get("late", 1)) == 0
+	)
+	if passed:
+		return {"passed": true, "label": "60 Hz TARGET MET"}
+	if is_web:
+		return {"passed": false, "label": "BELOW 60 Hz — BEST ON DESKTOP"}
+	return {"passed": false, "label": "BELOW 60 Hz — FRAME DROPS DETECTED"}
+
+
 func _finish_run() -> void:
 	var sync := (
 		"VSync off"
@@ -139,6 +154,15 @@ func _finish_run() -> void:
 	_restore_display()
 	_cancel.hide()
 	report = summarize(_frames)
+	var size := get_window().size
+	var verdict := classify_60hz(report, OS.has_feature("web"))
+	if not report.is_empty():
+		var stored := report.duplicate(true)
+		stored["passed_60hz"] = bool(verdict["passed"])
+		stored["verdict"] = str(verdict["label"])
+		stored["vsync"] = sync
+		stored["window"] = "%dx%d" % [size.x, size.y]
+		GameData.last_benchmark = stored
 	_results.show()
 	Menu.label(_results, "CANOPY RALLY   /   BENCHMARK", 17, GOLD)
 	if report.is_empty():
@@ -148,13 +172,18 @@ func _finish_run() -> void:
 		headline.add_theme_font_override("font", Menu.lettering())
 		Menu.label(
 			_results,
+			str(verdict["label"]),
+			16,
+			Color(0.25, 1.0, 0.45) if bool(verdict["passed"]) else Color(1.0, 0.65, 0.25),
+		)
+		Menu.label(
+			_results,
 			(
 				"%.2f ms at the 99th percentile     /     Frames over 16.67 ms   %d"
 				% [report.p99_ms, report.late]
 			),
 			17
 		)
-		var size := get_window().size
 		Menu.label(
 			_results,
 			(
@@ -175,7 +204,7 @@ func _finish_run() -> void:
 
 func _overlay() -> void:
 	if state == State.FINISHED:
-		_hud.draw_rect(Rect2(157, 93, 646, 350), INK)
+		_hud.draw_rect(Rect2(157, 82, 646, 376), INK)
 		return
 	_hud.draw_rect(Rect2(0, 0, 960, 58), INK)
 	_label(150, 36, "CANOPY RALLY   /   BENCHMARK", 17, GOLD)

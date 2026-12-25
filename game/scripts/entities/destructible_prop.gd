@@ -183,7 +183,9 @@ func _destroy() -> void:
 			Juice.spawn_burst(p, global_position, Color(1.0, 0.55, 0.1), 24, 340.0, 380.0, 7.0)
 			for e in get_tree().get_nodes_in_group("enemies"):
 				if is_instance_valid(e) and e.global_position.distance_to(global_position) <= 165.0 and e.has_method("take_damage"):
-					e.take_damage(85.0, (e.global_position - global_position).normalized() * 440.0 + Vector2(0, -240.0), "barrel")
+					var rel: Vector2 = e.global_position - global_position
+					var push_dir: Vector2 = rel.normalized() if rel.length_squared() > 0.0001 else Vector2.RIGHT
+					e.take_damage(85.0, push_dir * 440.0 + Vector2(0, -240.0), "barrel")
 		"core":
 			Juice.hitstop(0.08, 0.05)
 			Juice.spawn_shockwave(p, global_position, 190.0, Color(0.0, 0.96, 1.0))

@@ -93,3 +93,27 @@ static func audit_menu_panel(panel: Control, vp_size: Vector2 = Vector2(960.0, 5
 	var items: Array[Dictionary] = []
 	_collect_buttons(panel, items)
 	return _check_pair_and_bounds(items, vp_size)
+
+
+static func audit_compact_readability(
+	panel: Control,
+	target_vp: Vector2 = Vector2(640.0, 360.0),
+	base_vp: Vector2 = Vector2(960.0, 540.0),
+	min_btn_h: float = 16.0
+) -> Dictionary:
+	var items: Array[Dictionary] = []
+	_collect_buttons(panel, items)
+	var base := _check_pair_and_bounds(items, base_vp)
+	var errors: Array[String] = []
+	for err in base["errors"]:
+		errors.append(str(err))
+	var scale := minf(target_vp.x / base_vp.x, target_vp.y / base_vp.y)
+	for item in items:
+		var r: Rect2 = item["rect"]
+		var scaled_h := r.size.y * scale
+		var scaled_w := r.size.x * scale
+		if scaled_h < min_btn_h:
+			errors.append("%s too short at %s: %.1fpx < %.1fpx" % [str(item["name"]), str(target_vp), scaled_h, min_btn_h])
+		if scaled_w < 40.0:
+			errors.append("%s too narrow at %s: %.1fpx < 40.0px" % [str(item["name"]), str(target_vp), scaled_w])
+	return {"ok": errors.is_empty(), "errors": errors, "checked": items.size(), "scale": scale}

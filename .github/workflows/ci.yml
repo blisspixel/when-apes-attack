@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -83,7 +83,7 @@ jobs:
 
       - name: Cache Godot 4.8 Linux binary
         id: godot-cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.local/godot-4.8
           key: godot-4.8-stable-linux-x86_64
@@ -202,7 +202,7 @@ jobs:
 
       - name: Upload verification receipts and replay trace
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: verification-receipts
           path: /tmp/ci-receipts
@@ -226,18 +226,18 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Cache Godot 4.8 Linux binary
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.local/godot-4.8
           key: godot-4.8-stable-linux-${{ matrix.arch }}
 
       - name: Cache Godot 4.8 Linux export templates
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.local/share/godot/export_templates/4.8.stable
           key: godot-4.8-stable-linux-templates-${{ matrix.arch }}-v1
@@ -270,7 +270,7 @@ jobs:
 
       - name: Upload packaged rehearsal candidate and receipts (artifact only, no publish)
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: packaged-${{ matrix.artifact }}-rehearsal
           path: /tmp/packaged-rehearsal
@@ -291,21 +291,21 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.15'
       - name: Cache official engine and template archives
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .godot-downloads
           key: godot-4.8-stable-${{ matrix.platform }}-downloads-v1
       - name: Verify downloads, export, unpack and run isolated checks
         run: python scripts/rehearse_packaged_desktop.py --cache-dir .godot-downloads --out-dir rehearsal
       - name: Upload candidate and receipts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: packaged-${{ matrix.platform }}-rehearsal
           path: rehearsal
@@ -313,7 +313,7 @@ jobs:
           if-no-files-found: error
       - name: Upload diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.platform }}-diagnostics
           path: |
@@ -325,17 +325,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Cache Godot 4.8 Linux binary
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.local/godot-4.8
           key: godot-4.8-stable-linux-x86_64
       - name: Cache Godot 4.8 Web export templates
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.local/share/godot/export_templates/4.8.stable
           key: godot-4.8-stable-web-templates-v1
@@ -354,7 +354,7 @@ jobs:
           done
       - name: Upload packaged web rehearsal candidate and receipts (artifact only, no Pages deploy)
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: packaged-web-rehearsal
           path: /tmp/web-rehearsal
@@ -369,7 +369,7 @@ jobs:
       attestations: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: packaged-*-rehearsal
           path: candidates
@@ -391,12 +391,12 @@ jobs:
           test -s when-apes-attack-web.zip
           sha256sum -c SHA256SUMS
       - name: Attest build provenance for release archives and SHA256SUMS
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
             desktop/when-apes-attack-*
             desktop/SHA256SUMS
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-candidates
           path: desktop

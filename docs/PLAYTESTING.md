@@ -94,3 +94,11 @@ Use [field notes](DESIGN_RESEARCH.md#playtest-field-notes) and [decision criteri
 3. A direct chapter or reopen test without a separate save is refused. The automation intentionally writes to paths supplied on the command line. Use fresh output filenames in a directory you own. Keep the real player profile out of all test arguments. Save and receipt arguments must use direct paths without parent traversal or links. Outputs must also avoid the save, its backup, temporary files and ghost. The checks guard against mistakes and existing aliases. A concurrent local process with write access to the folder could still replace a path after validation.
 4. Confirm the public download digest for each file against the reviewed manifest. Keep signing and OS trust separate from integrity checks. Document warnings without advising people to disable protections.
 5. Rehearse a physical controller handoff, focus loss, resume from sleep, audio output change and first launch on clean devices. Keep missing device evidence visible in [#11](https://github.com/blisspixel/when-apes-attack/issues/11).
+
+## Count first visits without pooling repeat attempts
+
+Use the [playtest form](../.github/ISSUE_TEMPLATE/playtest.yml) for one first visit per solo player or pair in the Special Delivery trial. Select Other session for repeats or other modes. Never add names to link participants. Check for repeat visitors with the facilitator before interpreting the results.
+
+Run `python scripts/tally_playtests.py` for all issue pages, or `python scripts/tally_playtests.py --input cohort.json --json` for an offline list of issue objects from a single trial. Use one build per decision. Each object needs number, title, labels and body. Keep the input private.
+
+The [Wave 1 rule](ROADMAP.md#the-first-playtest) requires the same four of five solo visitors to finish uncoached and explain the shortcut. Three of five must voluntarily retry. The same two of three pairs must divide and swap jobs. Larger groups must still meet those fractions. Duplicate issue numbers, ambiguous fields and legacy forms lacking the new answers need review before a passing verdict. A reported stuck state still blocks expansion. A script cannot verify that different issues represent different people or establish how the game felt.

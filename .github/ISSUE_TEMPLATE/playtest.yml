@@ -69,9 +69,30 @@ body:
     validations:
       required: true
   - type: dropdown
+    id: trial_group
+    attributes:
+      label: First Special Delivery playtest?
+      description: Choose one first visit per solo player or pair. Keep repeat visits and other modes separate.
+      options:
+        - "Other session"
+        - "First solo visit"
+        - "First pair visit"
+    validations:
+      required: true
+  - type: dropdown
     id: pair_divided_jobs
     attributes:
       label: Did a 2-player pair deliberately divide jobs?
+      options:
+        - "Solo run"
+        - "Yes"
+        - "No"
+    validations:
+      required: true
+  - type: dropdown
+    id: pair_swapped_jobs
+    attributes:
+      label: Did the pair swap jobs at least once?
       options:
         - "Solo run"
         - "Yes"

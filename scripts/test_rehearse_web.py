@@ -1,8 +1,8 @@
 """Unit tests for the single-threaded Web export helper (offline, no Godot/browser)."""
 
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 if __package__:
@@ -77,12 +77,36 @@ engine.startGame({
             stderr.flush()
             return _DeadProc()
 
-        with mock.patch.object(web.subprocess, "Popen", side_effect=fake_popen):
-            with self.assertRaises(RuntimeError) as ctx:
-                web._smoke_url_in_chromium("/bin/false", "http://127.0.0.1:9999/index.html", readiness_s=1.0, retries=1)
+        with (
+            mock.patch.object(web.subprocess, "Popen", side_effect=fake_popen),
+            mock.patch.object(web.os, "killpg", None, create=True),
+            self.assertRaises(RuntimeError) as ctx,
+        ):
+            web._smoke_url_in_chromium("/bin/false", "http://127.0.0.1:9999/index.html", readiness_s=1.0, retries=1)
         self.assertEqual(len(calls), 2)
         self.assertIn("rc=1", str(ctx.exception))
         self.assertIn("fake chromium crash line", str(ctx.exception))
+
+    def test_browser_shutdown_without_process_groups(self):
+        proc = mock.Mock()
+        proc.poll.return_value = None
+        proc.wait.side_effect = [web.subprocess.TimeoutExpired("browser", 5), 0]
+        with mock.patch.object(web.os, "killpg", None, create=True):
+            web._stop_browser(proc)
+        proc.terminate.assert_called_once_with()
+        proc.kill.assert_called_once_with()
+        self.assertEqual(proc.wait.call_count, 2)
+
+    def test_browser_shutdown_targets_its_session_and_falls_back_on_error(self):
+        proc = mock.Mock()
+        proc.poll.return_value = None
+        with mock.patch.object(web.os, "killpg", create=True) as stop:
+            web._stop_browser(proc)
+            stop.assert_called_once_with(proc.pid, web.signal.SIGTERM)
+            proc.terminate.assert_not_called()
+            stop.side_effect = OSError()
+            web._stop_browser(proc)
+            proc.terminate.assert_called_once_with()
 
     def test_smoke_test_combines_default_and_trial_deep_link(self):
         with tempfile.TemporaryDirectory() as tmp:

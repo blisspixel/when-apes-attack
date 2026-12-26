@@ -5,25 +5,25 @@ from __future__ import annotations
 
 import argparse
 import base64
-from datetime import datetime, timezone
 import functools
-import hashlib
 import http.server
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import signal
 import socket
 import struct
 import subprocess
-import sys
 import tempfile
 import threading
 import time
 import urllib.request
 import zipfile
+from datetime import UTC, datetime
+from http.client import HTTPException
+from pathlib import Path
+from typing import ClassVar
 
 if __package__:
     from . import rehearse_packaged_desktop as desktop
@@ -153,9 +153,9 @@ def check_bundle_clean(stage: Path) -> None:
 
 
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
-    status_log: list[tuple[str, int]] = []
+    status_log: ClassVar[list[tuple[str, int]]] = []
 
-    def log_message(self, format: str, *args) -> None:  # noqa: A002
+    def log_message(self, format: str, *args) -> None:
         pass
 
     def send_response(self, code: int, message: str | None = None) -> None:
@@ -239,7 +239,7 @@ class _MinimalCDP:
     def recv_json(self) -> dict | None:
         try:
             first2 = self._recv_exact(2)
-        except socket.timeout:
+        except TimeoutError:
             return None
         opcode = first2[0] & 0x0F
         masked = bool(first2[1] & 0x80)
@@ -273,6 +273,31 @@ def _tail_file(path: Path, max_lines: int = 12) -> str:
         return ""
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     return "\n".join(lines[-max_lines:])
+
+
+def _stop_browser(proc: subprocess.Popen) -> None:
+    """Stop our browser session without assuming POSIX process groups on Windows."""
+    kill_group = getattr(os, "killpg", None)
+
+    def stop(force: bool) -> None:
+        if kill_group is not None:
+            try:
+                kill_group(proc.pid, signal.SIGKILL if force else signal.SIGTERM)
+                return
+            except OSError:
+                pass
+        if proc.poll() is None:
+            if force:
+                proc.kill()
+            else:
+                proc.terminate()
+
+    stop(False)
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        stop(True)
+        proc.wait(timeout=5)
 
 
 def _smoke_url_in_chromium(
@@ -343,7 +368,7 @@ def _smoke_url_in_chromium(
                             if page:
                                 ws_url = page["webSocketDebuggerUrl"]
                                 break
-                        except Exception:
+                        except (OSError, HTTPException, ValueError):
                             time.sleep(0.25)
                     if not ws_url:
                         tail = _tail_file(stderr_log)
@@ -434,18 +459,7 @@ def _smoke_url_in_chromium(
                 finally:
                     if cdp:
                         cdp.close()
-                    try:
-                        os.killpg(proc.pid, signal.SIGTERM)
-                    except OSError:
-                        proc.terminate()
-                    try:
-                        proc.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        try:
-                            os.killpg(proc.pid, signal.SIGKILL)
-                        except OSError:
-                            proc.kill()
-                        proc.wait(timeout=5)
+                    _stop_browser(proc)
 
             marker_hits = [ln for ln in console_lines if any(m in ln for m in ERROR_MARKERS)]
             return {
@@ -558,7 +572,7 @@ def main(argv: list[str] | None = None) -> int:
         def run_godot(label: str, cmd: list[str]) -> str:
             log_path = out / f"{label}.log"
             with log_path.open("wb") as fh:
-                res = subprocess.run(cmd, env=env, stdout=fh, stderr=subprocess.STDOUT, timeout=240)
+                res = subprocess.run(cmd, env=env, stdout=fh, stderr=subprocess.STDOUT, timeout=240, check=False)
             text = log_path.read_text(encoding="utf-8", errors="replace")
             if res.returncode != 0 or any(m in text for m in ERROR_MARKERS):
                 print(text)
@@ -619,7 +633,7 @@ def main(argv: list[str] | None = None) -> int:
             "issue": 30,
             "suite": "single_threaded_web_rehearsal",
             "passed": True,
-            "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "timestamp_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "candidate": {
                 "archive_filename": archive.name,
                 "archive_bytes": archive.stat().st_size,

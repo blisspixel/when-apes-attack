@@ -1,8 +1,8 @@
 """Local tests. No requests or credentials are needed."""
 
+import json
 from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
-import json
 from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory

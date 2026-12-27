@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for playtesting **When Apes Attack**!
         - Public GitHub issues display your GitHub handle. If you prefer not to post publicly, keep the offline Markdown file from **Controls > Playtest note & feedback > Save offline note**.
-        - Nothing is sent automatically from the game; review or edit every field before submitting.
+        - Opening a prefilled form shares the session note with GitHub in the URL. Review every field before submitting your public issue.
   - type: input
     id: build
     attributes:

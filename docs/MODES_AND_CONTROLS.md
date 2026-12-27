@@ -8,7 +8,13 @@ A fresh profile highlights **Campaign**. **Continue** appears first from Act 2 o
 
 **Upgrading from 0.5.0?** Existing campaign checkpoints still work. Use **Stage Practice** to jump into any of the six acts, retry it or choose another without replacing Continue.
 
-Move through menus with the arrows, D-pad or mouse. Choose with Enter, A or a click. Esc or B goes back. In **Arcade**, move up or down to choose a game and left or right to choose how to play. **Controls** lets you change the modern layouts, test seats and dead zones live in **Controller & deadzone tester**, or open **Playtest note & feedback** (save an opt-in offline Markdown note, copy it to the clipboard, open the notes folder on desktop, or launch a prefilled GitHub issue form — nothing leaves your device unless you submit the form). **Camp Credits** shows the crew and the original controls.
+Move through menus with the arrows, D-pad or mouse. Choose with Enter, A or a click. Esc or B goes back. In **Arcade**, move up or down to choose a game and left or right to choose how to play. **Controls** lets you change the modern layouts, test seats and dead zones live in **Controller & deadzone tester**, or open **Playtest note & feedback**. **Camp Credits** shows the crew and the original controls.
+
+### Playtest notes
+
+- **Save offline note** and **Open notes folder** are desktop actions. Saving twice within a second adds a number to the next filename. **Copy note to clipboard** lets you review the Markdown in a local editor.
+- **Open blank GitHub form** contacts GitHub with just the public form template. Paste only the details you want to share.
+- **Send note to GitHub** opens a prefilled form. The browser sends the current session summary in the URL immediately. It can remain in browser history even if you close the tab. The game does not read back your edited file. Review the form before submitting a public issue.
 
 ## Campaign boss counters
 

@@ -48,9 +48,15 @@ func _test_playtest_note_exporter() -> void:
 	)
 
 	var before: Dictionary = _data.snapshot_persisted_campaign_state()
-	var out_path := str(_data.save_path).get_base_dir().path_join("playtest_session_verify.md")
+	var out_path := str(_data.save_path) + ".playtest.md"
+	if FileAccess.file_exists(out_path) or FileAccess.file_exists(out_path + ".tmp"):
+		_check(false, "Supply an unused playtest note scratch path")
+		return
 	var res: Dictionary = Note.export_to_path(out_path)
 	var exists := FileAccess.file_exists(out_path)
+	var again := Note.export_to_path(out_path)
+	var alternate := Note._next_note_path(out_path.get_basename())
+	var preserved := FileAccess.get_file_as_string(out_path) == md
 	if exists:
 		DirAccess.remove_absolute(out_path)
 	_check(
@@ -61,6 +67,27 @@ func _test_playtest_note_exporter() -> void:
 		"PlaytestNote writes offline Markdown receipt safely without touching campaign saves"
 	)
 
+	_check(
+		not bool(again.get("ok", false)) and preserved and alternate == out_path.get_basename() + "_2.md",
+		"Repeated saves preserve the prior note and offer a new filename"
+	)
+
+	var staging := FileAccess.open(out_path + ".tmp", FileAccess.WRITE)
+	if staging == null:
+		_check(false, "Could not create staging fixture")
+		return
+	staging.store_string("pending")
+	staging.close()
+	var collision := Note.export_to_path(out_path)
+	_check(
+		not bool(collision.get("ok", false))
+		and FileAccess.get_file_as_string(out_path + ".tmp") == "pending"
+		and not FileAccess.file_exists(out_path)
+		and Note._next_note_path(out_path.get_basename()) == alternate,
+		"A pending note stays intact and its name is skipped"
+	)
+	DirAccess.remove_absolute(out_path + ".tmp")
+
 	var esc_res: Dictionary = Note.export_to_path("../escape_note.md")
 	var save_res: Dictionary = Note.export_to_path(_data.save_path)
 	_check(
@@ -68,6 +95,10 @@ func _test_playtest_note_exporter() -> void:
 		"PlaytestNote blocks traversal paths and refuses to overwrite save_path"
 	)
 
+	_check(
+		Note.blank_issue_url() == "https://github.com/blisspixel/when-apes-attack/issues/new?template=playtest.yml",
+		"Blank feedback sends only the public template selector"
+	)
 	var url: String = Note.build_issue_url(md)
 	var no_url_leak := home_env.is_empty() or not url.contains(home_env.uri_encode())
 	var home_posix := OS.get_environment("HOME")
@@ -76,6 +107,7 @@ func _test_playtest_note_exporter() -> void:
 	_check(
 		url.begins_with("https://github.com/blisspixel/when-apes-attack/issues/new?")
 		and url.contains("template=playtest.yml")
+		and url.contains("&session_note=" + md.uri_encode())
 		and not url.contains("labels=")
 		and url.length() <= 6000
 		and no_url_leak,
@@ -189,9 +221,13 @@ func _test_pad_diagnostics_and_menu_layouts() -> void:
 	await process_frame
 	var note_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
 	var note_compact: Dictionary = Audit.audit_compact_readability(_main._sub_panel)
+	var blank := _main._sub_panel.find_child("BlankFeedbackBtn", true, false) as Button
+	var share := _main._sub_panel.find_child("SendFeedbackBtn", true, false) as Button
 	var has_note_btns := (
 		_main._sub_panel.find_child("CopyNoteBtn", true, false) != null
-		and _main._sub_panel.find_child("SendFeedbackBtn", true, false) != null
+		and blank != null and share != null
+		and blank.pressed.is_connected(_main._open_feedback_form.bind(false))
+		and share.pressed.is_connected(_main._open_feedback_form.bind(true))
 	)
 	_main._open_arcade()
 	await process_frame

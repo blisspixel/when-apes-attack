@@ -1,11 +1,9 @@
 """Build and exercise a native Windows or macOS candidate without publishing it."""
 
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import plistlib
 import shutil
@@ -14,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from datetime import UTC, datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "4.8-stable"
@@ -58,15 +58,13 @@ def source_date_epoch() -> int:
             text=True,
             stderr=subprocess.DEVNULL,
         ).strip()
-        if out.isdigit():
-            return int(out)
-    except Exception:
-        pass
-    return 1700000000
+    except (OSError, subprocess.CalledProcessError):
+        out = ""
+    return int(out) if out.isdigit() else 1700000000
 
 
 def _zip_date_time(epoch: int) -> tuple[int, int, int, int, int, int]:
-    dt = datetime.fromtimestamp(max(epoch, 315532800), tz=timezone.utc)
+    dt = datetime.fromtimestamp(max(epoch, 315532800), tz=UTC)
     return (dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second)
 
 
@@ -211,6 +209,7 @@ def run(command, cwd, home, log, marker="", expected=0):
             stdout=stream,
             stderr=subprocess.STDOUT,
             timeout=180,
+            check=False,  # The missing-pack check expects a specific nonzero exit.
         )
     output = log.read_text(encoding="utf-8", errors="replace")
     errors = (

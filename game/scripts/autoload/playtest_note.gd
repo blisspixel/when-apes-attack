@@ -1,9 +1,8 @@
 extends RefCounted
 
 ## Opt-in local playtest session Markdown receipt exporter & GitHub Issue Form URL builder
-## (Issues #22, #29). Stays 100% offline unless the user clicks Send feedback in a browser,
-## avoids exposing OS user home directories or secrets, and never mutates campaign saves,
-## Continue checkpoints, or Original Mode.
+## (Issues #22, #29). A prefilled URL shares the session when opened.
+## Saving, copying and constructing either URL make no network requests.
 
 const Guard := preload("res://scripts/autoload/save_guard.gd")
 const ISSUE_FORM_BASE := "https://github.com/blisspixel/when-apes-attack/issues/new"
@@ -168,6 +167,10 @@ static func _encode_query(params: Array[Array]) -> String:
 	return "&".join(parts)
 
 
+static func blank_issue_url() -> String:
+	return ISSUE_FORM_BASE + "?template=playtest.yml"
+
+
 static func build_issue_url(md: String = "") -> String:
 	var info := session_summary()
 	var note := _redact_home_paths(build_markdown() if md.is_empty() else md)
@@ -194,7 +197,16 @@ static func build_issue_url(md: String = "") -> String:
 
 static func default_export_path() -> String:
 	var stamp := Time.get_datetime_string_from_system(true).replace(":", "-")
-	return notes_dir_path().path_join("session_%s.md" % stamp)
+	return _next_note_path(notes_dir_path().path_join("session_%s" % stamp))
+
+
+static func _next_note_path(stem: String) -> String:
+	# Two button presses can share a timestamp. Bound retries if the folder is full.
+	for index in range(1, 101):
+		var path := stem + ("" if index == 1 else "_%d" % index) + ".md"
+		if not FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".tmp"):
+			return path
+	return ""
 
 
 static func open_notes_folder() -> bool:
@@ -225,6 +237,8 @@ static func export_to_path(path: String) -> Dictionary:
 		return {"ok": false, "error": "Unsafe or invalid path"}
 	if _is_reserved_save_target(path):
 		return {"ok": false, "error": "Refused to overwrite campaign or replay save files"}
+	if FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path):
+		return {"ok": false, "error": "A note already exists at this path"}
 	var base_dir := path.get_base_dir()
 	if base_dir != "":
 		if not Guard.direct_path(base_dir):
@@ -234,7 +248,7 @@ static func export_to_path(path: String) -> Dictionary:
 		if mk_err != OK and not DirAccess.dir_exists_absolute(abs_dir):
 			return {"ok": false, "error": "Could not create notes directory"}
 	var pending := path + ".tmp"
-	if not Guard.prepare_temp(pending):
+	if not Guard.direct_path(pending) or FileAccess.file_exists(pending) or DirAccess.dir_exists_absolute(pending):
 		return {"ok": false, "error": "Could not stage temporary note file"}
 	var md := build_markdown()
 	var f := FileAccess.open(pending, FileAccess.WRITE)
@@ -247,7 +261,7 @@ static func export_to_path(path: String) -> Dictionary:
 	if write_err != OK or FileAccess.get_file_as_string(pending) != md:
 		DirAccess.remove_absolute(pending)
 		return {"ok": false, "error": "Could not verify written note"}
-	if DirAccess.rename_absolute(pending, path) != OK:
+	if FileAccess.file_exists(path) or DirAccess.rename_absolute(pending, path) != OK:
 		DirAccess.remove_absolute(pending)
 		return {"ok": false, "error": "Could not finalize note file"}
 	return {

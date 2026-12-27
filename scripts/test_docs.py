@@ -1,10 +1,10 @@
 """Documentation links, version alignment, and packaging safety checks."""
 
-from pathlib import Path
 import re
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 
 if __package__:
     from . import rehearse_packaged_desktop as desktop

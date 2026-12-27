@@ -1043,7 +1043,7 @@ func _open_playtest_note() -> void:
 	)
 	Menu.label(
 		box,
-		"Nothing leaves this device unless you submit the form in your browser. Zero background telemetry.",
+		"Opening a prefilled form sends the note to GitHub in the URL. Only Submit posts it publicly.",
 		14,
 	)
 	var choices := []
@@ -1060,8 +1060,15 @@ func _open_playtest_note() -> void:
 		)
 		Menu.detail(open_dir_btn, "Local folder")
 		choices.append(open_dir_btn)
-	var send_btn := Menu.option(box, "SendFeedbackBtn", "Send feedback on GitHub", _send_playtest_feedback, 16)
-	Menu.detail(send_btn, "Opens prefilled form")
+	var blank_btn := Menu.option(
+		box, "BlankFeedbackBtn", "Open blank GitHub form", _open_feedback_form.bind(false), 16
+	)
+	Menu.detail(blank_btn, "No session data")
+	choices.append(blank_btn)
+	var send_btn := Menu.option(
+		box, "SendFeedbackBtn", "Send note to GitHub", _open_feedback_form.bind(true), 16
+	)
+	Menu.detail(send_btn, "Prefill the form")
 	choices.append(send_btn)
 	var back_btn := Menu.option(box, "NoteBackBtn", "Back", _open_controls.bind(5), 16)
 	choices.append(back_btn)
@@ -1093,10 +1100,10 @@ func _open_playtest_notes_folder() -> void:
 		btn.get_node("Detail").text = "Opened folder" if ok else "Could not open"
 
 
-func _send_playtest_feedback() -> void:
-	var url := PlaytestNote.build_issue_url()
+func _open_feedback_form(share_note: bool) -> void:
+	var url := PlaytestNote.build_issue_url() if share_note else PlaytestNote.blank_issue_url()
 	var ok := OS.shell_open(url) == OK
-	var btn := _sub_panel.find_child("SendFeedbackBtn", true, false)
+	var btn := _sub_panel.find_child("SendFeedbackBtn" if share_note else "BlankFeedbackBtn", true, false)
 	if btn:
 		btn.get_node("Detail").text = "Opened browser" if ok else "Copy note instead"
 

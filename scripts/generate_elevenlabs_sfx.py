@@ -19,6 +19,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 from pathlib import Path
 
 API_URL = "https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128"
@@ -137,9 +138,10 @@ def generate_cue(api_key: str, cue: dict, out_path: Path) -> None:
             raise ValueError("Expected audio/mpeg")
         audio = resp.read(MAX_AUDIO_BYTES + 1)
         declared = resp.headers.get("Content-Length")
-        if declared is not None:
-            if not declared.strip().isdigit() or int(declared.strip()) != len(audio):
-                raise ValueError("Invalid or mismatched Content-Length")
+        if declared is not None and (
+            not declared.strip().isdigit() or int(declared.strip()) != len(audio)
+        ):
+            raise ValueError("Invalid or mismatched Content-Length")
         if not 4 <= len(audio) <= MAX_AUDIO_BYTES or not (
             audio.startswith(b"ID3") or (audio[0] == 255 and audio[1] & 224 == 224)
         ):
@@ -212,7 +214,7 @@ def main() -> int:
             e.close()
             print(f"[FAIL] HTTP {e.code} for {cue['name']}", file=sys.stderr)
             return 1
-        except Exception as e:
+        except (OSError, HTTPException, ValueError) as e:
             print(f"[FAIL] {cue['name']}: {type(e).__name__}", file=sys.stderr)
             return 1
 

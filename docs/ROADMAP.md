@@ -10,6 +10,8 @@ Version **0.19.0** builds on [v0.18.0](https://github.com/blisspixel/when-apes-a
 
 ## On main after 0.19.0
 
+[Playtest notes](MODES_AND_CONTROLS.md#playtest-notes) now start with a local preview. Copy and Save use the reviewed snapshot. The GitHub link opens only the blank form, keeping sessions out of browser URLs. [Automated checks](PLAYTESTING.md#offline-feedback-replay) cover the menu and file handling. [#22](https://github.com/blisspixel/when-apes-attack/issues/22) and [#29](https://github.com/blisspixel/when-apes-attack/issues/29) still need a consenting tester to try the handoff and a hand count of actual responses.
+
 The [controller tester](MODES_AND_CONTROLS.md#controller-and-deadzone-tester) compares raw movement and aim with gameplay, shows peak travel and lets both riders try settings before saving. The [synthetic replay](PLAYTESTING.md#controller-replay) exercises menu isolation and disconnects. Keep [#23](https://github.com/blisspixel/when-apes-attack/issues/23) open for a physical two-controller pass recorded in [#11](https://github.com/blisspixel/when-apes-attack/issues/11).
 
 [Wheelie Parry in Stage Practice](MODES_AND_CONTROLS.md#wheelie-parry-drill) gives one rider a repeatable Jungle throw. Contact and the dash check now agree on a single parry. Leaving practice restores the previous act timer, counters and Horde wave totals.

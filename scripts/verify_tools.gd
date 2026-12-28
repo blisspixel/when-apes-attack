@@ -42,7 +42,7 @@ func _test_playtest_note_exporter() -> void:
 	_check(
 		md.contains(version)
 		and md.contains("P1 Controller") and not md.contains("PAD #")
-		and (md.contains("RANK") or md.contains("**`S`**"))
+		and md.contains("computed rank **S**")
 		and no_leak,
 		"PlaytestNote Markdown captures version, seats, Rank S scorecard, and zero home-path leak"
 	)
@@ -99,20 +99,10 @@ func _test_playtest_note_exporter() -> void:
 		Note.blank_issue_url() == "https://github.com/blisspixel/when-apes-attack/issues/new?template=playtest.yml",
 		"Blank feedback sends only the public template selector"
 	)
-	var url: String = Note.build_issue_url(md)
-	var no_url_leak := home_env.is_empty() or not url.contains(home_env.uri_encode())
-	var home_posix := OS.get_environment("HOME")
-	if not home_posix.is_empty() and url.contains(home_posix.uri_encode()):
-		no_url_leak = false
 	_check(
-		url.begins_with("https://github.com/blisspixel/when-apes-attack/issues/new?")
-		and url.contains("template=playtest.yml")
-		and url.contains("&session_note=" + md.uri_encode())
-		and not url.uri_decode().contains("PAD #")
-		and not url.contains("labels=")
-		and url.length() <= 6000
-		and no_url_leak,
-		"PlaytestNote issue URL targets playtest.yml without labels, leaks, or overflow (%d chars)" % url.length()
+		md == "\n\n".join(Note.preview_pages()) + "\n"
+		and not md.contains("https://") and md.contains("Player observations"),
+		"Local preview contains the full Markdown and no tracking links"
 	)
 
 	var bench_script := load("res://scripts/modes/benchmark.gd")
@@ -217,12 +207,11 @@ func _test_pad_diagnostics_and_menu_layouts() -> void:
 	var note_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
 	var note_compact: Dictionary = Audit.audit_compact_readability(_main._sub_panel)
 	var blank := _main._sub_panel.find_child("BlankFeedbackBtn", true, false) as Button
-	var share := _main._sub_panel.find_child("SendFeedbackBtn", true, false) as Button
 	var has_note_btns := (
 		_main._sub_panel.find_child("CopyNoteBtn", true, false) != null
-		and blank != null and share != null
-		and blank.pressed.is_connected(_main._open_feedback_form.bind(false))
-		and share.pressed.is_connected(_main._open_feedback_form.bind(true))
+		and _main._sub_panel.find_child("ReviewNoteBtn", true, false) != null
+		and _main._sub_panel.find_child("SendFeedbackBtn", true, false) == null
+		and blank != null and blank.pressed.is_connected(_main._open_feedback_form)
 	)
 	_main._open_arcade()
 	await process_frame

@@ -34,6 +34,9 @@ var _andrew_overlay: TextureRect
 var _andrew_badge: Label
 var _andrew_tween: Tween = null
 var _typed_secret: String = ""
+var _note_directory := PlaytestNote.notes_dir_path()
+var _note_copy := PlaytestNote.copy_to_clipboard
+var _note_open := OS.shell_open
 
 
 func _ready() -> void:
@@ -1012,83 +1015,82 @@ func _open_pad_diagnostics() -> void:
 
 
 func _open_playtest_note() -> void:
-	var box := _page("Playtest note & feedback", 740)
-	box.add_theme_constant_override("separation", 6)
+	var box := _page("Playtest note & feedback", 760)
+	box.add_theme_constant_override("separation", 4)
 	_back_action = _open_controls.bind(5)
-	var info := PlaytestNote.session_summary()
-	Menu.label(
-		box,
-		"Build %s   ·   %s   ·   %s   ·   Rank %s" % [
-			str(info["version"]), str(info["mode"]), str(info["seats"]), str(info["rank"])
-		],
-		16,
-		Menu.GOLD,
-	)
-	Menu.label(
-		box,
-		"Opening a prefilled form sends the note to GitHub in the URL. Only Submit posts it publicly.",
-		14,
-	)
+	# All actions share the exact text reviewed on this visit, even after a disconnect.
+	var pages := PlaytestNote.preview_pages()
+	var note := "\n\n".join(pages) + "\n"
+	var preview := Menu.label(box, pages[0], 15)
+	preview.name = "NotePreview"
+	preview.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	preview.custom_minimum_size.y = 148
+	preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var choices := []
+	var next := Menu.option(box, "ReviewNoteBtn", "Next page", _next_note_page.bind(pages), 16)
+	Menu.detail(next, "Preview   1 / %d" % pages.size())
+	choices.append(next)
 	if not OS.has_feature("web"):
-		var save_btn := Menu.option(box, "SaveNoteBtn", "Save offline note", _save_playtest_note, 16)
-		Menu.detail(save_btn, "Markdown file")
-		choices.append(save_btn)
-	var copy_btn := Menu.option(box, "CopyNoteBtn", "Copy note to clipboard", _copy_playtest_note, 16)
-	Menu.detail(copy_btn, "Ready to paste")
-	choices.append(copy_btn)
+		var save := Menu.option(
+			box, "SaveNoteBtn", "Save offline note", _save_playtest_note.bind(note), 16
+		)
+		Menu.detail(save, "Markdown file")
+		choices.append(save)
+	var copy := Menu.option(
+		box, "CopyNoteBtn", "Copy note to clipboard", _copy_playtest_note.bind(note), 16
+	)
+	Menu.detail(copy, "All pages")
+	choices.append(copy)
 	if not OS.has_feature("web"):
-		var open_dir_btn := Menu.option(
+		var folder := Menu.option(
 			box, "OpenNotesDirBtn", "Open notes folder", _open_playtest_notes_folder, 16
 		)
-		Menu.detail(open_dir_btn, "Local folder")
-		choices.append(open_dir_btn)
-	var blank_btn := Menu.option(
-		box, "BlankFeedbackBtn", "Open blank GitHub form", _open_feedback_form.bind(false), 16
+		Menu.detail(folder, "Local folder")
+		choices.append(folder)
+	Menu.label(box, "GitHub issues are public. Paste only what you want to share.", 14, Menu.GOLD)
+	var blank := Menu.option(
+		box, "BlankFeedbackBtn", "Open blank GitHub form", _open_feedback_form, 16
 	)
-	Menu.detail(blank_btn, "No session data")
-	choices.append(blank_btn)
-	var send_btn := Menu.option(
-		box, "SendFeedbackBtn", "Send note to GitHub", _open_feedback_form.bind(true), 16
-	)
-	Menu.detail(send_btn, "Prefill the form")
-	choices.append(send_btn)
-	var back_btn := Menu.option(box, "NoteBackBtn", "Back", _open_controls.bind(5), 16)
-	choices.append(back_btn)
-	Menu.column(choices, choices[0])
+	Menu.detail(blank, "No session data")
+	choices.append(blank)
+	choices.append(Menu.option(box, "NoteBackBtn", "Back", _back_action, 16))
+	Menu.column(choices)
 
 
-func _save_playtest_note() -> void:
-	var res := PlaytestNote.export_to_path(PlaytestNote.default_export_path())
-	var btn := _sub_panel.find_child("SaveNoteBtn", true, false)
-	if btn:
-		btn.get_node("Detail").text = (
-			"Saved %s" % str(res.get("filename", "note.md"))
-			if bool(res.get("ok", false))
-			else "Export blocked"
-		)
+func _next_note_page(pages: PackedStringArray) -> void:
+	var preview := _sub_panel.find_child("NotePreview", true, false) as Label
+	var index := (pages.find(preview.text) + 1) % pages.size()
+	preview.text = pages[index]
+	_note_detail("ReviewNoteBtn", "Preview   %d / %d" % [index + 1, pages.size()])
 
 
-func _copy_playtest_note() -> void:
-	DisplayServer.clipboard_set(PlaytestNote.build_markdown())
-	var btn := _sub_panel.find_child("CopyNoteBtn", true, false)
-	if btn:
-		btn.get_node("Detail").text = "Copied Markdown"
+func _note_detail(button: String, message: String) -> void:
+	_sub_panel.find_child(button, true, false).get_node("Detail").text = message
+
+
+func _save_playtest_note(note: String) -> void:
+	var path := PlaytestNote.default_export_path(_note_directory)
+	var res := PlaytestNote.export_to_path(path, note)
+	_note_detail("SaveNoteBtn", "Saved %s" % res.filename if res.ok else "Export blocked")
+
+
+func _copy_playtest_note(note: String) -> void:
+	var ok: bool = _note_copy.call(note)
+	_note_detail("CopyNoteBtn", "Copy requested" if ok else "Clipboard unavailable")
 
 
 func _open_playtest_notes_folder() -> void:
-	var ok := PlaytestNote.open_notes_folder()
-	var btn := _sub_panel.find_child("OpenNotesDirBtn", true, false)
-	if btn:
-		btn.get_node("Detail").text = "Opened folder" if ok else "Could not open"
+	var path := PlaytestNote.existing_folder(_note_directory)
+	if path.is_empty():
+		_note_detail("OpenNotesDirBtn", "Save a note first")
+		return
+	var ok: bool = _note_open.call(path) == OK
+	_note_detail("OpenNotesDirBtn", "Opened folder" if ok else "Could not open")
 
 
-func _open_feedback_form(share_note: bool) -> void:
-	var url := PlaytestNote.build_issue_url() if share_note else PlaytestNote.blank_issue_url()
-	var ok := OS.shell_open(url) == OK
-	var btn := _sub_panel.find_child("SendFeedbackBtn" if share_note else "BlankFeedbackBtn", true, false)
-	if btn:
-		btn.get_node("Detail").text = "Opened browser" if ok else "Copy note instead"
+func _open_feedback_form() -> void:
+	var ok: bool = _note_open.call(PlaytestNote.blank_issue_url()) == OK
+	_note_detail("BlankFeedbackBtn", "Opened browser" if ok else "Could not open")
 
 
 func _motion() -> void:

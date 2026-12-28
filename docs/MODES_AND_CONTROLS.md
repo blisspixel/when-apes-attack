@@ -18,9 +18,15 @@ A successful return lights the Crown Socket. On a miss, try the timing hint on t
 
 ### Playtest notes
 
-- **Save offline note** and **Open notes folder** are desktop actions. Saving twice within a second adds a number to the next filename. **Copy note to clipboard** lets you review the Markdown in a local editor.
-- **Open blank GitHub form** contacts GitHub with just the public form template. Paste only the details you want to share.
-- **Send note to GitHub** opens a prefilled form. The browser sends the current session summary in the URL immediately. It can remain in browser history even if you close the tab. The game does not read back your edited file. Review the form before submitting a public issue.
+On `main`, open **Controls / Playtest note & feedback**. Use **Next page** with Enter, A or a click to review the local Markdown. The last page returns to the first. You can leave without writing anything.
+
+- **Copy note to clipboard** requests a copy of every page. **Save offline note** writes the same text to a new Markdown file on desktop. Both use the snapshot you opened, even if a controller disconnects. Return to Controls and reopen the panel to refresh it.
+- **Open notes folder** shows the existing desktop folder. The save row displays just the filename. Two saves in the same second use different names.
+- **Open blank GitHub form** contacts GitHub with the public template name only. Your session stays out of the URL. If you choose to share, review and edit the copied text locally first. GitHub issues and your account name are public. The game never submits an issue.
+
+The setup reflects the current controls. The act page shows available counters, with a computed rank only when act time has elapsed. A benchmark appears only after one has run. Add the actual mode, route and observations yourself in a local editor or on the form. A score or benchmark can't tell us whether you'd play again.
+
+**Playing v0.19.0?** Use the blank form for this workflow. Its separate prefilled option sends session data to GitHub when the browser opens.
 
 ## Campaign boss counters
 

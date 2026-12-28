@@ -68,7 +68,7 @@ Remap keyboards and controllers in **Controls**, switch between Hold and Tap hov
 
 On `main`, open [Controls > Controller & deadzone tester](docs/MODES_AND_CONTROLS.md#controller-and-deadzone-tester) to check drift and try both riders' hover settings. Only **Save changes** applies the preview.
 
-For optional feedback, open [Controls > Playtest note & feedback](docs/MODES_AND_CONTROLS.md#playtest-notes). Save locally on desktop or copy the note to review it first. The blank GitHub form includes no session details. The prefilled option shares the note with GitHub when the browser opens.
+On `main`, [Controls > Playtest note & feedback](docs/MODES_AND_CONTROLS.md#playtest-notes) lets you review a note page by page, copy it or save it on desktop. The optional GitHub form opens blank. Paste only what you want to share publicly.
 
 ## Verify from source
 

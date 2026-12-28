@@ -1,5 +1,5 @@
 name: Playtest feedback
-description: Record a human playtest session (zero background telemetry; prefillable from Controls > Playtest note & feedback).
+description: Record a human playtest. You can review and copy optional session details in Controls.
 title: "Playtest: "
 labels: ["playtest"]
 body:
@@ -8,12 +8,12 @@ body:
       value: |
         Thanks for playtesting **When Apes Attack**!
         - Public GitHub issues display your GitHub handle. If you prefer not to post publicly, keep the offline Markdown file from **Controls > Playtest note & feedback > Save offline note**.
-        - Opening a prefilled form shares the session note with GitHub in the URL. Review every field before submitting your public issue.
+        - The game opens a blank form. Paste only details you want made public. Leave out names, paths and private information.
   - type: input
     id: build
     attributes:
       label: Build version
-      placeholder: "0.17.0"
+      placeholder: "0.19.0"
     validations:
       required: true
   - type: input
@@ -32,7 +32,7 @@ body:
     id: seats
     attributes:
       label: Players and controllers
-      placeholder: "P1: KEYBOARD (0 connected controller(s))"
+      placeholder: "P1 Keyboard / P2 Controller"
   - type: input
     id: rank
     attributes:

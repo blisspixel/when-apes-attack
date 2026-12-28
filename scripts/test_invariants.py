@@ -167,12 +167,20 @@ class RepoInvariantTests(unittest.TestCase):
         audio_src = (GAME_DIR / "scripts/autoload/audio_engine.gd").read_text(encoding="utf-8")
         self.assertIn("PLAYBACK_TYPE_STREAM", audio_src)
 
-    def test_playtest_template_matches_url_fields(self):
+    def test_playtest_form_keeps_session_manual(self):
         tpl = (ROOT / ".github/ISSUE_TEMPLATE/playtest.yml").read_text(encoding="utf-8")
         note_src = (GAME_DIR / "scripts/autoload/playtest_note.gd").read_text(encoding="utf-8")
-        for field_id in ("build", "os", "mode", "seats", "rank", "session_note"):
-            self.assertIn(f"id: {field_id}", tpl)
-            self.assertIn(field_id, note_src)
+        fields = re.findall(r"^    id: (\w+)$", tpl, re.MULTILINE)
+        self.assertEqual(fields, [
+            "build", "os", "mode", "seats", "rank", "finished_uncoached",
+            "explained_shortcut", "chose_another_run", "trial_group",
+            "pair_divided_jobs", "pair_swapped_jobs", "stuck_state",
+            "observations", "session_note",
+        ])
+        self.assertNotIn("required: true", tpl.split("id: session_note")[1])
+        self.assertNotIn("uri_encode(", note_src)
+        self.assertNotIn("build_issue_url", note_src)
+        self.assertIn('return ISSUE_FORM_BASE + "?template=playtest.yml"', note_src)
 
     def test_trial_ghost_read_and_write_use_direct_path(self):
         ghost_src = (GAME_DIR / "scripts/modes/trial_ghost.gd").read_text(encoding="utf-8")

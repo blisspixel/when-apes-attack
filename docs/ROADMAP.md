@@ -8,6 +8,12 @@ Version **0.19.0** builds on [v0.18.0](https://github.com/blisspixel/when-apes-a
 
 [Game direction](GAME_DESIGN_2026.md) · [Alternate pitches and research](DESIGN_RESEARCH.md) · [Archive and fidelity](ARCHIVE_2000_ANALYSIS.md) · [Desktop verification](RELEASE_REHEARSAL.md)
 
+## On main after 0.19.0
+
+[Wheelie Parry in Stage Practice](MODES_AND_CONTROLS.md#wheelie-parry-drill) gives one rider a repeatable Jungle throw. Contact and the dash check now agree on a single parry. Leaving practice restores the previous act timer, counters and Horde wave totals.
+
+The [timing comparison](PLAYTESTING.md#wheelie-parry-comparison) found a four-tick advantage for Retry over reopening the drill. Both use the same setup. The ordinary Act 1 route took about 2.5 times as long. That falls short of the proposed tenfold improvement. Keep [#36](https://github.com/blisspixel/when-apes-attack/issues/36) open until players try a different throw in the ordinary stage and choose whether to keep practising.
+
 ## Changes in 0.19.0
 
 | Wave | Available to play or verify | Next evidence needed |

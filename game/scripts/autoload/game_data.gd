@@ -530,6 +530,8 @@ func begin_practice(index: int) -> void:
 		"stage_index", "score", "bananas", "total_kills", "stage_kills", "lives",
 		"max_health", "health", "p2_health", "combo", "combo_timer", "active_weapon",
 		"weapons", "owned_upgrades", "endless_mode", "coop_mode", "andrew_mode",
+		"endless_wave", "endless_overclock_waves", "act_elapsed", "act_parries",
+		"act_close_calls", "act_sockets", "act_team_assists",
 		"_subseed_counter",
 	]:
 		_before_practice[key] = get(key)

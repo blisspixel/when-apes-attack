@@ -9,6 +9,7 @@ var damage: int = 12
 var parried: bool = false
 var grazed: bool = false
 var allow_graze: bool = true
+var awards_points := true
 var owner_player_id: int = -1
 var _spin: float = 0.0
 var _life: float = 3.5
@@ -45,12 +46,16 @@ func _physics_process(delta: float) -> void:
 				if d >= 24.0 and d <= 56.0 and (bool(player_body.get("is_dashing")) or not player_body.is_on_floor()):
 					grazed = true
 					GameData.act_close_calls += 1
-					GameData.add_score(35)
+					if awards_points:
+						GameData.add_score(35)
 					if player_body.get("max_jet_fuel") != null and player_body.get("jet_fuel") != null:
 						player_body.set("jet_fuel", minf(float(player_body.get("max_jet_fuel")), float(player_body.get("jet_fuel")) + 15.0))
 					AudioEngine.play_synth("near_miss", 0.96, 1.06, -5.0)
 					Juice.spawn_burst(get_parent(), global_position, Color(0.0, 0.96, 1.0), 6, 140.0, 120.0, 3.5)
-					Juice.spawn_floating_text(get_parent(), player_body.global_position + Vector2(0, -56), "CLOSE CALL! +35", Color(0.0, 0.96, 1.0), 15)
+					var callout := "CLOSE CALL! +35" if awards_points else "CLOSE CALL!"
+					var pos := player_body.global_position + Vector2(0, -56)
+					var cyan := Color(0.0, 0.96, 1.0)
+					Juice.spawn_floating_text(get_parent(), pos, callout, cyan, 15)
 					break
 	if parried and allow_graze and damage > 0:
 		for sock in get_tree().get_nodes_in_group("power_sockets"):
@@ -97,11 +102,19 @@ func deflect_with_reward(shot_dir: Vector2, label: String = "BANANA PARRY! +75",
 	AudioEngine.play_synth("banana_parry", 1.15, 1.35, -4.0)
 	Juice.hitstop(0.03, 0.1)
 	Juice.add_shake(0.18)
-	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -18), label, Color(0.0, 0.96, 1.0), 15)
-	GameData.add_score(bonus_score)
+	var callout := label if awards_points else label.get_slice(" +", 0)
+	var pos := global_position + Vector2(0, -18)
+	Juice.spawn_floating_text(get_parent(), pos, callout, Color(0.0, 0.96, 1.0), 15)
+	if awards_points:
+		GameData.add_score(bonus_score)
 
 
 func _on_body_entered(body: Node) -> void:
+	if is_queued_for_deletion():
+		return
+	if body.is_in_group("player"):
+		if parried or (body.has_method("try_wheelie_parry") and body.try_wheelie_parry(self)):
+			return
 	if parried:
 		if body.has_method("take_damage") and body.is_in_group("enemies"):
 			if owner_player_id >= 0 and body.has_method("set_last_attacker"):

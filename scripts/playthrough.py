@@ -35,6 +35,7 @@ SCRIPTS = {
     "tenx": "TENX",
     "tools": "TOOLS",
     "flow": "FLOW",
+    "wheelie": "WHEELIE",
     "horde": "HORDE",
     "polish": "POLISH",
     "ghost": "GHOST",
@@ -152,6 +153,28 @@ def verify_campaign(actions, riders):
         raise ValueError(f"Incomplete or out-of-order {riders}-rider campaign")
 
 
+def verify_retries(log):
+    """Reject short runs, duplicate attempts, timing drift and false banks."""
+    rows = [line.split() for line in log.splitlines() if line.startswith("[RETRY]")]
+    if len(rows) != 100:
+        raise ValueError("Expected 100 wheelie retries")
+    traces = {}
+    for i, row in enumerate(rows):
+        button = ("key", "pad")[i % 2]
+        tick = (176, 146, 191)[i % 3]
+        if len(row) != 6 or row[1:4] != [str(i + 1), button, str(tick)]:
+            raise ValueError("Unexpected wheelie input")
+        finish = int(row[4])
+        previous = traces.setdefault((button, tick), finish)
+        if (
+            not tick < finish <= 300
+            or previous != finish
+            or row[5] != str(int(tick == 176))
+        ):
+            raise ValueError("Wheelie timing or socket mismatch")
+    return len(rows)
+
+
 def summarize(name, log, work, out):
     for line in log.splitlines():
         if any(error in line for error in ERRORS):
@@ -186,6 +209,12 @@ def summarize(name, log, work, out):
             raise ValueError(f"Missing or failed {name} checks")
         if tag == "CAMPAIGN":
             verify_campaign(actions, 2 if name == "campaign_pair" else 1)
+        if tag == "WHEELIE":
+            return {
+                "checks": len(actions),
+                "actions": actions,
+                "retries": verify_retries(log),
+            }
         return {"checks": len(actions), "actions": actions}
     return receipt_summary(name, work, out)
 

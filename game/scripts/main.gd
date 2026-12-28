@@ -412,6 +412,9 @@ func _show_menu() -> void:
 	if SeatInput.get_seat_device(0) < 0 and SeatInput.get_seat_device(1) >= 0:
 		SeatInput.assign_seat_device(0, SeatInput.get_seat_device(1), true)
 	if _active_scene != null:
+		# A paused act can otherwise run one frame on the restored campaign.
+		if GameData.practice_mode:
+			_active_scene.process_mode = Node.PROCESS_MODE_DISABLED
 		_active_scene.queue_free()
 		_active_scene = null
 	GameData.end_practice()
@@ -838,7 +841,7 @@ func _start_rally(road: int, drivers: Array) -> void:
 
 func _open_stage_select(index := 0) -> void:
 	var box := _page("Stage practice", 610)
-	Menu.label(box, "Play one act solo. Your campaign and records stay as they are.", 16)
+	Menu.label(box, "Solo practice. Your campaign and records stay as they are.", 16)
 	var buttons := []
 	for st in GameData.STAGES:
 		var i: int = st.index
@@ -856,8 +859,18 @@ func _open_stage_select(index := 0) -> void:
 		elif i > 0 and GameData.is_stage_unlocked_persisted(i):
 			Menu.detail(btn, "Unlocked")
 		buttons.append(btn)
+	var drill := Menu.option(box, "WheelieDrillBtn", "Wheelie Parry", _start_wheelie_drill)
+	Menu.detail(drill, "5 s drill")
+	buttons.append(drill)
 	buttons.append(Menu.option(box, "StageSelectBackBtn", "Back", _close_sub_panel))
 	Menu.column(buttons, buttons[index])
+
+
+func _start_wheelie_drill() -> void:
+	GameData.begin_practice(0)
+	var drill := preload("res://scripts/modes/wheelie_drill.gd").new()
+	drill.return_to_menu.connect(_return_to_practice.bind(GameData.STAGES.size()))
+	_start_scene(drill)
 
 
 func _practice(index: int) -> void:

@@ -14,6 +14,7 @@ var lore_id: String = ""
 var max_hp: float = 40.0
 var hp: float = 40.0
 var label_text: String = ""
+var show_socket_points := true
 var _flash: float = 0.0
 var _pulse: float = 0.0
 var _socket_charge: float = 0.0
@@ -144,7 +145,9 @@ func power_from_banana() -> bool:
 	_flash = 0.2
 	AudioEngine.play_synth("reply", 0.98, 1.05, -2.0)
 	Juice.spawn_shockwave(get_parent(), global_position, 130.0, Color(0.0, 0.96, 1.0))
-	Juice.spawn_floating_text(get_parent(), global_position + Vector2(0, -48), "POWER SURGE! +250", Color(0.0, 0.96, 1.0), 19)
+	var callout := "POWER SURGE! +250" if show_socket_points else "POWER SURGE!"
+	var pos := global_position + Vector2(0, -48)
+	Juice.spawn_floating_text(get_parent(), pos, callout, Color(0.0, 0.96, 1.0), 19)
 	socket_powered.emit(global_position)
 	return true
 

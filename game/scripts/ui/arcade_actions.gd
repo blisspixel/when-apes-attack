@@ -17,7 +17,8 @@ func _init(
 	retry: Callable,
 	leave: Callable,
 	keyboard: Callable,
-	retry_text := "Retry"
+	retry_text := "Retry",
+	leave_text := "Arcade"
 ) -> void:
 	position = Vector2(228, y)
 	size = Vector2(504, 44)
@@ -28,7 +29,7 @@ func _init(
 	_exit = leave
 	_resume = Menu.option(self, "ResumeBtn", "Resume", toggle)
 	_retry = Menu.option(self, "RetryBtn", retry_text, retry)
-	_leave = Menu.option(self, "ArcadeBtn", "Arcade", leave)
+	_leave = Menu.option(self, "ArcadeBtn", leave_text, leave)
 	hide()
 
 

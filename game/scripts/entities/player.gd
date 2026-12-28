@@ -480,23 +480,32 @@ func _check_dash_ram() -> void:
 			if GameData.has_upgrade("vampiric_spokes"):
 				heal(10)
 	for banana in get_tree().get_nodes_in_group("enemy_bananas"):
-		if not (banana is Node2D) or not is_instance_valid(banana):
-			continue
-		if bool(banana.get("parried")) or not bool(banana.get("allow_graze")) or not banana.has_method("deflect_by_player"):
-			continue
-		var b_pos := (banana as Node2D).global_position
-		if b_pos.distance_to(global_position) <= 34.0:
-			if banana.has_method("set_last_attacker"):
-				banana.set_last_attacker(player_id)
-			var parry_dir := _pick_wheelie_parry_dir(b_pos)
-			if banana.has_method("deflect_with_reward"):
-				banana.deflect_with_reward(parry_dir, "WHEELIE PARRY! +100", 100)
-			else:
-				banana.deflect_by_player(parry_dir)
-			jet_fuel = minf(max_jet_fuel, jet_fuel + 20.0)
-			_dash_cooldown = maxf(0.0, _dash_cooldown - 0.35)
-			_rumble_seat(0.4, 0.55, 0.14)
-			Juice.spawn_burst(get_parent(), b_pos, Color(0.0, 0.96, 1.0), 10, 210.0, 110.0, 4.5)
+		if banana is Node2D:
+			try_wheelie_parry(banana)
+
+
+# Physics can report contact before the dash scan. Resolve either path once,
+# and never grant a parry on an impact already queued for deletion.
+func try_wheelie_parry(banana: Node2D) -> bool:
+	if not is_dashing or not is_instance_valid(banana) or banana.is_queued_for_deletion():
+		return false
+	if banana.get("parried") or not banana.get("allow_graze"):
+		return false
+	var pos := banana.global_position
+	if pos.distance_to(global_position) > 34.0 or not banana.has_method("deflect_by_player"):
+		return false
+	if banana.has_method("set_last_attacker"):
+		banana.set_last_attacker(player_id)
+	var direction := _pick_wheelie_parry_dir(pos)
+	if banana.has_method("deflect_with_reward"):
+		banana.deflect_with_reward(direction, "WHEELIE PARRY! +100", 100)
+	else:
+		banana.deflect_by_player(direction)
+	jet_fuel = minf(max_jet_fuel, jet_fuel + 20.0)
+	_dash_cooldown = maxf(0.0, _dash_cooldown - 0.35)
+	_rumble_seat(0.4, 0.55, 0.14)
+	Juice.spawn_burst(get_parent(), pos, Color(0.0, 0.96, 1.0), 10, 210.0, 110.0, 4.5)
+	return true
 
 
 func _on_landed() -> void:

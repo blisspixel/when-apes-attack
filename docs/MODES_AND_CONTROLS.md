@@ -10,6 +10,12 @@ A fresh profile highlights **Campaign**. **Continue** appears first from Act 2 o
 
 Move through menus with the arrows, D-pad or mouse. Choose with Enter, A or a click. Esc or B goes back. In **Arcade**, move up or down to choose a game and left or right to choose how to play. **Controls** lets you change the modern layouts, test seats and dead zones live in **Controller & deadzone tester**, or open **Playtest note & feedback**. **Camp Credits** shows the crew and the original controls.
 
+### Wheelie Parry drill
+
+On `main`, choose **Stage Practice / Wheelie Parry** below Act 6. The Bomber throws once after three beats. Watch the stripes at the end of the platform. As the falling banana reaches them, tap **Shift** or **LB** once, or squeeze **LT**. The action follows your remapped Wheelie button. The chair faces the thrower automatically. Only the wheelie is active in this drill.
+
+A successful return lights the Crown Socket. On a miss, try the timing hint on the result card. **Retry** sets up the same throw. **Practice** returns to the list. Pause with Esc or Start at any point during the countdown or throw. The result waits for your choice. No points, upgrades, streak or best time carry out of the drill.
+
 ### Playtest notes
 
 - **Save offline note** and **Open notes folder** are desktop actions. Saving twice within a second adds a number to the next filename. **Copy note to clipboard** lets you review the Markdown in a local editor.

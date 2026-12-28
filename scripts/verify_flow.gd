@@ -63,6 +63,34 @@ func _free_world() -> void:
 		_world = null
 
 
+func _test_contact_boundary() -> void:
+	_build_floor_world(false)
+	var p := _spawn_player(0, Vector2(320, 380))
+	var shot := load("res://scripts/entities/banana_projectile.gd")
+	var banana = shot.new()
+	_world.add_child(banana)
+	banana.position = p.position + Vector2(34.01, 0)
+	p.is_dashing = true
+	_check(not p.try_wheelie_parry(banana), "Outside 34 pixels stays hostile")
+	banana.position = p.position + Vector2(34, 0)
+	p.jet_fuel = 20
+	banana._on_body_entered(p)
+	p._check_dash_ram()
+	banana._on_body_entered(p)
+	_check(
+		banana.parried and not banana.is_queued_for_deletion() and banana.owner_player_id == 0
+		and _data.act_parries == 1 and _data.score == 100 and p.jet_fuel == 40,
+		"Contact before scan banks once at 34 pixels even with duplicate contact"
+	)
+	var spent = shot.new()
+	_world.add_child(spent)
+	spent.position = p.position
+	spent.queue_free()
+	p._check_dash_ram()
+	_check(not spent.parried and _data.score == 100, "Spent banana cannot earn a parry")
+	await _free_world()
+
+
 func _test_wheelie_parry_and_attribution() -> void:
 	# 1. Wheelie Parry deflects incoming banana, awards +100, act_parries, refunds fuel & trims cooldown
 	_build_floor_world(false)
@@ -410,6 +438,7 @@ func _run() -> void:
 		printerr("[FLOW] Supply a scratch --save-path")
 		quit(2)
 		return
+	await _test_contact_boundary()
 	await _test_wheelie_parry_and_attribution()
 	await _test_smart_aim_assist()
 	await _test_downed_and_extra_life_fixes()

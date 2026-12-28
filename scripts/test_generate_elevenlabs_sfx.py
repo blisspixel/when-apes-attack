@@ -24,7 +24,10 @@ class CueTest(TestCase):
         self.enterContext(
             patch.object(sfx, "__file__", str(root / "scripts" / "sfx.py"))
         )
-        self.enterContext(patch.dict(sfx.os.environ, ELEVENLABS_API_KEY="test-secret"))
+        # Restoring the entire Windows environment drops empty Git config values.
+        self.enterContext(
+            patch.object(sfx, "os", environ={"ELEVENLABS_API_KEY": "test-secret"})
+        )
         self.enterContext(
             patch.object(sfx.sys, "argv", ["sfx", "--only", "pistol", "--overwrite"])
         )

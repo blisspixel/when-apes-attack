@@ -38,7 +38,7 @@ Linux source builds require glibc 2.34 or later. On Windows, set `GODOT_BIN` to 
 | **Lookout 3D** | 1 | Offline 3D planetary globe, collectible souvenirs and Freight Watch minigame (keys, pointer or optional camera). |
 | **Field trials** | 1 or 2 local | Loading Bay, Handoff line & Power steal, Tree Cup (spring vs plain court), Last Post, Truck chase + depot bookmark, Switch/Open belt and Sound check. |
 | **Benchmark** | Automatic | Automated 1,800 m pass reporting average FPS, 99th-percentile frame time and missed 60 Hz frames. |
-| **Stage Practice** | 1 | Jump into any act without overwriting campaign saves or Continue checkpoints. |
+| **Stage Practice** | 1 | Jump into any act without replacing Continue. On `main`, try the [Wheelie Parry drill](docs/MODES_AND_CONTROLS.md#wheelie-parry-drill) for one throw at a time. |
 
 See [Modes, controls and gallery](docs/MODES_AND_CONTROLS.md) for boss counter tactics, full mode guides and accessibility options.
 

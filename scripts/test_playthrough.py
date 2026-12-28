@@ -69,6 +69,8 @@ class PlaythroughTest(unittest.TestCase):
                 riders = 2 if name == "campaign_pair" else 1
                 actions = self.campaign(riders)
             text = "".join(f"[{tag}] PASS {action}\n" for action in actions)
+            if tag == "WHEELIE":
+                text += self.retries()
             text += f"[{tag}] ALL CHECKS PASSED"
         else:
             self.assertIn(f"--verify-{name}", command)
@@ -138,14 +140,39 @@ class PlaythroughTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             playthrough.verify_campaign(actions[::-1], 2)
 
+    @staticmethod
+    def retries():
+        return "".join(
+            f"[RETRY] {i + 1} {('key', 'pad')[i % 2]} "
+            f"{(176, 146, 191)[i % 3]} 210 {int(i % 3 == 0)}\n"
+            for i in range(100)
+        )
+
+    def test_wheelie_rejects_missing_duplicate_or_drifting_retries(self):
+        text = self.retries()
+        for broken in (
+            text.split("\n", 1)[1],
+            text.replace("2 pad", "1 pad", 1),
+            text.replace("pad", "key", 1),
+            text.replace("210 1", "210 0", 1),
+            text.replace("210 0", "210 1", 1),
+            text.replace("210", "211", 1),
+            text.replace("210", "301"),
+        ):
+            log = "[WHEELIE] PASS test\n" + broken + "[WHEELIE] ALL CHECKS PASSED"
+            with self.assertRaises(ValueError):
+                playthrough.summarize("wheelie", log, None, None)
+
     def test_complete_and_isolated(self):
         self.assertEqual(playthrough.main(self.args), 0)
         self.assertFalse(self.work.exists())
-        self.assertEqual(self.runner.call_count, 29)
-        self.assertEqual(len(set(self.saves.values())), 25)
+        self.assertEqual(self.runner.call_count, 30)
+        self.assertEqual(len(set(self.saves.values())), 26)
         report = json.loads((self.out / "report.json").read_text())
         self.assertTrue(report["passed"])
-        self.assertEqual(report["checks_passed"], 56)
+        self.assertEqual(report["checks_passed"], 57)
+        self.assertNotEqual(self.saves["wheelie"], self.saves["chapter"])
+        self.assertEqual(report["results"]["wheelie"]["retries"], 100)
         self.assertEqual(self.saves["depot_resume"], self.saves["depot_save"])
         self.assertNotEqual(self.saves["chapter"], self.saves["depot_save"])
         self.assertEqual(self.saves["ghost"], self.saves["reentry"])

@@ -144,6 +144,18 @@ Press F11 or Alt+Enter for fullscreen. Settings include stick dead zones, hit fl
 
 Special Delivery, the Cup and Arcade races leave campaign progress alone. Relay scores last until you leave. Changes to a course or physics can retire an old ghost record. Online play and a full rebuild of the six acts are [future work](ROADMAP.md).
 
+### Controller and deadzone tester
+
+On `main`, open **Controls / Controller & deadzone tester**. Let both sticks rest. The first number is the raw input and the second is what the game accepts. If the second number stays at zero, drift won't move the rider or fire a shot. Try the smallest dead zone that gives you a steady rest.
+
+- Roll the left stick sideways. The two lines show the edges of the movement dead zone. Moving straight up or down won't roll the chair.
+- Circle the right stick. Aim starts outside the gold ring. Squeeze LT and RT past the white marks to light the bars. **Peak** shows the greatest travel seen since opening the tester or changing the controller in that seat.
+- Press the Jump key or button shown on either card. Hold lights up while pressed. Tap stays lit until the next press. Try both players together.
+
+Use the arrow keys and Enter or click a row. Controller buttons start in test mode so pressing A or B won't change settings or leave the screen. Press **View / Select** on P1 to use the D-pad, A and B for the menu. Press it again to test buttons. P2 can keep testing. Unassigned controllers are counted and ignored.
+
+**Stick dead zone** cycles through Small, Standard and Large. **Hover mode** cycles through the four pairs of Hold and Tap. **Undo preview** restores the last saved choices. **Back** or Esc discards unsaved changes. **Save changes** applies both choices together. The game doesn't store the test readings or include controller numbers in playtest notes.
+
 ## Screenshot gallery
 
 | Arcade selection | Special Delivery |

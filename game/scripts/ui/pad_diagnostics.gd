@@ -1,160 +1,295 @@
 extends Control
+## Temporary input monitor for Controls. Only the Save row commits a preview.
 
-## Live per-seat controller & deadzone diagnostics monitor inside Controls (Issue #23).
-## Visualizes active P1/P2 seat ownership, stick deadzone radii (MOVE_ZONES / AIM_ZONES),
-## trigger thresholds, and any unassigned controllers without mutating seat assignments.
-
+const Menu := preload("res://scripts/ui/menu_style.gd")
 const INK := Color("#101329")
 const CARD := Color("#171c38")
 const GOLD := Color("#ffda39")
 const CYAN := Color("#00f5ff")
 const PAPER := Color("#fff7dc")
-const MUTED := Color("#8894b8")
-const WARN := Color("#ff6b35")
+const MUTED := Color("#aab6d5")
+const PROFILES := ["Small", "Standard", "Large"]
+const BUTTONS := [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_START]
+const MENU_BUTTONS := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_A, JOY_BUTTON_B]
 
-var _hover_preview: Array[bool] = [false, false]
-var _prev_jump: Array[bool] = [false, false]
+var _profile: int
+var _modes: Array
+var _peaks := [[], []]
+var _buttons := [{}, {}]
+var _jump_keys := [{}, {}]
+var _hover := [false, false]
+var _previous := [false, false]
+var _pad_menu := false
+var _zone_label: Label
+var _hover_label: Label
+var _status: Label
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(740, 206)
+	custom_minimum_size = Vector2(740, 218)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for seat in 2:
+		_reset_seat(seat)
+	SeatInput.seat_assignment_changed.connect(_reset_seat)
+	Input.joy_connection_changed.connect(_refresh_count)
 
 
-func _is_seat_jump_pressed(seat: int, dev: int) -> bool:
-	if dev >= 0:
-		var raw_btn: int = int(GameData.controls.buttons[2]) if GameData.controls.buttons.size() > 2 else JOY_BUTTON_A
-		if Input.is_joy_button_pressed(dev, raw_btn):
-			return true
-	if seat == 0:
-		var k: int = int(GameData.controls.keys[2]) if GameData.controls.keys.size() > 2 else KEY_SPACE
-		return Input.is_key_pressed(k) or Input.is_key_pressed(KEY_W)
-	var k2: int = int(GameData.controls.keys[9]) if GameData.controls.keys.size() > 9 else KEY_I
-	return Input.is_key_pressed(k2)
+func _exit_tree() -> void:
+	SeatInput.seat_assignment_changed.disconnect(_reset_seat)
+	Input.joy_connection_changed.disconnect(_refresh_count)
 
 
-func step_hover_preview(seat: int, jump_pressed: bool) -> bool:
-	var idx := clampi(seat, 0, 1)
-	var just := jump_pressed and not _prev_jump[idx]
-	_prev_jump[idx] = jump_pressed
-	var is_tap := bool(GameData.controls.toggle[idx])
-	if is_tap:
-		if just:
-			_hover_preview[idx] = not _hover_preview[idx]
-	else:
-		_hover_preview[idx] = jump_pressed
-	return _hover_preview[idx]
+func add_options(box: VBoxContainer, leave: Callable) -> void:
+	var zone := Menu.option(box, "PadDiagZoneBtn", "Stick dead zone", cycle_zone, 16)
+	_zone_label = Menu.detail(zone, "")
+	var mode := Menu.option(box, "PadDiagHoverBtn", "Hover mode", cycle_hover, 16)
+	_hover_label = Menu.detail(mode, "")
+	var undo := Menu.option(box, "PadDiagUndoBtn", "Undo preview", _undo, 16)
+	var save := Menu.option(box, "PadDiagSaveBtn", "Save changes", _save, 16)
+	_status = Menu.detail(save, "")
+	var back := Menu.option(box, "PadDiagBackBtn", "Back", leave, 16)
+	Menu.detail(back, "Discard unsaved changes")
+	_undo()
+	Menu.column([zone, mode, undo, save, back])
 
 
-func _process(_delta: float) -> void:
-	step_hover_preview(0, _is_seat_jump_pressed(0, SeatInput.get_seat_device(0)))
-	step_hover_preview(1, _is_seat_jump_pressed(1, SeatInput.get_seat_device(1)))
+func _changed() -> bool:
+	return _profile != GameData.stick_profile or _modes != GameData.controls.toggle
+
+
+func _refresh() -> void:
+	_zone_label.text = PROFILES[_profile]
+	_hover_label.text = "P1 %s / P2 %s" % [_mode(0), _mode(1)]
+	_status.text = "Preview only" if _changed() else "Current settings"
 	queue_redraw()
 
 
-func get_diagnostics_snapshot(connected_override: Array = []) -> Dictionary:
-	var connected: Array = connected_override if not connected_override.is_empty() else Input.get_connected_joypads()
-	var p1 := SeatInput.get_seat_device(0)
-	var p2 := SeatInput.get_seat_device(1)
-	var unassigned: Array[int] = []
-	for dev in connected:
-		var did := int(dev)
-		if did != p1 and did != p2:
-			unassigned.append(did)
-	var prof := clampi(GameData.stick_profile, 0, SeatInput.MOVE_ZONES.size() - 1)
+func _mode(seat: int) -> String:
+	return "Tap" if _modes[seat] else "Hold"
+
+
+func _undo() -> void:
+	_profile = GameData.stick_profile
+	_modes = GameData.controls.toggle.duplicate()
+	_refresh_hover()
+	_refresh()
+
+
+func _save() -> void:
+	if not _changed():
+		return
+	if not GameData.save_pad_settings(_profile, _modes):
+		_status.text = "Could not save. Preview still active."
+		return
+	_status.text = "Saved"
+
+
+func cycle_zone() -> void:
+	_profile = (_profile + 1) % PROFILES.size()
+	_refresh()
+
+
+func cycle_hover() -> void:
+	_modes[0] = not _modes[0]
+	if not _modes[0]:
+		_modes[1] = not _modes[1]
+	_refresh_hover()
+	_refresh()
+
+
+func _refresh_hover() -> void:
+	for seat in 2:
+		_hover[seat] = _previous[seat] and not _modes[seat]
+
+
+func _refresh_count(_device: int, _connected: bool) -> void:
+	queue_redraw()
+
+
+func _reset_seat(seat: int, _device := -1) -> void:
+	_peaks[seat] = [0.0, 0.0, 0.0, 0.0]
+	_measure(seat)
+	_buttons[seat].clear()
+	_jump_keys[seat].clear()
+	_hover[seat] = false
+	_previous[seat] = false
+	if seat == 0:
+		_pad_menu = false
+	queue_redraw()
+
+
+func step_hover_preview(seat: int, down: bool) -> bool:
+	if not _modes[seat]:
+		_hover[seat] = down
+	elif down and not _previous[seat]:
+		_hover[seat] = not _hover[seat]
+	_previous[seat] = down
+	return _hover[seat]
+
+
+func _jump(seat: int) -> void:
+	var button: int = GameData.controls.buttons[2]
+	step_hover_preview(seat, _buttons[seat].has(button) or not _jump_keys[seat].is_empty())
+	queue_redraw()
+
+
+func _measure(seat: int) -> void:
+	var axes := SeatInput.seat_axes(seat)
+	var peaks: Array = _peaks[seat]
+	peaks[0] = maxf(peaks[0], absf(axes[0]))
+	peaks[1] = maxf(peaks[1], Vector2(axes[2], axes[3]).length())
+	peaks[2] = maxf(peaks[2], axes[4])
+	peaks[3] = maxf(peaks[3], axes[5])
+	queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if event is InputEventKey:
+		for seat in 2:
+			var code: int = GameData.controls.keys[2 + seat * 7]
+			if event.keycode == code or (seat == 0 and event.keycode == KEY_W):
+				get_viewport().set_input_as_handled()
+				if event.pressed:
+					_jump_keys[seat][event.keycode] = true
+				else:
+					_jump_keys[seat].erase(event.keycode)
+				_jump(seat)
+				return
+		# Space remains a test input after rebinding Jump. Enter selects rows.
+		if event.keycode == KEY_SPACE:
+			get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadMotion or event is InputEventJoypadButton:
+		var seat := SeatInput.get_device_seat(event.device)
+		if seat == 0 and _pad_menu and event is InputEventJoypadButton:
+			if event.button_index in MENU_BUTTONS:
+				return
+		get_viewport().set_input_as_handled()
+		if seat < 0:
+			return
+		if event is InputEventJoypadMotion:
+			SeatInput.track_menu_motion(event)
+			_measure(seat)
+		elif seat == 0 and event.button_index == JOY_BUTTON_BACK:
+			if event.pressed:
+				_pad_menu = not _pad_menu
+				_buttons[0].clear()
+				_jump(0)
+		elif seat != 0 or not _pad_menu:
+			if event.pressed:
+				_buttons[seat][event.button_index] = true
+			else:
+				_buttons[seat].erase(event.button_index)
+			_jump(seat)
+
+
+func _seat_snapshot(seat: int) -> Dictionary:
+	var a := SeatInput.seat_axes(seat)
+	var right := Vector2(a[2], a[3])
 	return {
-		"p1_device": p1,
-		"p2_device": p2,
-		"connected_count": connected.size(),
-		"unassigned_devices": unassigned,
-		"profile_index": prof,
-		"move_deadzone": float(SeatInput.MOVE_ZONES[prof]),
-		"aim_deadzone": float(SeatInput.AIM_ZONES[prof]),
-		"trigger_threshold": SeatInput.TRIGGER_THRESHOLD,
-		"p1_left_x": Input.get_joy_axis(p1, JOY_AXIS_LEFT_X) if p1 >= 0 else 0.0,
-		"p2_left_x": Input.get_joy_axis(p2, JOY_AXIS_LEFT_X) if p2 >= 0 else 0.0,
-		"p1_hover_mode": "TAP" if bool(GameData.controls.toggle[0]) else "HOLD",
-		"p2_hover_mode": "TAP" if bool(GameData.controls.toggle[1]) else "HOLD",
-		"p1_hover_active": _hover_preview[0],
-		"p2_hover_active": _hover_preview[1],
+		"assigned": SeatInput.is_seat_using_gamepad(seat),
+		"left": Vector2(a[0], a[1]), "right": right,
+		"move": SeatInput.filter_move(a[0], _profile),
+		"aim": SeatInput.filter_aim(right, _profile),
+		"lt": a[4], "rt": a[5],
+		"dash": SeatInput.trigger_down(a[4]), "fire": SeatInput.trigger_down(a[5]),
+		"peaks": _peaks[seat].duplicate(),
+		"buttons": _buttons[seat].keys(),
+		"hover_mode": _mode(seat), "hover": _hover[seat],
 	}
 
 
-func _draw_stick(center: Vector2, rad: float, raw: Vector2, deadzone: float, tag: String, accent: Color) -> void:
-	draw_circle(center, rad, INK)
-	draw_arc(center, rad, 0.0, TAU, 24, MUTED, 2.0)
-	draw_circle(center, rad * deadzone, Color(GOLD.r, GOLD.g, GOLD.b, 0.16))
-	draw_arc(center, rad * deadzone, 0.0, TAU, 18, GOLD, 1.5)
-	var clamped := raw.limit_length(1.0)
-	var dot := center + clamped * rad
-	draw_line(center, dot, accent, 2.0)
-	draw_circle(dot, 4.5, PAPER if raw.length() >= deadzone else MUTED)
-	draw_string(ThemeDB.fallback_font, center + Vector2(-28, rad + 14), tag, HORIZONTAL_ALIGNMENT_CENTER, 56, 11, MUTED)
+func get_diagnostics_snapshot(connected_count := -1) -> Dictionary:
+	if connected_count < 0:
+		connected_count = Input.get_connected_joypads().size()
+	var seats := [_seat_snapshot(0), _seat_snapshot(1)]
+	var assigned := int(seats[0].assigned) + int(seats[1].assigned)
+	return {
+		"seats": seats, "menu": _pad_menu, "changed": _changed(),
+		"unassigned": maxi(0, connected_count - assigned),
+		"profile_index": _profile,
+		"move_deadzone": SeatInput.MOVE_ZONES[_profile],
+		"aim_deadzone": SeatInput.AIM_ZONES[_profile],
+		"trigger_threshold": SeatInput.TRIGGER_THRESHOLD,
+	}
 
 
-func _draw_seat_card(origin: Vector2, width: float, seat: int, dev: int, move_dz: float, aim_dz: float, accent: Color) -> void:
-	var fnt := ThemeDB.fallback_font
-	var rect := Rect2(origin, Vector2(width, 140))
-	draw_rect(rect, CARD)
-	draw_rect(rect, accent if dev >= 0 else MUTED, false, 2.0)
-	var owner_txt := "PAD #%d" % dev if dev >= 0 else "KEYBOARD / UNASSIGNED"
-	draw_string(fnt, origin + Vector2(12, 20), "P%d SEAT: %s" % [seat + 1, owner_txt], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, accent if dev >= 0 else MUTED)
-	var left_v := Vector2(Input.get_joy_axis(dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y)) if dev >= 0 else Vector2.ZERO
-	var right_v := Vector2(Input.get_joy_axis(dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(dev, JOY_AXIS_RIGHT_Y)) if dev >= 0 else Vector2.ZERO
-	_draw_stick(origin + Vector2(56, 72), 32.0, left_v, move_dz, "MOVE ST", accent)
-	_draw_stick(origin + Vector2(150, 72), 32.0, right_v, aim_dz, "AIM ST", accent)
-	var lt := clampf(Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_LEFT), 0.0, 1.0) if dev >= 0 else 0.0
-	var rt := clampf(Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_RIGHT), 0.0, 1.0) if dev >= 0 else 0.0
-	for pair in [["LT", lt, 38.0], ["RT", rt, 62.0]]:
-		var bx := origin.x + 214.0
-		var by := origin.y + float(pair[2])
-		draw_string(fnt, Vector2(bx, by + 11), str(pair[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, PAPER)
-		draw_rect(Rect2(bx + 24, by, 102, 12), INK)
-		draw_rect(Rect2(bx + 24, by, 102.0 * float(pair[1]), 12), accent if float(pair[1]) >= SeatInput.TRIGGER_THRESHOLD else MUTED)
-		var tx := bx + 24.0 + 102.0 * SeatInput.TRIGGER_THRESHOLD
-		draw_line(Vector2(tx, by - 2), Vector2(tx, by + 14), GOLD, 2.0)
-	var btns := [[JOY_BUTTON_A, "A"], [JOY_BUTTON_B, "B"], [JOY_BUTTON_X, "X"], [JOY_BUTTON_Y, "Y"], [JOY_BUTTON_START, "ST"]]
-	for i in btns.size():
-		var px := origin.x + 214.0 + float(i) * 26.0
-		var py := origin.y + 88.0
-		var down := dev >= 0 and Input.is_joy_button_pressed(dev, btns[i][0])
-		draw_rect(Rect2(px, py, 22, 22), accent if down else INK)
-		draw_rect(Rect2(px, py, 22, 22), accent if down else MUTED, false, 1.5)
-		draw_string(fnt, Vector2(px, py + 15), str(btns[i][1]), HORIZONTAL_ALIGNMENT_CENTER, 22, 11, INK if down else PAPER)
-	var hover_mode := "TAP" if bool(GameData.controls.toggle[seat]) else "HOLD"
-	var hover_on := _hover_preview[seat]
-	var pill := Rect2(origin + Vector2(214, 116), Vector2(126, 17))
-	draw_rect(pill, accent if hover_on else INK)
-	draw_rect(pill, accent if hover_on else MUTED, false, 1.5)
-	draw_string(
-		fnt,
-		pill.position + Vector2(0, 12),
-		"HOVER %s: %s" % [hover_mode, "ON" if hover_on else "IDLE"],
-		HORIZONTAL_ALIGNMENT_CENTER,
-		pill.size.x,
-		10,
-		INK if hover_on else PAPER,
-	)
+func _text(pos: Vector2, copy: String, width: float, color := PAPER, px := 12) -> void:
+	draw_string(ThemeDB.fallback_font, pos, copy, HORIZONTAL_ALIGNMENT_CENTER, width, px, color)
+
+
+func _stick(pos: Vector2, raw: Vector2, output: float, peak: float, move: bool) -> void:
+	var center := pos + Vector2(49, 43)
+	var radius := 25.0
+	draw_circle(center, radius, INK)
+	draw_arc(center, radius, 0.0, TAU, 36, MUTED, 1.5)
+	if move:
+		var edge: float = radius * SeatInput.MOVE_ZONES[_profile]
+		for side in [-1, 1]:
+			var mid := center + Vector2(side * edge, 0)
+			draw_line(mid - Vector2(0, 23), mid + Vector2(0, 23), GOLD, 1.5)
+	else:
+		draw_arc(center, radius * SeatInput.AIM_ZONES[_profile], 0.0, TAU, 28, GOLD, 1.5)
+	var dot := center + raw.limit_length(1.0) * radius
+	draw_line(center, dot, MUTED, 2.0)
+	draw_circle(dot, 4.0, PAPER if output else MUTED)
+	_text(pos + Vector2(0, 11), "Move X" if move else "Aim radius", 98)
+	var value := raw.x if move else raw.length()
+	_text(pos + Vector2(0, 85), "%.3f to %.3f" % [value, output], 98)
+	_text(pos + Vector2(0, 103), "Peak %.3f" % peak, 98, MUTED)
+
+
+func _trigger(pos: Vector2, tag: String, value: float, peak: float, down: bool) -> void:
+	var status := "ON" if down else "off"
+	_text(pos, "%s %s  %.3f  Peak %.2f" % [tag, status, value, peak], 148)
+	var bar := pos + Vector2(5, 5)
+	draw_rect(Rect2(bar, Vector2(138, 8)), INK)
+	draw_rect(Rect2(bar, Vector2(138 * value, 8)), GOLD if down else MUTED)
+	var tick := bar + Vector2(138 * SeatInput.TRIGGER_THRESHOLD, 0)
+	draw_line(tick - Vector2(0, 2), tick + Vector2(0, 10), PAPER, 2.0)
+
+
+func _card(pos: Vector2, seat: int, state: Dictionary, accent: Color) -> void:
+	draw_rect(Rect2(pos, Vector2(360, 158)), CARD)
+	var owner := "Controller" if state.assigned else "Keyboard"
+	var keys := GameData.controls.key(2, seat)
+	if seat == 0:
+		keys += " / W"
+	if state.assigned:
+		keys += " / " + GameData.controls.pad(2)
+	var title := "P%d   %s     Jump   %s" % [seat + 1, owner, keys]
+	_text(pos + Vector2(0, 20), title, 360, accent, 14)
+	_stick(pos + Vector2(3, 34), state.left, state.move, state.peaks[0], true)
+	_stick(pos + Vector2(104, 34), state.right, state.aim.length(), state.peaks[1], false)
+	_trigger(pos + Vector2(206, 45), "LT", state.lt, state.peaks[2], state.dash)
+	_trigger(pos + Vector2(206, 77), "RT", state.rt, state.peaks[3], state.fire)
+	for i in BUTTONS.size():
+		var corner := pos + Vector2(211 + i * 28, 99)
+		var down: bool = BUTTONS[i] in state.buttons
+		draw_rect(Rect2(corner, Vector2(25, 21)), accent if down else INK)
+		var tag: String = ["A", "B", "X", "Y", "ST"][i]
+		_text(corner + Vector2(0, 15), tag, 25, INK if down else PAPER)
+	var hover := "Hover %s    %s" % [state.hover_mode, "ON" if state.hover else "Idle"]
+	_text(pos + Vector2(206, 141), hover, 148, accent if state.hover else MUTED, 13)
 
 
 func _draw() -> void:
-	var fnt := ThemeDB.fallback_font
 	var snap := get_diagnostics_snapshot()
-	var names := ["Small", "Standard", "Large"]
-	var top_txt := "DEADZONE PROFILE: %s (MOVE %.2f · AIM %.2f · TRIG %.2f)   ·   CONNECTED: %d" % [
-		names[int(snap["profile_index"])],
-		float(snap["move_deadzone"]),
-		float(snap["aim_deadzone"]),
-		float(snap["trigger_threshold"]),
-		int(snap["connected_count"]),
-	]
-	draw_string(fnt, Vector2(10, 18), top_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, GOLD)
-	_draw_seat_card(Vector2(8, 28), 356, 0, int(snap["p1_device"]), float(snap["move_deadzone"]), float(snap["aim_deadzone"]), GOLD)
-	_draw_seat_card(Vector2(376, 28), 356, 1, int(snap["p2_device"]), float(snap["move_deadzone"]), float(snap["aim_deadzone"]), CYAN)
-	var extra: Array = snap["unassigned_devices"]
-	var foot := (
-		"UNASSIGNED PAD(S): %s (ignored during seat-isolated gameplay & pause menus)" % [", ".join(extra.map(func(d): return "#" + str(d)))]
-		if not extra.is_empty()
-		else "ALL CONNECTED PADS ASSIGNED OR ON KEYBOARD — TEST STICKS, TRIGGERS, OR JUMP HOVER"
-	)
-	draw_string(fnt, Vector2(10, 190), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, WARN if not extra.is_empty() else MUTED)
+	var header := "Raw to filtered     Move >= %.2f     Aim > %.2f     Triggers > %.2f"
+	var values := [snap.move_deadzone, snap.aim_deadzone, snap.trigger_threshold]
+	_text(Vector2(size.x / 2 - 367, 16), header % values, 532, PAPER, 13)
+	var extra := "%d unassigned" % snap.unassigned
+	if snap.unassigned:
+		extra += " (ignored)"
+	_text(Vector2(size.x / 2 + 165, 16), extra, 202, GOLD if snap.unassigned else MUTED, 13)
+	_card(Vector2(size.x / 2 - 367, 26), 0, snap.seats[0], GOLD)
+	_card(Vector2(size.x / 2 + 7, 26), 1, snap.seats[1], CYAN)
+	var hint := "Try your jump keys. Connect a controller to test the sticks and triggers."
+	if snap.seats[1].assigned:
+		hint = "P2 can keep testing. Use the keyboard or mouse for the menu."
+	if snap.seats[0].assigned:
+		hint = "Test buttons freely. Press P1 View / Select to use the menu."
+		if _pad_menu:
+			hint = "P1 menu     D-pad to move     A to choose     B to exit     View / Select to test"
+	_text(Vector2(0, 207), hint, size.x, GOLD, 14)

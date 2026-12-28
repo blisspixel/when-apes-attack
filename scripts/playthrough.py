@@ -34,6 +34,7 @@ SCRIPTS = {
     "combat": "COMBAT",
     "tenx": "TENX",
     "tools": "TOOLS",
+    "pads": "PADS",
     "flow": "FLOW",
     "wheelie": "WHEELIE",
     "horde": "HORDE",

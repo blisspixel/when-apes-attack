@@ -515,6 +515,20 @@ func save_settings() -> void:
 	settings_changed.emit()
 
 
+func save_pad_settings(profile: int, hover_modes: Array) -> bool:
+	var previous := stick_profile
+	var modes := controls.toggle.duplicate()
+	stick_profile = profile
+	controls.toggle.assign(hover_modes)
+	if not _save_data():
+		stick_profile = previous
+		controls.toggle.assign(modes)
+		return false
+	controls.clear()
+	settings_changed.emit()
+	return true
+
+
 func _process(delta: float) -> void:
 	if combo > 0:
 		combo_timer -= delta
@@ -1156,9 +1170,9 @@ func parse_save_from_path(path: String) -> Dictionary:
 	return out
 
 
-func _save_data() -> void:
+func _save_data() -> bool:
 	if _should_skip_disk_save() or last_save_load_status == "unsupported_format":
-		return
+		return false
 	_ensure_parent_dir(save_path)
 	var cfg := ConfigFile.new()
 	cfg.set_value("format", "version", SAVE_FORMAT)
@@ -1190,6 +1204,8 @@ func _save_data() -> void:
 	cfg.set_value("footer", "complete", true)
 	if not _replace_save(cfg):
 		push_warning("Could not write the save. The previous checkpoint is still on disk.")
+		return false
+	return true
 
 
 func _replace_save(cfg: ConfigFile) -> bool:

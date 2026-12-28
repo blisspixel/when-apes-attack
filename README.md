@@ -66,6 +66,8 @@ Browse all 24 scenes and UI captures in the [screenshot gallery](docs/MODES_AND_
 
 Remap keyboards and controllers in **Controls**, switch between Hold and Tap hover per rider, and adjust flashes, camera shake, hitstop, CRT and audio levels in **Settings**. Full bindings, Original Mode inputs and Canopy Rally controls live in [Modes, controls and gallery](docs/MODES_AND_CONTROLS.md#campaign-and-arcade-controls).
 
+On `main`, open [Controls > Controller & deadzone tester](docs/MODES_AND_CONTROLS.md#controller-and-deadzone-tester) to check drift and try both riders' hover settings. Only **Save changes** applies the preview.
+
 For optional feedback, open [Controls > Playtest note & feedback](docs/MODES_AND_CONTROLS.md#playtest-notes). Save locally on desktop or copy the note to review it first. The blank GitHub form includes no session details. The prefilled option shares the note with GitHub when the browser opens.
 
 ## Verify from source

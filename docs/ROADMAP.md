@@ -10,6 +10,8 @@ Version **0.19.0** builds on [v0.18.0](https://github.com/blisspixel/when-apes-a
 
 ## On main after 0.19.0
 
+The [controller tester](MODES_AND_CONTROLS.md#controller-and-deadzone-tester) compares raw movement and aim with gameplay, shows peak travel and lets both riders try settings before saving. The [synthetic replay](PLAYTESTING.md#controller-replay) exercises menu isolation and disconnects. Keep [#23](https://github.com/blisspixel/when-apes-attack/issues/23) open for a physical two-controller pass recorded in [#11](https://github.com/blisspixel/when-apes-attack/issues/11).
+
 [Wheelie Parry in Stage Practice](MODES_AND_CONTROLS.md#wheelie-parry-drill) gives one rider a repeatable Jungle throw. Contact and the dash check now agree on a single parry. Leaving practice restores the previous act timer, counters and Horde wave totals.
 
 The [timing comparison](PLAYTESTING.md#wheelie-parry-comparison) found a four-tick advantage for Retry over reopening the drill. Both use the same setup. The ordinary Act 1 route took about 2.5 times as long. That falls short of the proposed tenfold improvement. Keep [#36](https://github.com/blisspixel/when-apes-attack/issues/36) open until players try a different throw in the ordinary stage and choose whether to keep practising.

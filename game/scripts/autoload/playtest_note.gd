@@ -58,8 +58,8 @@ static func session_summary() -> Dictionary:
 	var si := _root_node("SeatInput")
 	var version := str(ProjectSettings.get_setting("application/config/version", "dev"))
 	var sz := DisplayServer.window_get_size()
-	var move_zones: Array = si.get("MOVE_ZONES") if (si != null and si.get("MOVE_ZONES") != null) else []
-	var aim_zones: Array = si.get("AIM_ZONES") if (si != null and si.get("AIM_ZONES") != null) else []
+	var move_zones := Array(si.get("MOVE_ZONES")) if si else []
+	var aim_zones := Array(si.get("AIM_ZONES")) if si else []
 	var max_prof := maxi(0, move_zones.size() - 1)
 	var profile_idx := clampi(int(gd.get("stick_profile")) if gd else 1, 0, max_prof)
 	var profile_names: Array[String] = ["Small", "Standard", "Large"]
@@ -74,13 +74,16 @@ static func session_summary() -> Dictionary:
 	var assists := int(gd.get("act_team_assists")) if gd else 0
 	var rank: String = str(gd.call("compute_act_rank", elapsed, parries, close_calls, sockets, assists)) if gd != null else "C"
 	var pads := Input.get_connected_joypads()
-	var owner_summary := str(si.call("get_ownership_summary")) if si else "P1: KEYBOARD"
+	var owners := PackedStringArray()
+	for seat in 2:
+		var pad: bool = si != null and si.call("is_seat_using_gamepad", seat)
+		owners.append("P%d %s" % [seat + 1, "Controller" if pad else "Keyboard"])
 	return {
 		"version": version,
 		"os": OS.get_name(),
 		"window": "%s (%dx%d)" % [_window_label(), sz.x, sz.y],
 		"mode": _mode_label(gd) if gd else "Campaign",
-		"seats": "%s (%d connected controller(s))" % [owner_summary, pads.size()],
+		"seats": "%s (%d connected controller(s))" % [" / ".join(owners), pads.size()],
 		"profile_name": profile_name,
 		"move_dz": move_dz,
 		"aim_dz": aim_dz,

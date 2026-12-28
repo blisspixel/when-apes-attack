@@ -42,6 +42,9 @@ var last_pause_device: int = -1
 
 var _gameplay_owner: Node = null
 var _seat_states: Array[Dictionary] = []
+# Match the precision of native stick events at the exact threshold.
+var _move_edges := PackedFloat32Array(MOVE_ZONES)
+var _aim_edges := PackedFloat32Array(AIM_ZONES)
 
 
 func _ready() -> void:
@@ -323,31 +326,59 @@ func is_event_allowed_for_device_indicator(event: InputEvent) -> bool:
 	return true
 
 
+func axis_sample(axis: int, value: float) -> float:
+	if not is_finite(value):
+		return 0.0
+	var trigger := axis == JOY_AXIS_TRIGGER_LEFT or axis == JOY_AXIS_TRIGGER_RIGHT
+	return clampf(value, 0.0 if trigger else -1.0, 1.0)
+
+
+func filter_move(x: float, profile: int) -> float:
+	return x if absf(x) >= _move_edges[profile] else 0.0
+
+
+func filter_aim(stick: Vector2, profile: int) -> Vector2:
+	return stick if stick.length() > _aim_edges[profile] else Vector2.ZERO
+
+
+func trigger_down(value: float) -> bool:
+	return value > TRIGGER_THRESHOLD
+
+
+# Keep any drift already seen at the title visible on entry to Controls.
+func seat_axes(seat: int) -> Array:
+	var st := _seat_states[seat]
+	return [st.left_x, st.left_y, st.right_x, st.right_y, st.trigger_lt, st.trigger_rt]
+
+
+func track_menu_motion(event: InputEventJoypadMotion) -> void:
+	var seat := get_device_seat(event.device)
+	if seat >= 0 and not gameplay_active:
+		_apply_seat_motion(seat, event.axis, event.axis_value, false)
+
+
 func _compute_move_x(st: Dictionary) -> float:
-	var jx: float = float(st["left_x"])
-	if absf(jx) < MOVE_ZONES[GameData.stick_profile]:
-		jx = 0.0
 	var dl := bool(st["dpad_left"])
 	var dr := bool(st["dpad_right"])
 	if dl and not dr:
 		return -1.0
 	if dr and not dl:
 		return 1.0
-	return clampf(jx, -1.0, 1.0)
+	return filter_move(float(st["left_x"]), GameData.stick_profile)
 
 
 func _compute_aim_vec(st: Dictionary) -> Vector2:
 	var aim := Vector2(float(st["right_x"]), float(st["right_y"]))
-	return aim if aim.length() > AIM_ZONES[GameData.stick_profile] else Vector2.ZERO
+	return filter_aim(aim, GameData.stick_profile)
 
 
 func _compute_dash_held(st: Dictionary) -> bool:
-	return bool(st["dash_lb"]) or float(st["trigger_lt"]) > TRIGGER_THRESHOLD
+	return bool(st["dash_lb"]) or trigger_down(float(st["trigger_lt"]))
 
 
 func _compute_fire_held(st: Dictionary) -> bool:
 	var aim := _compute_aim_vec(st)
-	return aim != Vector2.ZERO or st.fire_btn or float(st["trigger_rt"]) > TRIGGER_THRESHOLD
+	return aim != Vector2.ZERO or st.fire_btn or trigger_down(float(st["trigger_rt"]))
 
 
 func _on_joy_connection_changed(device_id: int, connected: bool) -> void:
@@ -408,7 +439,7 @@ func _input(event: InputEvent) -> void:
 			if event is InputEventJoypadButton:
 				_apply_seat_button(seat, event.button_index, event.pressed)
 			else:
-				_apply_seat_motion(seat, event.axis, event.axis_value)
+				track_menu_motion(event)
 		return
 
 	# 3) Strict wrong-seat isolation during gameplay, pause, or modal overlays!
@@ -510,8 +541,9 @@ func _apply_seat_button_release(seat: int, button_index: int) -> void:
 	_apply_seat_button(seat, button_index, false)
 
 
-func _apply_seat_motion(seat: int, axis: int, axis_value: float) -> void:
+func _apply_seat_motion(seat: int, axis: int, axis_value: float, edges := true) -> void:
 	var st: Dictionary = _seat_states[seat]
+	axis_value = axis_sample(axis, axis_value)
 	match axis:
 		JOY_AXIS_LEFT_X:
 			st["left_x"] = axis_value
@@ -522,9 +554,9 @@ func _apply_seat_motion(seat: int, axis: int, axis_value: float) -> void:
 		JOY_AXIS_RIGHT_Y:
 			st["right_y"] = axis_value
 		JOY_AXIS_TRIGGER_LEFT:
-			var was_lt := float(st["trigger_lt"]) > TRIGGER_THRESHOLD
+			var was_lt := trigger_down(float(st["trigger_lt"]))
 			st["trigger_lt"] = axis_value
-			if axis_value > TRIGGER_THRESHOLD and not was_lt:
+			if edges and trigger_down(axis_value) and not was_lt:
 				st["dash_just"] = true
 		JOY_AXIS_TRIGGER_RIGHT:
 			st["trigger_rt"] = axis_value

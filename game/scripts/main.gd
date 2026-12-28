@@ -450,7 +450,7 @@ func _update_hint_strip(is_gamepad: bool) -> void:
 	if GameData.last_save_load_status == "unsupported_format":
 		_hint_lbl.text = "Newer save detected. Changes will not be saved."
 		return
-	if is_gamepad:
+	if is_gamepad and not _sub_panel.find_child("PadDiagnosticsView", true, false):
 		_hint_lbl.text = (
 			"D-pad   Move      A   Select" + ("      B   Back" if _sub_panel.visible else "")
 		)
@@ -1000,45 +1000,15 @@ func _open_controls(focus := 0) -> void:
 	Menu.column(choices, choices[clampi(focus, 0, choices.size() - 1)])
 
 
-func _pad_diag_hover_label() -> String:
-	var p1 := "Tap" if bool(GameData.controls.toggle[0]) else "Hold"
-	var p2 := "Tap" if bool(GameData.controls.toggle[1]) else "Hold"
-	return "P1 %s / P2 %s" % [p1, p2]
-
-
 func _open_pad_diagnostics() -> void:
 	var box := _page("Controller & deadzone tester", 786)
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 4)
 	_back_action = _open_controls.bind(4)
 	var diag := PadDiagnostics.new()
 	diag.name = "PadDiagnosticsView"
 	box.add_child(diag)
-	var zone_btn := Menu.option(box, "PadDiagZoneBtn", "Cycle dead zone", _cycle_pad_diag_deadzone, 16)
-	Menu.detail(zone_btn, _setting_text("stick_profile"))
-	var hover_btn := Menu.option(box, "PadDiagHoverBtn", "Cycle hover mode", _cycle_pad_diag_hover, 16)
-	Menu.detail(hover_btn, _pad_diag_hover_label())
-	var back_btn := Menu.option(box, "PadDiagBackBtn", "Back", _open_controls.bind(4), 16)
-	Menu.column([zone_btn, hover_btn, back_btn], zone_btn)
-
-
-func _cycle_pad_diag_deadzone() -> void:
-	GameData.stick_profile = posmod(GameData.stick_profile + 1, 3)
-	GameData.save_settings()
-	var btn := _sub_panel.find_child("PadDiagZoneBtn", true, false)
-	if btn:
-		btn.get_node("Detail").text = _setting_text("stick_profile")
-
-
-func _cycle_pad_diag_hover() -> void:
-	var mask := (1 if bool(GameData.controls.toggle[0]) else 0) | (2 if bool(GameData.controls.toggle[1]) else 0)
-	mask = posmod(mask + 1, 4)
-	GameData.controls.toggle[0] = (mask & 1) != 0
-	GameData.controls.toggle[1] = (mask & 2) != 0
-	GameData.controls.clear()
-	GameData.save_settings()
-	var btn := _sub_panel.find_child("PadDiagHoverBtn", true, false)
-	if btn:
-		btn.get_node("Detail").text = _pad_diag_hover_label()
+	diag.add_options(box, _back_action)
+	_update_hint_strip(false)
 
 
 func _open_playtest_note() -> void:

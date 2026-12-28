@@ -41,7 +41,7 @@ func _test_playtest_note_exporter() -> void:
 	var no_leak := home_env.is_empty() or not md.contains(home_env)
 	_check(
 		md.contains(version)
-		and md.contains("PAD #4")
+		and md.contains("P1 Controller") and not md.contains("PAD #")
 		and (md.contains("RANK") or md.contains("**`S`**"))
 		and no_leak,
 		"PlaytestNote Markdown captures version, seats, Rank S scorecard, and zero home-path leak"
@@ -108,6 +108,7 @@ func _test_playtest_note_exporter() -> void:
 		url.begins_with("https://github.com/blisspixel/when-apes-attack/issues/new?")
 		and url.contains("template=playtest.yml")
 		and url.contains("&session_note=" + md.uri_encode())
+		and not url.uri_decode().contains("PAD #")
 		and not url.contains("labels=")
 		and url.length() <= 6000
 		and no_url_leak,
@@ -159,20 +160,19 @@ func _test_pad_diagnostics_and_menu_layouts() -> void:
 	_main._open_pad_diagnostics()
 	await process_frame
 	var diag: Node = _main._sub_panel.find_child("PadDiagnosticsView", true, false)
-	var snap0: Dictionary = diag.call("get_diagnostics_snapshot", [4, 7, 9]) if diag != null else {}
+	var snap0: Dictionary = diag.call("get_diagnostics_snapshot", 3) if diag != null else {}
 	var diag_audit: Dictionary = Audit.audit_menu_panel(_main._sub_panel)
 	_check(
 		diag != null
-		and int(snap0.get("p1_device", -1)) == 4
-		and int(snap0.get("p2_device", -1)) == 7
-		and snap0.get("unassigned_devices", []) == [9],
-		"PadDiagnostics inside Controls reports P1=#4, P2=#7, and unassigned Pad #9"
+		and snap0.seats[0].assigned and snap0.seats[1].assigned
+		and snap0.unassigned == 1 and not str(snap0).contains("device"),
+		"Tester counts assigned and spare pads without exporting device identifiers"
 	)
 
-	_main._cycle_pad_diag_deadzone()
-	var snap1: Dictionary = diag.call("get_diagnostics_snapshot", [4, 7])
-	_main._cycle_pad_diag_deadzone()
-	var snap2: Dictionary = diag.call("get_diagnostics_snapshot", [4, 7])
+	diag.cycle_zone()
+	var snap1: Dictionary = diag.call("get_diagnostics_snapshot", 2)
+	diag.cycle_zone()
+	var snap2: Dictionary = diag.call("get_diagnostics_snapshot", 2)
 	_check(
 		is_equal_approx(float(snap0.get("move_deadzone", 0.0)), 0.12)
 		and is_equal_approx(float(snap1.get("move_deadzone", 0.0)), 0.22)
@@ -181,24 +181,19 @@ func _test_pad_diagnostics_and_menu_layouts() -> void:
 		"Cycling deadzone profile updates MOVE_ZONES and AIM_ZONES thresholds"
 	)
 
-	_data.controls.toggle[0] = false
-	_data.controls.toggle[1] = false
 	var hold_on: bool = bool(diag.call("step_hover_preview", 0, true))
 	var hold_off: bool = bool(diag.call("step_hover_preview", 0, false))
-	_main._cycle_pad_diag_hover()
-	var snap_h: Dictionary = diag.call("get_diagnostics_snapshot", [4, 7])
+	diag.cycle_hover()
+	var snap_h: Dictionary = diag.call("get_diagnostics_snapshot", 2)
 	var tap_on: bool = bool(diag.call("step_hover_preview", 0, true))
 	var tap_latched: bool = bool(diag.call("step_hover_preview", 0, false))
 	var tap_off: bool = bool(diag.call("step_hover_preview", 0, true))
 	var _tap_rel: bool = bool(diag.call("step_hover_preview", 0, false))
-	_data.controls.toggle[0] = false
-	_data.controls.toggle[1] = false
-	_data.save_settings()
 	_check(
 		hold_on
 		and not hold_off
-		and str(snap_h.get("p1_hover_mode", "")) == "TAP"
-		and str(snap_h.get("p2_hover_mode", "")) == "HOLD"
+		and snap_h.seats[0].hover_mode == "Tap"
+		and snap_h.seats[1].hover_mode == "Hold" and not _data.controls.toggle[0]
 		and tap_on
 		and tap_latched
 		and not tap_off,
